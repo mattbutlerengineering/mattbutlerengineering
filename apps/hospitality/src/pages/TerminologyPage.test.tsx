@@ -99,12 +99,6 @@ describe("TerminologyPage", () => {
         resolve(process.cwd(), "src/components/terminology/TerminologyDiagram.module.css"),
         "utf8"
       );
-      const pageRule = pageCss.match(/\.page\s*\{([^}]*)\}/)?.[1] ?? "";
-      expect(pageRule).not.toMatch(/max-inline-size:\s*48rem/);
-      expect(pageCss).toMatch(
-        /\.page\s*>\s*:not\(\.diagramSection\)\s*\{[^}]*max-inline-size:\s*48rem/
-      );
-
       const asideRemMatch = diagramCss.match(/\.aside\s*\{[^}]*flex:\s*0\s+0\s+([\d.]+)rem/);
       expect(asideRemMatch).not.toBeNull();
       const asidePx = Number(asideRemMatch![1]) * 16;
@@ -129,6 +123,8 @@ describe("TerminologyPage", () => {
         .getByRole("heading", { level: 2, name: "How the terms fit together" })
         .closest("section");
       expect(section?.className).toContain("diagramSection");
+      // The reading column caps its children at 48rem, so the diagram must sit outside it.
+      expect(section?.closest("[data-width='reading']")).toBeNull();
     });
   });
 

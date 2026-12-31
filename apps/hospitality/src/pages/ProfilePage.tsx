@@ -23,6 +23,7 @@ import {
   useToast,
 } from "@mattbutlerengineering/rialto";
 import type { DataListItem } from "@mattbutlerengineering/rialto";
+import { PageBody } from "../components/PageBody";
 import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { describeApiError } from "../lib/describe-api-error.js";
@@ -208,42 +209,46 @@ export function ProfilePage() {
 
   if (isLoading) {
     return (
-      <div>
+      <>
         <PageHeader title={t("profile.title")} description={t("profile.loading")} />
-        <Stack gap="lg">
-          <SkeletonGroup>
-            <Card>
-              <div className={styles.heroSkeleton}>
-                <Skeleton variant="circle" width={96} />
-                <div className={styles.heroSkeletonText}>
-                  <Skeleton variant="heading" width="60%" />
-                  <Skeleton variant="text" width="40%" />
+        <PageBody>
+          <Stack gap="lg">
+            <SkeletonGroup>
+              <Card>
+                <div className={styles.heroSkeleton}>
+                  <Skeleton variant="circle" width={96} />
+                  <div className={styles.heroSkeletonText}>
+                    <Skeleton variant="heading" width="60%" />
+                    <Skeleton variant="text" width="40%" />
+                  </div>
                 </div>
-              </div>
-            </Card>
-          </SkeletonGroup>
-          <SkeletonGroup>
-            <Card>
-              <Skeleton variant="text" lines={3} width="100%" />
-            </Card>
-          </SkeletonGroup>
-        </Stack>
-      </div>
+              </Card>
+            </SkeletonGroup>
+            <SkeletonGroup>
+              <Card>
+                <Skeleton variant="text" lines={3} width="100%" />
+              </Card>
+            </SkeletonGroup>
+          </Stack>
+        </PageBody>
+      </>
     );
   }
 
   if (error && !user) {
     const loadFailure = describeApiError(error);
     return (
-      <div>
+      <>
         <PageHeader title={t("profile.title")} description={t("profile.manage")} />
-        <ErrorRetryBanner
-          title={t("profile.loadError")}
-          error={loadFailure.detail}
-          details={loadFailure.raw}
-          onRetry={refetch}
-        />
-      </div>
+        <PageBody>
+          <ErrorRetryBanner
+            title={t("profile.loadError")}
+            error={loadFailure.detail}
+            details={loadFailure.raw}
+            onRetry={refetch}
+          />
+        </PageBody>
+      </>
     );
   }
 
@@ -272,10 +277,10 @@ export function ProfilePage() {
   ];
 
   return (
-    <div>
+    <>
       <PageHeader title={t("profile.title")} description={t("profile.description")} />
 
-      <Stack gap="lg" data-testid="primary-content">
+      <PageBody data-testid="primary-content">
         {saveError && (
           <Alert variant="error" title={t("profile.saveError")}>
             {saveError}
@@ -401,7 +406,7 @@ export function ProfilePage() {
           </div>
           <DataList items={accountItems} orientation="horizontal" striped />
         </Card>
-      </Stack>
-    </div>
+      </PageBody>
+    </>
   );
 }

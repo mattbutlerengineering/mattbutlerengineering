@@ -15,6 +15,7 @@ import {
   Text,
 } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../contexts/VenueContext.js";
+import { PageBody } from "../components/PageBody";
 import { PageHeader } from "../components/PageHeader";
 import { useRecordCrumb } from "../components/availability/record-crumb.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
@@ -127,7 +128,7 @@ export function MenusPage() {
         }
       />
 
-      <div data-testid="primary-content">
+      <PageBody data-testid="primary-content">
         {failure && (
           <ErrorRetryBanner title={failure.title} error={failure.detail} details={failure.raw} />
         )}
@@ -224,7 +225,7 @@ export function MenusPage() {
             )}
           </>
         )}
-      </div>
+      </PageBody>
 
       <ConfirmDialog
         open={toDelete !== null}

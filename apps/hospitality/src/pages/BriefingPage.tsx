@@ -39,6 +39,7 @@ import {
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { RefreshFailedBanner } from "../components/RefreshFailedBanner.js";
 import { LiveStatus } from "../components/LiveStatus.js";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { PreServiceNudges } from "../components/PreServiceNudges.js";
 import styles from "./BriefingPage.module.css";
@@ -276,7 +277,7 @@ function BriefingSummary({ entries }: { entries: readonly BriefingEntry[] }) {
     requests > 0 && t("briefing.summary.requests", { count: requests }),
   ];
   return (
-    <div className={styles.summary} data-testid="briefing-summary">
+    <div data-testid="briefing-summary">
       <Text variant="body" color="primary">
         {parts.filter(Boolean).join(" · ")}
       </Text>
@@ -334,86 +335,84 @@ export function BriefingPage() {
   const loaded = !isLoading && !errorDescription;
 
   return (
-    <div className={styles.container}>
+    <>
       <PageHeader title={t("briefing.title")} description={t("briefing.description")} />
       <LiveStatus status={status} />
 
-      {selectedVenueId && <PreServiceNudges venueId={selectedVenueId} />}
+      <PageBody>
+        {selectedVenueId && <PreServiceNudges venueId={selectedVenueId} />}
 
-      <div className={styles.toolbar}>
-        <SegmentedControl
-          segments={timeSegments(t, fmt.locale, isPhone)}
-          value={timeSlot}
-          onChange={(value) => setTimeSlot(value as TimeSegmentId)}
-          size="sm"
-        />
-        <Input
-          aria-label={t("briefing.serviceDate")}
-          type="date"
-          value={selectedDate}
-          onChange={(e) => {
-            setSearchParams((prev) => {
-              const next = new URLSearchParams(prev);
-              if (e.target.value) next.set("date", e.target.value);
-              else next.delete("date");
-              return next;
-            });
-          }}
-        />
-      </div>
+        <div className={styles.toolbar}>
+          <SegmentedControl
+            segments={timeSegments(t, fmt.locale, isPhone)}
+            value={timeSlot}
+            onChange={(value) => setTimeSlot(value as TimeSegmentId)}
+            size="sm"
+          />
+          <Input
+            aria-label={t("briefing.serviceDate")}
+            type="date"
+            value={selectedDate}
+            onChange={(e) => {
+              setSearchParams((prev) => {
+                const next = new URLSearchParams(prev);
+                if (e.target.value) next.set("date", e.target.value);
+                else next.delete("date");
+                return next;
+              });
+            }}
+          />
+        </div>
 
-      {errorDescription && (
-        <div className={styles.banner}>
+        {errorDescription && (
           <ErrorRetryBanner
             title={t("briefing.loadError")}
             error={errorDescription.detail}
             details={errorDescription.raw}
             onRetry={handleRetry}
           />
-        </div>
-      )}
-
-      {queryError && !errorDescription && (
-        <div className={styles.banner}>
-          <RefreshFailedBanner error={queryError} data={entries} onRetry={handleRetry} />
-        </div>
-      )}
-
-      {showLoading && <BriefingLoadingSkeleton />}
-
-      {/* Bookings may have come in since: only a refresh that worked can say there are none. */}
-      {loaded && !queryError && displayEntries.length === 0 && (
-        <EmptyState
-          variant="flat"
-          heading={t("briefing.empty.heading", { date: dateLabel })}
-          description={t("briefing.empty.description")}
-          action={
-            <Button variant="secondary" onClick={() => navigate("/timeline")}>
-              {t("briefing.empty.action")}
-            </Button>
-          }
-        />
-      )}
-
-      {loaded &&
-        !queryError &&
-        displayEntries.length > 0 &&
-        filtered.length === 0 &&
-        timeSlot !== "all" && (
-          <EmptyState size="sm" variant="flat" heading={t(`briefing.noSeatings.${timeSlot}`)} />
         )}
 
-      {loaded && filtered.length > 0 && selectedDate >= today && (
-        <BriefingSummary entries={filtered} />
-      )}
+        {queryError && !errorDescription && (
+          <RefreshFailedBanner error={queryError} data={entries} onRetry={handleRetry} />
+        )}
 
-      {loaded && filtered.length > 0 && (
-        <div className={styles.cards}>
-          {filtered.map((entry) => (
-            <BriefingCard key={entry.id} entry={entry} />
-          ))}
-        </div>
-      )}
-    </div>
+        {showLoading && <BriefingLoadingSkeleton />}
+
+        {/* Bookings may have come in since: only a refresh that worked can say there are none. */}
+        {loaded && !queryError && displayEntries.length === 0 && (
+          <EmptyState
+            variant="flat"
+            heading={t("briefing.empty.heading", { date: dateLabel })}
+            description={t("briefing.empty.description")}
+            action={
+              <Button variant="secondary" onClick={() => navigate("/timeline")}>
+                {t("briefing.empty.action")}
+              </Button>
+            }
+          />
+        )}
+
+        {loaded &&
+          !queryError &&
+          displayEntries.length > 0 &&
+          filtered.length === 0 &&
+          timeSlot !== "all" && (
+            <EmptyState size="sm" variant="flat" heading={t(`briefing.noSeatings.${timeSlot}`)} />
+          )}
+
+        {loaded && filtered.length > 0 && selectedDate >= today && (
+          <BriefingSummary entries={filtered} />
+        )}
+
+        {loaded && filtered.length > 0 && (
+          <div className={styles.cards}>
+            {filtered.map((entry) => (
+              <BriefingCard key={entry.id} entry={entry} />
+            ))}
+          </div>
+        )}
+      </PageBody>
+    </>
   );
 }

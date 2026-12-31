@@ -395,11 +395,6 @@ describe("AvailabilityHubPage", () => {
       expect(router.state.historyAction).toBe("REPLACE");
     });
 
-    it("carries the way back to Venue Setup", async () => {
-      const router = renderHub(scopeOf({ state: empty() }), "/availability?from=setup");
-      await waitFor(() => expect(address(router)).toBe("/availability/hours?from=setup"));
-    });
-
     it("tells a Host who sets the hours, and offers nothing to press", () => {
       const router = renderHub(scopeOf({ state: empty(), isManager: false }));
       expect(
@@ -458,17 +453,15 @@ describe("AvailabilityHubPage", () => {
     });
 
     it("sends the old Schedules address to regular hours, with a replace", async () => {
-      const router = renderHub(scopeOf(), "/availability?tab=schedules&from=setup");
-      await waitFor(() => expect(address(router)).toBe("/availability/hours?from=setup"));
+      const router = renderHub(scopeOf(), "/availability?tab=schedules");
+      await waitFor(() => expect(address(router)).toBe("/availability/hours"));
       expect(router.state.historyAction).toBe("REPLACE");
       expect(screen.getByText("Regular hours page")).toBeInTheDocument();
     });
 
-    it("sends ?closeSection= to the hub's own Close of that section, once, keeping from=setup", async () => {
-      const router = renderHub(scopeOf(), "/availability?closeSection=sec-bar&from=setup");
-      await waitFor(() =>
-        expect(address(router)).toBe("/availability?close=section:sec-bar&from=setup")
-      );
+    it("sends ?closeSection= to the hub's own Close of that section, once", async () => {
+      const router = renderHub(scopeOf(), "/availability?closeSection=sec-bar");
+      await waitFor(() => expect(address(router)).toBe("/availability?close=section:sec-bar"));
       expect(router.state.historyAction).toBe("REPLACE");
       expect(screen.getByRole("heading", { level: 1, name: "Availability" })).toBeVisible();
     });
@@ -483,7 +476,7 @@ describe("AvailabilityHubPage", () => {
     );
 
     it("no longer links to the retired Availability map (#10032)", () => {
-      renderHub(scopeOf(), "/availability?from=setup");
+      renderHub(scopeOf());
       expect(screen.queryByRole("link", { name: "Availability map" })).toBeNull();
     });
   });

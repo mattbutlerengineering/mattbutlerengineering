@@ -31,6 +31,7 @@ import {
   summaryText,
 } from "../components/availability/explain-day.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { useVenueFloorPlanSections } from "../hooks/useFloorPlans.js";
 import { useAvailabilityScope, type AvailabilityScope } from "../hooks/useAvailabilityScope.js";
@@ -66,34 +67,36 @@ export function AvailabilityExplainPage() {
     });
 
   return (
-    <div className={styles.page}>
+    <>
       <PageHeader
         title={t("availabilityExplain.title")}
         description={t("availabilityExplain.description")}
       />
-      {scope.venueId ? (
-        <>
-          <div className={styles.controls}>
-            <DatePicker
-              label={t("availabilityExplain.dateLabel")}
-              value={date}
-              onChange={(next) => next && go({ date: next })}
-            />
-            <Select
-              label={t("availabilityExplain.partySizeLabel")}
-              options={PARTY_OPTIONS}
-              value={String(partySize)}
-              onChange={(next) => go({ partySize: Number(next) })}
-            />
-          </div>
-          <TraceBody venueId={scope.venueId} date={date} partySize={partySize} scope={scope} />
-        </>
-      ) : (
-        <Text variant="body" color="secondary">
-          {t("availability.noVenue")}
-        </Text>
-      )}
-    </div>
+      <PageBody>
+        {scope.venueId ? (
+          <>
+            <div className={styles.controls}>
+              <DatePicker
+                label={t("availabilityExplain.dateLabel")}
+                value={date}
+                onChange={(next) => next && go({ date: next })}
+              />
+              <Select
+                label={t("availabilityExplain.partySizeLabel")}
+                options={PARTY_OPTIONS}
+                value={String(partySize)}
+                onChange={(next) => go({ partySize: Number(next) })}
+              />
+            </div>
+            <TraceBody venueId={scope.venueId} date={date} partySize={partySize} scope={scope} />
+          </>
+        ) : (
+          <Text variant="body" color="secondary">
+            {t("availability.noVenue")}
+          </Text>
+        )}
+      </PageBody>
+    </>
   );
 }
 

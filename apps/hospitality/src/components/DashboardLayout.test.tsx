@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, Routes, Route, useLocation, useParams } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -796,15 +796,16 @@ describe("DashboardLayout", () => {
       expect(document.title).toContain("Host stand");
     });
 
-    it("shows Home > Help > Availability on the availability guide, with Help not a link (#12429)", () => {
+    it("leads from the availability guide back to Availability (#15346)", async () => {
       renderLayout("/help/availability");
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items).toHaveLength(3);
-      expect(items[0]).toHaveTextContent("Home");
-      expect(items[1]).toHaveTextContent("Help");
-      // "/help" is not itself a route (only "/help/availability" is), so its crumb must not link there.
-      expect(items[1]!.querySelector("button")).toBeNull();
-      expect(items[2]).toHaveTextContent("Availability");
+      expect(items.map((item) => item.textContent)).toEqual([
+        "Home",
+        "Availability",
+        "How availability works",
+      ]);
+      await userEvent.click(within(items[1]!).getByRole("button"));
+      expect(screen.getByText("Availability Hub Content")).toBeInTheDocument();
     });
 
     it("titles bare /help as not found, since only /help/availability is a route (#12429)", () => {

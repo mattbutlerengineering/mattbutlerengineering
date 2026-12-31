@@ -53,14 +53,12 @@ describe("availabilityPath", () => {
     [{ view: "hours" }, "/availability/hours"],
     [{ view: "hours", service: "svc-dinner" }, "/availability/hours?service=svc-dinner"],
     [{ view: "seasonal" }, "/availability/seasonal"],
-    [{ view: "seasonal", from: "setup" }, "/availability/seasonal?from=setup"],
     [{ view: "seasonal", screen: "new", copy: "sch-1" }, "/availability/seasonal/new?copy=sch-1"],
     [{ view: "seasonal", screen: "new" }, "/availability/seasonal/new"],
     [{ view: "seasonal", screen: "edit", scheduleId: "sch-1" }, "/availability/seasonal/sch-1"],
     [{ view: "seasonal", screen: "compare" }, "/availability/seasonal/compare"],
     [{ view: "specialDates" }, "/availability/special-dates"],
     [{ view: "closures" }, "/availability/closures"],
-    [{ view: "closures", from: "setup" }, "/availability/closures?from=setup"],
     [{ view: "calendar" }, "/availability/calendar?tab=calendar"],
     [
       { view: "calendar", calendarView: "week", date: "2026-12-24" },
@@ -110,25 +108,6 @@ describe("availabilityPath", () => {
     );
   });
 
-  it("carries from=setup last", () => {
-    expect(availabilityPath({ view: "hub", from: "setup" })).toBe("/availability?from=setup");
-    expect(availabilityPath({ view: "bookingRules", from: "setup" })).toBe(
-      "/availability/booking-rules?from=setup"
-    );
-    expect(availabilityPath({ view: "seasonal", screen: "new", from: "setup" })).toBe(
-      "/availability/seasonal/new?from=setup"
-    );
-    expect(availabilityPath({ view: "history", from: "setup" })).toBe(
-      "/availability/history?from=setup"
-    );
-    expect(availabilityPath({ view: "calendar", date: "2026-12-24", from: "setup" })).toBe(
-      "/availability/calendar?date=2026-12-24&from=setup"
-    );
-    expect(availabilityPath({ view: "hours", service: "svc-1", from: "setup" })).toBe(
-      "/availability/hours?service=svc-1&from=setup"
-    );
-  });
-
   it("names regular hours' service, and nothing it does not read", () => {
     expect(availabilityPath({ view: "hours", service: "a b&c" })).toBe(
       "/availability/hours?service=a+b%26c"
@@ -149,32 +128,28 @@ describe("availabilityPath", () => {
       availabilityPath({
         view: "hub",
         close: { kind: "section", sectionId: "a b&c" },
-        from: "setup",
       })
-    ).toBe("/availability?close=section:a+b%26c&from=setup");
+    ).toBe("/availability?close=section:a+b%26c");
   });
 
-  it("carries a close target or the pause flag on every view, before from=setup", () => {
+  it("carries a close target or the pause flag on every view", () => {
     expect(availabilityPath({ view: "calendar", close: { kind: "tonight" } })).toBe(
       "/availability/calendar?tab=calendar&close=tonight"
     );
-    expect(availabilityPath({ view: "hub", pause: true, from: "setup" })).toBe(
-      "/availability?pause=1&from=setup"
-    );
+    expect(availabilityPath({ view: "hub", pause: true })).toBe("/availability?pause=1");
     expect(
       availabilityPath({ view: "bookingRules", close: { kind: "section", sectionId: "sec-1" } })
     ).toBe("/availability/booking-rules?close=section:sec-1");
-    expect(availabilityPath({ view: "history", pause: true, from: "setup" })).toBe(
-      "/availability/history?pause=1&from=setup"
+    expect(availabilityPath({ view: "history", pause: true })).toBe(
+      "/availability/history?pause=1"
     );
     expect(
       availabilityPath({
         view: "hours",
         service: "svc-1",
         close: { kind: "tonight" },
-        from: "setup",
       })
-    ).toBe("/availability/hours?service=svc-1&close=tonight&from=setup");
+    ).toBe("/availability/hours?service=svc-1&close=tonight");
     expect(
       availabilityPath({ view: "calendar", date: "2026-12-24", close: { kind: "tonight" } })
     ).toBe("/availability/calendar?date=2026-12-24&close=tonight");
@@ -198,7 +173,7 @@ describe("availabilityPath", () => {
 
   it("never answers an address the index would redirect again", () => {
     // The index redirects whatever `legacyRedirect` answers; an answer it redirects would loop.
-    for (const search of ["?closeSection=sec-1", "?closeSection=sec-1&from=setup"]) {
+    for (const search of ["?closeSection=sec-1", "?closeSection=sec-1&x=1"]) {
       const next = legacyRedirect(search) ?? "";
       expect(pathOf(next)).toBe("/availability");
       expect(legacyRedirect(next.slice(next.indexOf("?")))).toBeNull();
@@ -208,9 +183,9 @@ describe("availabilityPath", () => {
 
 describe("dialogSearch", () => {
   it("adds a close target or the pause flag and keeps every other param", () => {
-    expect(
-      dialogSearch("?tab=calendar&from=setup", { close: { kind: "date", date: "2026-12-26" } })
-    ).toBe("?tab=calendar&from=setup&close=2026-12-26");
+    expect(dialogSearch("?tab=calendar&x=1", { close: { kind: "date", date: "2026-12-26" } })).toBe(
+      "?tab=calendar&x=1&close=2026-12-26"
+    );
     expect(dialogSearch("", { pause: true })).toBe("?pause=1");
   });
 
@@ -220,7 +195,7 @@ describe("dialogSearch", () => {
   });
 
   it("removes both, and leaves an empty search empty", () => {
-    expect(dialogSearch("?close=venue&pause=1&from=setup", null)).toBe("?from=setup");
+    expect(dialogSearch("?close=venue&pause=1&x=1", null)).toBe("?x=1");
     expect(dialogSearch("?close=venue", null)).toBe("");
   });
 });
@@ -244,7 +219,7 @@ describe("isTodaysPage", () => {
 
 describe("readAvailabilityAddress", () => {
   const read = (search: string) => readAvailabilityAddress({ search });
-  const none = { close: null, pause: false, from: null };
+  const none = { close: null, pause: false };
 
   it("reads nothing from an empty or unrelated search", () => {
     expect(read("")).toEqual(none);
@@ -319,16 +294,10 @@ describe("readAvailabilityAddress", () => {
     expect(read("?pause=").pause).toBe(false);
   });
 
-  it("reads from=setup and ignores any other from", () => {
-    expect(read("?from=setup").from).toBe("setup");
-    expect(read("?from=elsewhere").from).toBeNull();
-  });
-
   it("keeps the valid fields when another is garbage", () => {
-    expect(read("?close=nope&pause=1&from=setup")).toEqual({
+    expect(read("?close=nope&pause=1")).toEqual({
       close: null,
       pause: true,
-      from: "setup",
     });
   });
 });
@@ -349,9 +318,9 @@ describe("legacyRedirect", () => {
     expect(legacyRedirect(old)).toBe(next);
   });
 
-  it.each(rows)("carries from=setup from %s", (old, next) => {
-    const joiner = next.includes("?") ? "&" : "?";
-    expect(legacyRedirect(`${old}&from=setup`)).toBe(`${next}${joiner}from=setup`);
+  // Old Venue Setup links end in it; nothing reads it any more.
+  it.each(rows)("sends %s to the same page with from=setup on it", (old, next) => {
+    expect(legacyRedirect(`${old}&from=setup`)).toBe(next);
   });
 
   it.each(rows)("sends %s to a route that is mounted", (old) => {
@@ -378,8 +347,8 @@ describe("legacyRedirect", () => {
   });
 
   it("combines a tab, an action and a section", () => {
-    expect(legacyRedirect("?tab=special&closeSection=sec-1&from=setup")).toBe(
-      "/availability/special-dates?close=section:sec-1&from=setup"
+    expect(legacyRedirect("?tab=special&closeSection=sec-1")).toBe(
+      "/availability/special-dates?close=section:sec-1"
     );
     expect(legacyRedirect("?tab=schedules&action=addSchedule")).toBe("/availability/seasonal/new");
   });
@@ -394,10 +363,12 @@ describe("legacyRedirect", () => {
 
 // Read by today's page until the route table replaces it (ported from availability-entry.test.ts).
 describe("parseAvailabilityEntry", () => {
-  it("accepts a valid tab, closeSection, action and from", () => {
-    expect(
-      parseAvailabilityEntry("?tab=schedules&closeSection=sec-1&action=addSchedule&from=setup")
-    ).toEqual({ tab: "schedules", closeSection: "sec-1", action: "addSchedule", from: "setup" });
+  it("accepts a valid tab, closeSection and action", () => {
+    expect(parseAvailabilityEntry("?tab=schedules&closeSection=sec-1&action=addSchedule")).toEqual({
+      tab: "schedules",
+      closeSection: "sec-1",
+      action: "addSchedule",
+    });
   });
 
   it("accepts each tab value", () => {
@@ -407,7 +378,7 @@ describe("parseAvailabilityEntry", () => {
   });
 
   it("ignores invalid and unknown values without throwing", () => {
-    expect(parseAvailabilityEntry("?tab=nope&closeSection=&from=elsewhere&x=1")).toEqual({});
+    expect(parseAvailabilityEntry("?tab=nope&closeSection=&from=setup&x=1")).toEqual({});
     expect(parseAvailabilityEntry("")).toEqual({});
     expect(parseAvailabilityEntry("?tab=schedules&tab=special")).toEqual({ tab: "schedules" });
     expect(parseAvailabilityEntry("?action=deleteEverything&tab=special")).toEqual({
@@ -433,12 +404,12 @@ describe("parseAvailabilityEntry", () => {
   });
 
   it("keeps the valid params when others are garbage", () => {
-    expect(parseAvailabilityEntry("?tab=special&from=%E0%A4%A")).toEqual({ tab: "special" });
+    expect(parseAvailabilityEntry("?tab=special&date=%E0%A4%A")).toEqual({ tab: "special" });
   });
 
   it("accepts URLSearchParams", () => {
-    expect(parseAvailabilityEntry(new URLSearchParams({ from: "setup" }))).toEqual({
-      from: "setup",
+    expect(parseAvailabilityEntry(new URLSearchParams({ tab: "special" }))).toEqual({
+      tab: "special",
     });
   });
 
@@ -447,9 +418,8 @@ describe("parseAvailabilityEntry", () => {
       view: "seasonal",
       screen: "new",
       close: { kind: "section", sectionId: "a b&c" },
-      from: "setup",
     });
-    expect(parseAvailabilityEntry(path.slice(path.indexOf("?")))).toEqual({ from: "setup" });
+    expect(parseAvailabilityEntry(path.slice(path.indexOf("?")))).toEqual({});
   });
 });
 

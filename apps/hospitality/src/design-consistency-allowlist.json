@@ -4,35 +4,16 @@
   },
   "oversized-subheading": {},
   "missing-page-body": {
-    "pages/ActivityPage.tsx": "predates ADR-086 enforcement",
-    "pages/AdminPage.tsx": "predates ADR-086 enforcement",
-    "pages/AvailabilityExplainPage.tsx": "predates ADR-086 enforcement",
-    "pages/AvailabilityGuidePage.tsx": "predates ADR-086 enforcement",
-    "pages/AvailabilityHubPage.tsx": "predates ADR-086 enforcement",
-    "pages/AvailabilityPage.tsx": "predates ADR-086 enforcement",
-    "pages/AvailabilitySchedulesPage.tsx": "predates ADR-086 enforcement",
-    "pages/AvailabilityWalkPage.tsx": "predates ADR-086 enforcement",
-    "pages/BriefingPage.tsx": "predates ADR-086 enforcement",
     "pages/ChatPage.tsx": "predates ADR-086 enforcement",
-    "pages/EventRequestDetailPage.tsx": "predates ADR-086 enforcement",
-    "pages/EventsPage.tsx": "predates ADR-086 enforcement",
     "pages/FloorPlanEditorPage.tsx": "predates ADR-086 enforcement",
     "pages/FloorPlansPage.tsx": "predates ADR-086 enforcement",
     "pages/GroupCommandCenterPage.tsx": "predates ADR-086 enforcement",
     "pages/GuestsPage.tsx": "predates ADR-086 enforcement",
-    "pages/HomePage.tsx": "predates ADR-086 enforcement",
-    "pages/MenusPage.tsx": "predates ADR-086 enforcement",
-    "pages/NightSummaryPage.tsx": "predates ADR-086 enforcement",
-    "pages/ProfilePage.tsx": "predates ADR-086 enforcement",
     "pages/RehearsalTimelinePage.tsx": "predates ADR-086 enforcement",
     "pages/ReservationsPage.tsx": "predates ADR-086 enforcement",
-    "pages/TerminologyPage.tsx": "predates ADR-086 enforcement",
     "pages/TimelinePage.tsx": "predates ADR-086 enforcement",
     "pages/WaitlistPage.tsx": "predates ADR-086 enforcement"
   },
   "header-back-link": {},
-  "custom-page-width": {
-    "pages/AvailabilityGuidePage.module.css": "predates ADR-086",
-    "pages/TerminologyPage.module.css": "predates ADR-086"
-  }
+  "custom-page-width": {}
 }

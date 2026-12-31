@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { ParseKeys } from "i18next";
 import { Heading, Text } from "@mattbutlerengineering/rialto";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { TerminologyDiagram } from "../components/terminology/TerminologyDiagram.js";
 import { TERM_GROUPS, type TermGroup } from "../i18n/terminology.js";
@@ -16,11 +17,17 @@ import styles from "./TerminologyPage.module.css";
 export function TerminologyPage() {
   const { t } = useTranslation();
   return (
-    <div className={styles.page}>
-      <PageHeader title={t("terminology.title")} description={t("terminology.description")} />
-      {TERM_GROUPS.map((group) => (
-        <TermSection key={group.id} group={group} />
-      ))}
+    <>
+      <PageHeader
+        width="reading"
+        title={t("terminology.title")}
+        description={t("terminology.description")}
+      />
+      <PageBody width="reading">
+        {TERM_GROUPS.map((group) => (
+          <TermSection key={group.id} group={group} />
+        ))}
+      </PageBody>
       <section
         aria-labelledby="terminology-diagram"
         className={`${styles.section} ${styles.diagramSection}`}
@@ -30,7 +37,7 @@ export function TerminologyPage() {
         </Heading>
         <TerminologyDiagram />
       </section>
-    </div>
+    </>
   );
 }
 

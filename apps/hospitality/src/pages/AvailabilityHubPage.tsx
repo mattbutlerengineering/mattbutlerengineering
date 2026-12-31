@@ -6,7 +6,6 @@ import { Heading, Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/r
 import {
   availabilityPath,
   legacyRedirect,
-  readAvailabilityAddress,
 } from "../components/availability/availability-address.js";
 import { OPENED_FROM_HUB } from "../components/availability/opened-from-hub.js";
 import { DateCheck } from "../components/availability/hub/DateCheck.js";
@@ -22,6 +21,7 @@ import { takeHubReturnRow } from "../components/availability/hub-return-focus.js
 import { shownOnlinePause } from "../components/availability/close-draft.js";
 import { TodayLine } from "../components/availability/TodayLine.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { useAvailabilityHub } from "../hooks/useAvailabilityHub.js";
 import { useAvailabilityScope, type AvailabilityScope } from "../hooks/useAvailabilityScope.js";
@@ -84,7 +84,7 @@ function AvailabilityHub() {
     <HubCloseMenu openClose={scope.openClose} openPause={scope.openPause} paused={paused} />
   );
   return (
-    <div className={styles.page}>
+    <>
       <PageHeader
         title={t("availability.title")}
         description={
@@ -93,15 +93,17 @@ function AvailabilityHub() {
         aside={<div className={styles.headerAside}>{closeMenu}</div>}
         asideBesideTitle
       />
-      {showStrip && <SetupProgressStrip readiness={readiness} />}
-      {venueId ? (
-        <HubBody scope={scope} />
-      ) : (
-        <Text variant="body" color="secondary">
-          {t("availability.noVenue")}
-        </Text>
-      )}
-    </div>
+      <PageBody>
+        {showStrip && <SetupProgressStrip readiness={readiness} />}
+        {venueId ? (
+          <HubBody scope={scope} />
+        ) : (
+          <Text variant="body" color="secondary">
+            {t("availability.noVenue")}
+          </Text>
+        )}
+      </PageBody>
+    </>
   );
 }
 
@@ -110,7 +112,6 @@ function HubBody({ scope }: { readonly scope: AvailabilityScope }) {
   const { t } = useTranslation();
   const { load, loadError, rolePending, isManager, refresh } = scope;
   const hub = useAvailabilityHub(scope);
-  const { from } = readAvailabilityAddress(useLocation());
 
   if (load === "error") {
     return (
@@ -133,8 +134,8 @@ function HubBody({ scope }: { readonly scope: AvailabilityScope }) {
   }
   if (hub.kind === "emptyVenue") {
     return isManager ? (
-      // Regular hours shows the first-setup card; `from=setup` is carried.
-      <Navigate to={availabilityPath({ view: "hours", ...(from && { from }) })} replace />
+      // Regular hours shows the first-setup card.
+      <Navigate to={availabilityPath({ view: "hours" })} replace />
     ) : (
       <Text variant="body" color="secondary">
         {t("availabilityHub.hub.hostEmpty")}

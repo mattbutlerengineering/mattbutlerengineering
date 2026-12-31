@@ -41,7 +41,7 @@ export function TimeUpgradePilotReport({ venueId, date, locale }: TimeUpgradePil
 
   if (query.isLoading) {
     return (
-      <section className={styles.section} aria-label={t("timeUpgrades.report.title")}>
+      <section aria-label={t("timeUpgrades.report.title")}>
         <SkeletonGroup>
           <Skeleton variant="card" width="100%" height={180} />
         </SkeletonGroup>
@@ -52,7 +52,7 @@ export function TimeUpgradePilotReport({ venueId, date, locale }: TimeUpgradePil
   if (query.error) {
     const failure = describeApiError(query.error);
     return (
-      <section className={styles.section} aria-label={t("timeUpgrades.report.title")}>
+      <section aria-label={t("timeUpgrades.report.title")}>
         <ErrorRetryBanner
           title={t("timeUpgrades.report.loadError")}
           error={failure.detail}
@@ -87,11 +87,7 @@ export function TimeUpgradePilotReport({ venueId, date, locale }: TimeUpgradePil
   if (isEmpty && report.timeUpgradeMode === "DISABLED") return null;
 
   return (
-    <section
-      className={styles.section}
-      aria-labelledby="time-upgrade-report-heading"
-      data-testid="time-upgrade-pilot-report"
-    >
+    <section aria-labelledby="time-upgrade-report-heading" data-testid="time-upgrade-pilot-report">
       <Card>
         <Stack gap="md">
           <Stack direction="row" justify="between" align="center">
