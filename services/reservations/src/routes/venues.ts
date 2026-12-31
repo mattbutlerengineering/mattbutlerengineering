@@ -20,6 +20,7 @@ import {
   updateVenueBodyJsonSchema,
   publicVenueJsonSchema,
   OperatingHoursWriteSchema,
+  CreateVenueBodySchema,
   UpdateVenueBodySchema,
   ListVenueGroupsQuerySchema,
   CreateVenueGroupBodySchema,
@@ -57,16 +58,21 @@ function operatingHoursError(operatingHours: unknown): string | null {
   return `Invalid operatingHours at ${issue?.path.join(".") ?? ""}: ${issue?.message ?? "invalid"}`;
 }
 
-// Ajv coerces digit strings and single-element arrays before the handler sees them.
-const checkBookingLengthType: preHandlerAsyncHookHandler = async (request, reply) => {
-  const body = request.body as UpdateVenueRequest | undefined;
-  for (const settings of [body?.settings, body?.settingsPatch]) {
-    const minutes = settings?.defaultReservationDuration;
-    if (minutes != null && typeof minutes !== "number") {
-      return reply
-        .code(400)
-        .send(createProblemDetails(400, "Bad Request", "Booking length must be a number."));
-    }
+// Check the wire representation before Ajv can coerce digit strings or single-element arrays.
+const validateVenueWrite: preHandlerAsyncHookHandler = async (request, reply) => {
+  const schema = request.method === "POST" ? CreateVenueBodySchema : UpdateVenueBodySchema;
+  const result = schema.safeParse(request.body);
+  if (!result.success) {
+    const issue = result.error.issues[0];
+    return reply
+      .code(400)
+      .send(
+        createProblemDetails(
+          400,
+          "Bad Request",
+          `Invalid request body at ${issue?.path.join(".") ?? ""}: ${issue?.message ?? "invalid"}`
+        )
+      );
   }
 };
 
@@ -687,7 +693,7 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
       // `x-ratelimit-limit: 100`, `POST /api/v1/venues` carried no rate-limit
       // headers at all. Leaving `config.rateLimit` off restores the service-wide
       // limiter; the per-identity cap is enforced by the preHandler below.
-      preValidation: [requireAuth, checkBookingLengthType],
+      preValidation: [requireAuth, validateVenueWrite],
       preHandler: [
         enforceVenueCreateLimit,
         requireVenueCreateAccess(fastify.hasAnyVenueMembership, fastify.hasManagingVenueMembership),
@@ -807,7 +813,7 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/:id",
     {
-      preValidation: [requireAuth, checkBookingLengthType],
+      preValidation: [requireAuth, validateVenueWrite],
       schema: {
         summary: "Update a venue",
         operationId: "updateVenue",
@@ -857,8 +863,7 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
     // Venue configuration write: needs Manager (owner or manager membership,
     // #7509); staff/Host members are refused, admins bypass.
     venueScoped(venueManagerFromRouteId, async (request, reply, { venueId, isAdmin }) => {
-      // Fastify's JSON-schema conversion drops `superRefine`, so run the full
-      // Zod schema here to enforce cross-field rules (e.g. deposit policy).
+      // Validate the final body after Fastify applies defaults and coercions.
       const parsedBody = UpdateVenueBodySchema.safeParse(request.body);
       if (!parsedBody.success) {
         const issue = parsedBody.error.issues[0];
