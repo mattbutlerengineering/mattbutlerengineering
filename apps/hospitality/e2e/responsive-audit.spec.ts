@@ -765,17 +765,6 @@ for (const { route } of pages) {
             : r.fallback()
         );
       }
-      if (route === "admin") {
-        // RequireAdmin reads the `admin` permission off the OIDC profile.
-        await page.addInitScript(() => {
-          for (const key of Object.keys(localStorage)) {
-            if (!key.startsWith("oidc.user:")) continue;
-            const user = JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string, unknown>;
-            const profile = { ...(user.profile as object), permissions: ["admin"] };
-            localStorage.setItem(key, JSON.stringify({ ...user, profile }));
-          }
-        });
-      }
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.clock.setFixedTime(

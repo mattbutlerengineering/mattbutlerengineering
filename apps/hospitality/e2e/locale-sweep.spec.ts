@@ -825,24 +825,11 @@ async function mockGatedRoutes(page: Page, route: string): Promise<void> {
   }
 }
 
-/** The staff locale, and (for `admin`) the permission RequireAdmin reads off the OIDC profile. */
-async function stageStaffSession(page: Page, locale: StaffLocale, route: string): Promise<void> {
-  await page.addInitScript(
-    ([key, tag, current]) => {
-      localStorage.setItem(key, tag);
-      if (current !== "admin") return;
-      for (const stored of Object.keys(localStorage)) {
-        if (!stored.startsWith("oidc.user:")) continue;
-        const user = JSON.parse(localStorage.getItem(stored) ?? "{}") as Record<string, unknown>;
-        const profile = {
-          ...(user["profile"] as object),
-          permissions: ["admin"],
-        };
-        localStorage.setItem(stored, JSON.stringify({ ...user, profile }));
-      }
-    },
-    [STAFF_STORAGE_KEY, locale, route] as const
-  );
+async function stageStaffLocale(page: Page, locale: StaffLocale): Promise<void> {
+  await page.addInitScript(([key, tag]) => localStorage.setItem(key, tag), [
+    STAFF_STORAGE_KEY,
+    locale,
+  ] as const);
 }
 
 interface PlaceholderFit {
@@ -1010,7 +997,7 @@ async function openGatedRoute(
   viewport: { width: number; height: number }
 ): Promise<void> {
   await mockGatedRoutes(page, route);
-  await stageStaffSession(page, locale, route);
+  await stageStaffLocale(page, locale);
   await page.setViewportSize(viewport);
   await page.emulateMedia({ reducedMotion: "reduce" });
   // No fixture load of the app root precedes this one (#12712); keep the list to this route's own.
