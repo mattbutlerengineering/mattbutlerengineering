@@ -58,6 +58,7 @@ const proposal = {
   pricePerHeadCents: 9000,
   minimumSpendCents: 150000,
   depositCents: 50000,
+  cancellation: { freeHours: 48, lateFeePercent: 50 },
   arrangement: { tableIds: ["t1", "t2"] },
   floorPlan: { id: "fp1", name: "Main", layoutJson: { width: 800, height: 600 } },
   tables: [
@@ -129,6 +130,25 @@ describe("ProposalPage", () => {
     // The tables being held are named, not only drawn.
     expect(screen.getByTestId("proposal-card")).toHaveTextContent("T1, T2");
   });
+
+  it.each([
+    [
+      { freeHours: 48, lateFeePercent: 50 },
+      "Cancel at least 48 hours before the event and you get the deposit back in full. Cancel later and the venue keeps $250.00. If you don't come, it keeps the whole deposit.",
+    ],
+    [
+      { freeHours: null, lateFeePercent: 0 },
+      "Cancel before the event and you get the deposit back in full. If you don't come, the venue keeps it.",
+    ],
+  ])(
+    "says whether the deposit comes back before the guest pays it (#15402): %o",
+    async (cancellation, terms) => {
+      mockFetch.mockResolvedValueOnce(json(200, { data: { ...proposal, cancellation } }));
+      renderPage();
+      await screen.findByRole("button", { name: "Accept & pay $500.00" });
+      expect(screen.getByRole("region", { name: "Your quote" })).toHaveTextContent(terms);
+    }
+  );
 
   it("names the first six tables held and counts the rest", async () => {
     const tables = Array.from({ length: 8 }, (_, i) => ({
