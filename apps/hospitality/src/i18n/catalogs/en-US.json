@@ -616,9 +616,8 @@
       "guestsInsights": "Guests & insights"
     },
     "items": {
-      "profile": "Profile",
       "settings": "Settings",
-      "terminology": "Terminology",
+      "help": "Help",
       "tonightsService": "Tonight's Service",
       "night": "The night in numbers",
       "timeline": "Timeline",
@@ -654,9 +653,7 @@
       "floorPlan": "Floor Plan",
       "bookingWidget": "Booking Widget",
       "onboarding": "New Venue",
-      "profile": "Profile",
       "settings": "Settings",
-      "terminology": "Terminology",
       "help": "Help",
       "dashboard": "Dashboard",
       "group": "All venues",
@@ -3620,32 +3617,11 @@
       "unknown": "Someone else changed availability first."
     },
     "history": {
-      "title": "History",
-      "byWhen": "by {{who}} · {{when}}",
       "you": "you",
       "teammate": "a teammate",
       "guestsTold": "Guests were told",
       "undone": "Undone",
-      "viewDay": "View day",
       "revert": "Undo",
-      "empty": "No changes yet.",
-      "noMatch": "No changes match these filters.",
-      "loadError": "Couldn’t load the history",
-      "showMore": "Show more",
-      "typeLabel": "Type",
-      "typeAll": "All changes",
-      "typeConfig": "Hours changes",
-      "typeClosure": "Closures",
-      "typeReopen": "Reopenings",
-      "typeTonight": "Tonight changes",
-      "typeTonightEnded": "Tonight ended",
-      "typeRevert": "Undos",
-      "personLabel": "Person",
-      "personAll": "Everyone",
-      "personMe": "Only me",
-      "rangeLabel": "Made between",
-      "rangePlaceholder": "Any dates",
-      "rangeClear": "Clear dates",
       "entry": {
         "range": "{{from}} to {{to}}",
         "onward": "from {{from}} onward",
@@ -3673,9 +3649,7 @@
         "tonightPacing_other": "Tonight: pacing lowered to {{count}} covers",
         "reverted": "Undone: {{summary}}",
         "regularWeekChanged": "Changed regular hours from {{from}}: {{days}}"
-      },
-      "preFoldReadOnly": "Before hours fold — read-only",
-      "viewAllActivity": "View all venue activity"
+      }
     },
     "editor": {
       "fixedTimes": "Fixed seating times: {{times}}",
@@ -4398,12 +4372,10 @@
         "venue": "Pacing: {{covers}} of {{limit}} covers already booked at {{time}}, so a party of {{partySize}} would go over.",
         "service": "{{service}} pacing: {{covers}} of {{limit}} covers already booked at {{time}}, so a party of {{partySize}} would go over."
       }
-    }
+    },
+    "closeWalk": "Close the walk"
   },
   "availabilityWalk": {
-    "title": "Walk a request",
-    "description": "Replay one booking request gate by gate, and see which setting decided each step.",
-    "timeLabel": "Time",
     "channelLabel": "Booked by",
     "channel": {
       "online": "Online guest",
@@ -4411,7 +4383,6 @@
     },
     "loading": "Walking the request through the gates",
     "loadError": "Couldn't walk this request",
-    "pastDate": "This date has passed. The walk uses today's rules and skips the booking window, so guests may not have been offered this time.",
     "hint": "Use the arrow keys to move between gates.",
     "previous": "Previous gate",
     "next": "Next gate",
@@ -4541,7 +4512,8 @@
         "table_blocked": "Tables are blocked",
         "table_unavailable": "No table is available"
       }
-    }
+    },
+    "otherService": "{{service}} also covers {{time}}, and a request for that time goes to {{service}}. This walk is for {{service}}."
   },
   "availabilityHub": {
     "routes": {
@@ -5113,34 +5085,8 @@
     }
   },
   "profile": {
-    "title": "Profile",
-    "loading": "Loading your profile...",
-    "manage": "Manage your profile",
-    "description": "View and manage your profile information",
-    "loadError": "Couldn't load your profile.",
-    "fallbackName": "User",
-    "unknown": "Unknown",
-    "verified": "Verified",
-    "notVerified": "Not verified",
-    "memberSince": "Member Since",
-    "lastUpdated": "Last Updated",
     "edit": "Edit Profile",
     "saveError": "Changes not saved.",
-    "relative": {
-      "justNow": "Just now",
-      "minutes": "{{count}}m ago",
-      "hours": "{{count}}h ago",
-      "days": "{{count}}d ago"
-    },
-    "session": {
-      "title": "Session",
-      "active": "Session active",
-      "refreshing": "Refreshing soon",
-      "expired": "Session expired",
-      "none": "No active session token to read.",
-      "timerLabel": "Time until the session token expires",
-      "lifetimeElapsed": "Token lifetime elapsed"
-    },
     "saved": {
       "title": "Profile updated",
       "body": "Your changes have been saved successfully."
@@ -5154,11 +5100,6 @@
       "save": "Save Changes",
       "cancel": "Cancel",
       "picturePlaceholder": "https://example.com/photo.jpg"
-    },
-    "account": {
-      "title": "Account Details",
-      "userId": "User ID",
-      "emailVerified": "Email Verified"
     }
   },
   "arrivalAlerts": {
@@ -5329,7 +5270,6 @@
     },
     "account": {
       "title": "Account",
-      "signedInAs": "Signed in as",
       "signOut": "Sign Out"
     },
     "accessTokens": {
@@ -5924,6 +5864,11 @@
     "errorBody": "Your message is still here. Check your connection and try again.",
     "successTitle": "Thanks, we got it",
     "successBody": "Our team will read it."
+  },
+  "help": {
+    "title": "Help",
+    "description": "How availability works, and what each word in the dashboard means.",
+    "contents": "On this page"
   },
   "terminology": {
     "title": "Terminology",

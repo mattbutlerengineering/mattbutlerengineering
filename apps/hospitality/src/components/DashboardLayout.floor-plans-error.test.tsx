@@ -73,7 +73,6 @@ vi.mock("../hooks/use-command-palette.js", () => ({
 }));
 vi.mock("./DashboardSidebar.js", () => ({ DashboardSidebar: () => null }));
 vi.mock("./FeedbackControl.js", () => ({ FeedbackControl: () => null }));
-vi.mock("./LocalePicker/index.js", () => ({ LocalePicker: () => null }));
 vi.mock("./SystemHealthBadge.js", () => ({ SystemHealthBadge: () => null }));
 vi.mock("./availability/OnlinePausedPill.js", () => ({ OnlinePausedPill: () => null }));
 

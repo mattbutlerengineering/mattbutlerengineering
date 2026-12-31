@@ -4,17 +4,17 @@ import { describe, it, expect } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { axe } from "vitest-axe";
-import { TerminologyPage } from "./TerminologyPage.js";
-import { TERM_GROUPS, TERM_POSITIONS, TERM_RELATIONS } from "../i18n/terminology.js";
-import { diagramSize } from "../components/terminology/diagram-geometry.js";
-import enUS from "../i18n/catalogs/en-US.json";
-import { RESOURCE_IDS, identityForTerm } from "../resource-identity/registry.js";
+import { Glossary } from "./Glossary.js";
+import { TERM_GROUPS, TERM_POSITIONS, TERM_RELATIONS } from "../../i18n/terminology.js";
+import { diagramSize } from "../terminology/diagram-geometry.js";
+import enUS from "../../i18n/catalogs/en-US.json";
+import { RESOURCE_IDS, identityForTerm } from "../../resource-identity/registry.js";
 
 function renderPage() {
   return render(
     <MemoryRouter>
       <main>
-        <TerminologyPage />
+        <Glossary />
       </main>
     </MemoryRouter>
   );
@@ -23,17 +23,10 @@ function renderPage() {
 const DEFINITIONS = enUS.terminology.definitions as Record<string, string>;
 const TERMS = enUS.terminology.terms as Record<string, string>;
 
-describe("TerminologyPage", () => {
-  it("renders exactly one h1, Terminology, through PageHeader", () => {
-    renderPage();
-    const h1s = screen.getAllByRole("heading", { level: 1 });
-    expect(h1s).toHaveLength(1);
-    expect(h1s[0]).toHaveTextContent("Terminology");
-  });
-
+describe("Glossary", () => {
   it("groups the terms by area, then the diagram", () => {
     renderPage();
-    const names = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    const names = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
     expect(names).toEqual([
       "Availability",
       "Your venue",
@@ -92,7 +85,7 @@ describe("TerminologyPage", () => {
     it("gives the full SVG diagram room beside the aside panel without clipping", () => {
       renderPage();
       const pageCss = readFileSync(
-        resolve(process.cwd(), "src/pages/TerminologyPage.module.css"),
+        resolve(process.cwd(), "src/components/help/Glossary.module.css"),
         "utf8"
       );
       const diagramCss = readFileSync(
@@ -120,7 +113,7 @@ describe("TerminologyPage", () => {
       expect(Number(containerMatch![1]) * 16).toBeGreaterThanOrEqual(svgWidth + asidePx + gapPx);
 
       const section = screen
-        .getByRole("heading", { level: 2, name: "How the terms fit together" })
+        .getByRole("heading", { level: 3, name: "How the terms fit together" })
         .closest("section");
       expect(section?.className).toContain("diagramSection");
       // The reading column caps its children at 48rem, so the diagram must sit outside it.

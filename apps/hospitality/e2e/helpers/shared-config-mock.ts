@@ -83,10 +83,6 @@ export async function serveSharedConfig(page: Page, store: SharedConfigStore): P
     config: store.config,
     version: store.version,
   }));
-  await page.route(`${base}/availability/changes*`, (route) =>
-    route.fulfill(json({ total: 0, offset: 0, items: [], undoable: null }))
-  );
-
   await page.route(`${base}/availability/v2/closures/impact`, (route) =>
     route.fulfill(json({ reservations: 0, covers: 0, depositsHeld: 0, groups: [] }))
   );

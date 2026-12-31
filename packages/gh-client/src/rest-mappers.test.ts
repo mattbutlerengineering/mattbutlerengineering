@@ -8,6 +8,7 @@ import {
   mapPrCommit,
   mapPrReview,
   splitCommitMessage,
+  SEARCH_API_GAP_FIELDS,
 } from "./rest-mappers.js";
 
 describe("mapIssue", () => {
@@ -67,6 +68,64 @@ describe("mapPr", () => {
   it("maps a closed-not-merged PR to state CLOSED", () => {
     const mapped = mapPr({ number: 1, title: "fix", state: "closed", merged_at: null });
     expect(mapped.state).toBe("CLOSED");
+  });
+});
+
+// ── Search API field completeness (#15287, #15289) ──────
+//
+// `GET /search/issues` returns a reduced PR shape: no `head`, no
+// `additions`/`deletions`/`merge_commit_sha`. Two fields that `mapPr` reads
+// straight off those keys (`headRefName` in #15289, `mergedAt`'s sibling path
+// in #15287) have each gone silently undefined from a Search-sourced item
+// before anyone noticed — once as a wrong metric, once as an unset field. A
+// per-field regression test only pins the one already found; this asserts
+// the invariant directly, so a *third* field added to `RawPr`/`mapPr` that
+// only a full PR-detail response carries must be a deliberate, named
+// decision (`SEARCH_API_GAP_FIELDS`), not a silent gap nobody wrote down.
+describe("mapPr / Search API field completeness", () => {
+  // The real shape of a PR item under `items` in a `/search/issues` response.
+  const SEARCH_SOURCED_PR = {
+    number: 7,
+    title: "fix: x",
+    body: "d",
+    state: "open",
+    labels: [{ name: "bug", color: "d73a4a", description: null }],
+    created_at: "2026-01-01T00:00:00Z",
+    closed_at: null,
+    user: { login: "octocat" },
+    pull_request: { merged_at: null },
+  };
+
+  // The real shape of `GET /repos/{o}/{r}/pulls/{n}` (or a list-endpoint item
+  // once `enrichPrStats` has filled in the detail-only fields) for the same PR.
+  const FULL_DETAIL_PR = {
+    ...SEARCH_SOURCED_PR,
+    head: { ref: "fix/x" },
+    additions: 10,
+    deletions: 2,
+    merge_commit_sha: "abc123",
+  };
+
+  it("leaves every mapped field defined on a Search-sourced item, or names it in SEARCH_API_GAP_FIELDS", () => {
+    const fromSearch = mapPr(SEARCH_SOURCED_PR);
+    const fromFullDetail = mapPr(FULL_DETAIL_PR);
+
+    const undocumentedGaps = Object.keys(fromFullDetail).filter(
+      (key) =>
+        fromFullDetail[key] !== undefined &&
+        fromSearch[key] === undefined &&
+        !SEARCH_API_GAP_FIELDS.includes(key)
+    );
+
+    expect(undocumentedGaps).toEqual([]);
+  });
+
+  it("documents exactly the fields a Search-sourced item cannot supply", () => {
+    // Pinned so an edit to the allowlist is a visible, reviewed diff, not a
+    // silent widening of what's allowed to go missing.
+    expect([...SEARCH_API_GAP_FIELDS].sort()).toEqual(
+      ["additions", "deletions", "headRefName", "mergeCommit"].sort()
+    );
   });
 });
 

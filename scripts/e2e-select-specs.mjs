@@ -45,7 +45,7 @@ import { isE2eIrrelevant, suitesForPaths } from "./e2e-changed-suites.mjs";
 const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 export const FULL_HOSPITALITY_SHARDS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8]);
-export const FULL_HOSPITALITY_SHARD_WEIGHTS = "8:13:12:15:15:16:10:11";
+export const FULL_HOSPITALITY_SHARD_WEIGHTS = "10:14:12:16:15:14:9:10";
 
 /** Thresholds for Hospitality dynamic shard sizing (1 / 2 / 4 / 8 shards). */
 const HOSPITALITY_ONE_SHARD_MAX_TESTS = 110;
@@ -384,7 +384,7 @@ const HOSPITALITY_NARROW_RULES = [
   // Settings, Theme, Profile, Access Tokens, Venue Site, Team, Venue Knowledge
   {
     pattern:
-      /^apps\/hospitality\/src\/(components\/(settings|venue-theme|venue-profile|venue-team|venue-site|access-tokens|terminology|LanguageRegionCard|StaffLocaleSwitcher)[^/]*|pages\/(SettingsPage|ProfilePage|TerminologyPage)[^/]*$|hooks\/use(AccessTokens|Users|VenueKnowledge|VenuePolicy|VenueTeam|VenueReadiness)[^/]*$|lib\/venue-theme[^/]*$)/,
+      /^apps\/hospitality\/src\/(components\/(settings|venue-theme|venue-profile|venue-team|venue-site|access-tokens|terminology|help|LanguageRegionCard|StaffLocaleSwitcher)[^/]*|pages\/(SettingsPage|HelpPage)[^/]*$|hooks\/use(AccessTokens|Users|VenueKnowledge|VenuePolicy|VenueTeam|VenueReadiness)[^/]*$|lib\/venue-theme[^/]*$)/,
     domains: ["settings"],
   },
 

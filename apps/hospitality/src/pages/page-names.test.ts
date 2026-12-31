@@ -35,13 +35,11 @@ const PAGES: Readonly<Record<string, Names>> = {
   menus: top("menus", "menus", "menus.title"),
   "booking-widget": top("bookingWidget", "bookingWidget", "widgetDemo.title"),
   chat: top("chat", "chat", "chat.title"),
-  profile: top("profile", "profile", "profile.title"),
   settings: top("settings", "settings", "settings.title"),
-  terminology: top("terminology", "terminology", "terminology.title"),
+  help: top("help", "help", "help.title"),
   // Inside Availability, its own rail lists the hub as Overview.
   availability: top("availability", "availability", "availability.title"),
   "booking-rules": rail("availabilityHub.routes.bookingRules", "availability.bookingRules.title"),
-  history: rail("availabilityHub.routes.history", "availability.history.title"),
   calendar: rail("availabilityHub.routes.calendar", "availabilityHub.routes.calendar"),
   schedules: rail("availabilityV2.routes.schedules", "availabilityV2.routes.schedules"),
   exceptions: rail("availabilityV2.routes.exceptions", "availabilityV2.routes.exceptions"),
@@ -51,15 +49,6 @@ const PAGES: Readonly<Record<string, Names>> = {
     "availabilityExplain.title",
     "availabilityHub.routes.explain",
     "availabilityExplain.title"
-  ),
-  "explain/walk": {
-    crumb: "availabilityHub.routes.explainWalk",
-    title: "availabilityWalk.title",
-  },
-  "help/availability": same(
-    "availabilityHub.guide.title",
-    "availabilityHub.guide.title",
-    "availabilityHub.guide.title"
   ),
 };
 
@@ -72,7 +61,12 @@ const REDIRECTS = new Set([
   "seasonal/:scheduleId",
   "special-dates",
   "closures",
+  "history",
+  "explain/walk",
   "map",
+  "profile",
+  "terminology",
+  "help/availability",
   "setup",
   "setup/hours",
   "*",
@@ -94,20 +88,16 @@ const PAGE_FILES: Readonly<Record<string, string>> = {
   menus: "MenusPage",
   "booking-widget": "BookingWidgetDemoPage",
   chat: "ChatPage",
-  profile: "ProfilePage",
   settings: "SettingsPage",
-  terminology: "TerminologyPage",
+  help: "HelpPage",
   availability: "AvailabilityHubPage",
   "booking-rules": "../components/availability/BookingRulesPage",
-  history: "../components/availability/AvailabilityHistoryPage",
   calendar: "AvailabilityPage",
   schedules: "AvailabilitySchedulesPage",
   exceptions: "AvailabilityExceptionsPage",
   blocks: "AvailabilityBlocksPage",
   "floor-plans": "FloorPlansPage",
   explain: "AvailabilityExplainPage",
-  "explain/walk": "AvailabilityWalkPage",
-  "help/availability": "AvailabilityGuidePage",
 };
 
 const RECORD_PAGES: Readonly<Record<string, string>> = {
