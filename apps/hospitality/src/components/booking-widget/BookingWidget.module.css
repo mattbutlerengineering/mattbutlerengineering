@@ -50,7 +50,6 @@
 
 .slotAlertManageLink:hover {
   border-color: var(--rialto-accent);
-  color: var(--rialto-accent);
 }
 
 .slotAlertManageLink:focus-visible {
