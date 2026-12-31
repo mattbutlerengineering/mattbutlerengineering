@@ -70,6 +70,8 @@ export const LapsingGuestSchema = z.object({
   email: z.string().nullable(),
   phone: z.string().nullable(),
   communicationPreference: CommunicationPreferenceSchema,
+  /** The server's consent answer for a win-back: false once unsubscribed or `transactional_only`. */
+  canReceiveWinBack: z.boolean(),
   avgFrequencyDays: z.number(),
   daysSinceLastVisit: z.number(),
   daysOverdue: z.number(),

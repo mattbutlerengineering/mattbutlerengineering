@@ -1,4 +1,5 @@
 import type { LapsingGuest, CommunicationPreference } from "@mbe/types";
+import { canContact } from "./contact-policy.js";
 import { detectLapse } from "./lapse-detector.js";
 
 interface GuestForScan {
@@ -7,6 +8,7 @@ interface GuestForScan {
   email: string | null;
   phone: string | null;
   communicationPreference: string | null;
+  unsubscribed: boolean;
   reservations: { startTime: Date }[];
 }
 
@@ -34,6 +36,13 @@ export async function runLapsedGuestScan(
       email: guest.email,
       phone: guest.phone,
       communicationPreference: guest.communicationPreference as CommunicationPreference,
+      canReceiveWinBack: canContact(
+        {
+          unsubscribed: guest.unsubscribed,
+          communicationPreference: guest.communicationPreference as CommunicationPreference,
+        },
+        "marketing"
+      ),
       avgFrequencyDays,
       daysSinceLastVisit,
       daysOverdue: daysSinceLastVisit - avgFrequencyDays * 2,
