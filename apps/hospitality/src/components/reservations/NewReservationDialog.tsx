@@ -1,3 +1,4 @@
+import { useReservations } from "../../hooks/useReservations.js";
 import { useGuestUsualTable } from "../../hooks/useGuestUsualTable.js";
 import { useState, useCallback, useEffect, useId, useMemo, useRef } from "react";
 import { useForm } from "react-hook-form";
@@ -9,7 +10,6 @@ import type {
   CreateReservationRequest,
   Guest,
   Occasion,
-  Reservation,
   SeatingPreference,
   Table,
 } from "@mbe/types";
@@ -47,8 +47,6 @@ interface NewReservationDialogProps {
   tables: Table[];
   venueId: string;
   defaultDate: string;
-  /** Existing reservations for booking-fit and section-balance table suggestions. */
-  reservations?: readonly Reservation[];
   /**
    * `defaultDate` is only a stand-in for the current service day: once the venue's config says
    * which day that is, an untouched date field moves to it. False when the date was chosen.
@@ -90,7 +88,6 @@ export function NewReservationDialog({
   tables,
   venueId,
   defaultDate,
-  reservations,
   followServiceDay = false,
   onConfirm,
   onClose,
@@ -245,24 +242,34 @@ export function NewReservationDialog({
   }, [tonight.config, timeZone, tables, date, startTime, calendarDate, stayMinutes]);
   const isTableBlocked = blockedIds.has(tableId);
 
+  // The dialog's own date, not the page's: suggestions must see that day's bookings.
+  const { data: reservations } = useReservations({
+    venueId,
+    date,
+    enabled: Boolean(venueId && date),
+  });
   const suggestBookings = useMemo(
-    () => (bookingWindow ? toSuggestBookings(reservations) : []),
+    () => (bookingWindow && reservations ? toSuggestBookings(reservations) : []),
     [bookingWindow, reservations]
   );
   const usualTableId = useGuestUsualTable(venueId, link?.guest.id);
   const suggestions = useMemo(
     () =>
-      suggestTables({
-        tables,
-        partySize,
-        at: bookingWindow ? new Date(bookingWindow.start) : openedAt,
-        durationMinutes: stayMinutes,
-        bookings: suggestBookings,
-        blockedTableIds: blockedIds,
-        requireAvailableStatus: false,
-        preference: { seatingPreference, preferredTableId: usualTableId },
-      }),
+      // Until the day's bookings are in, every table would look free.
+      reservations
+        ? suggestTables({
+            tables,
+            partySize,
+            at: bookingWindow ? new Date(bookingWindow.start) : openedAt,
+            durationMinutes: stayMinutes,
+            bookings: suggestBookings,
+            blockedTableIds: blockedIds,
+            requireAvailableStatus: false,
+            preference: { seatingPreference, preferredTableId: usualTableId },
+          })
+        : [],
     [
+      reservations,
       tables,
       partySize,
       bookingWindow,

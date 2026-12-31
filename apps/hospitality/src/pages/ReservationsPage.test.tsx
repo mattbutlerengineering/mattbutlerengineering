@@ -36,7 +36,10 @@ vi.mock("../hooks/useStaffTonight.js", () => ({
     waitlistClosed: false,
   }),
 }));
-vi.mock("../hooks/useReservations.js", () => ({ useCreateReservation: vi.fn() }));
+vi.mock("../hooks/useReservations.js", () => ({
+  useCreateReservation: vi.fn(),
+  useReservations: () => ({ data: [] }),
+}));
 const viewport = vi.hoisted(() => ({ value: "desktop" as "phone" | "tablet" | "desktop" }));
 vi.mock("../hooks/useViewport.js", () => ({ useViewport: () => viewport.value }));
 
