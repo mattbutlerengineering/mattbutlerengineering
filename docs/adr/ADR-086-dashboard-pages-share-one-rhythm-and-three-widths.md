@@ -11,7 +11,7 @@ The Owner asked on 2026-12-30 for a consistency audit of `apps/hospitality`, inc
 
 ## Context
 
-ADR-049 rule 3 wraps each page body in `PageBody`, but no test checked it and one of 32 dashboard files does. So each page sets its own section gap, or none: on Guests the "Recovery Desk" heading touches the card above it. `PageHeader`'s `aside` sets no gap, so two header buttons touch. Page CSS caps widths at 40rem, 48rem, 56rem, 64rem, 72rem and 800px, some centred and some not, and the header starts in a different place as a result.
+ADR-049 rule 3 wraps each page body in `PageBody`, but no test checked it and one of 32 dashboard files does. So each page sets its own section gap, or none: on Guests the "Recovery Desk" heading touched the card above it, until #15378 gave it its own tab. `PageHeader`'s `aside` set no gap, so two header buttons touched until #15412. Page CSS caps widths at 40rem, 48rem, 56rem, 64rem, 72rem and 800px, some centred and some not, and the header starts in a different place as a result.
 
 ## Decision
 

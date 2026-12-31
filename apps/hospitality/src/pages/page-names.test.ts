@@ -40,7 +40,12 @@ const PAGES: Readonly<Record<string, Names>> = {
   settings: top("settings", "settings", "settings.title"),
   terminology: top("terminology", "terminology", "terminology.title"),
   admin: top("users", "admin", "admin.title"),
-  availability: top("availability", "availability", "availability.title"),
+  // The trail's last crumb on the hub is Overview, not the route's own label (DashboardLayout).
+  availability: same(
+    "nav.items.availability",
+    "availabilityHub.rail.overview",
+    "availability.title"
+  ),
   "booking-rules": rail("availabilityHub.routes.bookingRules", "availability.bookingRules.title"),
   history: rail("availabilityHub.routes.history", "availability.history.title"),
   calendar: rail("availabilityHub.routes.calendar", "availabilityHub.routes.calendar"),
@@ -64,7 +69,14 @@ const PAGES: Readonly<Record<string, Names>> = {
   ),
 };
 
-const KNOWN_MISMATCHES = ["admin", "explain/walk", "floor-plans", "group", "help/availability"];
+const KNOWN_MISMATCHES = [
+  "admin",
+  "availability",
+  "explain/walk",
+  "floor-plans",
+  "group",
+  "help/availability",
+];
 
 /** Routes that only redirect, so they show no page. */
 const REDIRECTS = new Set([
@@ -120,6 +132,12 @@ const RECORD_PAGES: Readonly<Record<string, string>> = {
   "floor-plans/:id": "FloorPlanEditorPage.tsx",
 };
 
+/** Every catalog key a `PageHeader` in this source gives as its title. */
+const headerTitles = (source: string): string[] =>
+  [
+    ...source.matchAll(/<PageHeader(?:\s+\w+=(?:"[^"]*"|\{[^{}]*\}))*?\s+title=\{([^}]*)\}/g),
+  ].flatMap((header) => [...header[1]!.matchAll(/\bt\("([\w.]+)"/g)].map((key) => key[1]!));
+
 const read = (catalog: object, key: string): string | undefined => {
   const value = key
     .split(".")
@@ -162,18 +180,29 @@ describe("ADR-088 one name per destination", () => {
       true,
       ((key: string) => key) as never,
       { events: { newCount: 0 } }
-    ).flatMap((section) => section.items.map((item) => item.label));
+    ).flatMap((section) => section.items);
+    const layout = readFileSync(resolve(__dirname, "../components/DashboardLayout.tsx"), "utf8");
+    const hubCrumb = /segments\[0\] === "availability"\)\s*return t\("([\w.]+)"\)/.exec(
+      layout
+    )?.[1];
     for (const [path, names] of Object.entries(PAGES)) {
       if (names.crumb) {
         const segment = path.split("/")[0]!;
         const used = crumbs[`availability/${path}`] ?? crumbs[path] ?? crumbs.availability;
-        expect(path === "help/availability" ? crumbs.availability : used, segment).toBe(
-          names.crumb
-        );
+        const key =
+          path === "help/availability"
+            ? crumbs.availability
+            : path === "availability"
+              ? hubCrumb
+              : used;
+        expect(key, segment).toBe(names.crumb);
       }
-      if (names.nav?.startsWith("nav.items.")) expect(nav, path).toContain(names.nav);
+      if (names.nav?.startsWith("nav.items.")) {
+        const target = nav.find((item) => item.label === names.nav)?.action;
+        expect(target, path).toEqual({ type: "route", path: `/${path}` });
+      }
       const source = readFileSync(resolve(__dirname, `${PAGE_FILES[path]}.tsx`), "utf8");
-      expect(source, path).toContain(`"${names.title}"`);
+      expect(headerTitles(source), path).toContain(names.title);
     }
   });
 

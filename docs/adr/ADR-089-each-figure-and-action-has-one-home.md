@@ -9,7 +9,7 @@ date: 2026-12-30
 
 ## Context
 
-Dashboard, Timeline, Reservations and Tonight's Service each count the day's bookings. Dashboard and Timeline disagreed (3 and 4, one counting a cancelled booking) until #15338 gave them one rule. History and Activity both list changes. Profile shows "Member since" twice. The Waitlist and Menus empty states repeat a button that is already visible.
+Dashboard, Timeline, Reservations and Tonight's Service each count the day's bookings. Dashboard and Timeline disagreed (3 and 4, one counting a cancelled booking) until #15338 gave them one rule. History and Activity both list changes. Until #15394, Profile showed "Member since" twice, and the Menus empty state repeated a button that was already visible. The Waitlist empty state did too.
 
 ## Decision
 
