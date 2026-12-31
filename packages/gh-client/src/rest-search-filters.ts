@@ -9,7 +9,7 @@ import type { RawIssue, RawPr } from "./rest-mappers.js";
  * (`GET /search/issues` -> 403 "sessions are bound to their configured
  * repositories") while repo-scoped endpoints work with the same token (#6445).
  * Every `--search` shape the sensors use is a conjunction of `label:` /
- * `created:>=` / `closed:>=` / `merged:>=` qualifiers, which the repo-scoped
+ * `created:` / `closed:` / `merged:` qualifiers (`>=day` or `day..day`), which the repo-scoped
  * list endpoints can answer with client-side filtering — so we do that and
  * only reach for the Search API for genuinely free-text terms.
  */
@@ -19,6 +19,10 @@ export interface SearchFilters {
   createdSince?: string;
   closedSince?: string;
   mergedSince?: string;
+  /** Last day of a `day..day` range, included in it. */
+  createdThrough?: string;
+  closedThrough?: string;
+  mergedThrough?: string;
 }
 
 // Both linear: each repeated class excludes the separator that follows it
@@ -26,6 +30,7 @@ export interface SearchFilters {
 // to backtrack over. safe-regex flags the nested quantifier by shape alone.
 // eslint-disable-next-line security/detect-unsafe-regex
 const DATE_QUALIFIER = /^(created|closed|merged):>=(\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z?)?)$/;
+const DATE_RANGE_QUALIFIER = /^(created|closed|merged):(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/;
 // eslint-disable-next-line security/detect-unsafe-regex
 const LABEL_QUALIFIER = /^label:([^\s",]+(?:,[^\s",]+)*)$/;
 
@@ -36,7 +41,7 @@ const LABEL_QUALIFIER = /^label:([^\s",]+(?:,[^\s",]+)*)$/;
  */
 export function parseSearchFilters(search: string, parsed: ParsedArgs): SearchFilters | null {
   const labelGroups: string[][] = flagAll(parsed, "label").map((label) => [label]);
-  const dates: Partial<Record<"created" | "closed" | "merged", string>> = {};
+  const dates: Omit<SearchFilters, "labelGroups"> = {};
 
   for (const token of search.split(/\s+/).filter(Boolean)) {
     const label = LABEL_QUALIFIER.exec(token);
@@ -46,19 +51,22 @@ export function parseSearchFilters(search: string, parsed: ParsedArgs): SearchFi
     }
     const date = DATE_QUALIFIER.exec(token);
     if (date?.[1] && date[2]) {
-      dates[date[1] as "created" | "closed" | "merged"] = date[2];
+      dates[`${date[1] as DateField}Since`] = date[2];
+      continue;
+    }
+    const range = DATE_RANGE_QUALIFIER.exec(token);
+    if (range?.[1] && range[2] && range[3]) {
+      dates[`${range[1] as DateField}Since`] = range[2];
+      dates[`${range[1] as DateField}Through`] = range[3];
       continue;
     }
     return null;
   }
 
-  return {
-    labelGroups,
-    ...(dates.created ? { createdSince: dates.created } : {}),
-    ...(dates.closed ? { closedSince: dates.closed } : {}),
-    ...(dates.merged ? { mergedSince: dates.merged } : {}),
-  };
+  return { labelGroups, ...dates };
 }
+
+type DateField = "created" | "closed" | "merged";
 
 type Listable = (RawIssue | RawPr) & { updated_at?: string; merged_at?: string | null };
 
@@ -72,13 +80,21 @@ function atOrAfter(value: string | null | undefined, since: string | undefined):
   return typeof value === "string" && value >= since;
 }
 
+function onOrBefore(value: string | null | undefined, day: string | undefined): boolean {
+  if (day === undefined) return true;
+  return typeof value === "string" && value.slice(0, day.length) <= day;
+}
+
 function matches(item: Listable, filters: SearchFilters): boolean {
   const names = labelNames(item);
   return (
     filters.labelGroups.every((group) => group.some((l) => names.includes(l))) &&
     atOrAfter(item.created_at, filters.createdSince) &&
     atOrAfter(item.closed_at, filters.closedSince) &&
-    atOrAfter(item.merged_at, filters.mergedSince)
+    atOrAfter(item.merged_at, filters.mergedSince) &&
+    onOrBefore(item.created_at, filters.createdThrough) &&
+    onOrBefore(item.closed_at, filters.closedThrough) &&
+    onOrBefore(item.merged_at, filters.mergedThrough)
   );
 }
 
@@ -90,6 +106,12 @@ function updatedCutoff(filters: SearchFilters): string | undefined {
   return sinces.length > 0 ? sinces.reduce((a, b) => (a > b ? a : b)) : undefined;
 }
 
+/**
+ * Matching items, each once, newest update first. The list is live: an item
+ * updated between two requests moves to the top, so the next page repeats a
+ * row and the moved one was never read. Once past the first page, the top is
+ * read again until it reaches what the first request already saw.
+ */
 function paginate(
   ctx: RestContext,
   path: string,
@@ -99,28 +121,42 @@ function paginate(
   skip: (item: Listable) => boolean
 ): Listable[] {
   const cutoff = updatedCutoff(filters);
-  const results: Listable[] = [];
+  const results = new Map<number, Listable>();
   const perPage = 100;
 
-  for (let page = 1; results.length < limit; page++) {
-    const query = new URLSearchParams(params);
-    query.set("per_page", String(perPage));
-    query.set("page", String(page));
-    const { json } = apiRequest(ctx, "GET", `${path}?${query}`);
-    const items = Array.isArray(json) ? (json as Listable[]) : [];
+  /** Reads pages from the top; stops at the end, at `limit`, or before `oldest`. */
+  const readBackTo = (oldest: string | undefined) => {
+    let newest: string | undefined;
+    let page = 0;
+    for (let exhausted = false; !exhausted && results.size < limit;) {
+      page++;
+      const query = new URLSearchParams(params);
+      query.set("per_page", String(perPage));
+      query.set("page", String(page));
+      const { json } = apiRequest(ctx, "GET", `${path}?${query}`);
+      const items = Array.isArray(json) ? (json as Listable[]) : [];
+      newest ??= items[0]?.updated_at;
 
-    let exhausted = items.length < perPage;
-    for (const item of items) {
-      // Sorted by `updated` desc: once past the cutoff nothing later can match.
-      if (cutoff !== undefined && (item.updated_at ?? "") < cutoff) {
-        exhausted = true;
-        break;
+      exhausted = items.length < perPage;
+      for (const item of items) {
+        // Sorted by `updated` desc: once past `oldest` nothing later can match.
+        if (oldest !== undefined && (item.updated_at ?? "") < oldest) {
+          exhausted = true;
+          break;
+        }
+        if (!skip(item) && matches(item, filters)) results.set(item.number, item);
       }
-      if (!skip(item) && matches(item, filters)) results.push(item);
     }
-    if (exhausted) break;
+    return { newest, pages: page };
+  };
+
+  let read = readBackTo(cutoff);
+  let seen: string | undefined;
+  while (read.pages > 1 && read.newest !== seen && results.size < limit) {
+    seen = read.newest;
+    read = readBackTo(seen);
   }
-  return results.slice(0, limit);
+  return [...results.values()].slice(0, limit);
 }
 
 /** One request-set per member of the first OR-group (labels= is AND-only). */

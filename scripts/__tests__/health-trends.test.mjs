@@ -148,24 +148,38 @@ describe("buildQueueEfficiencySeries", () => {
 });
 
 describe("buildMutationScoreSeries", () => {
-  it("projects metrics/mutation-score.jsonl rows into dated percentage readings", () => {
+  // #15573: only the users score was charted, so a drop in reservations showed nowhere.
+  it("gives each service its own series, with a hole where a run has no score for it", () => {
     const rows = [
-      { date: "2026-09-10", mutation_score: 98.5 },
-      { date: "2026-09-17", mutation_score: 99.07 },
+      { date: "2026-09-10", mutation_score: 98.5, packages: { "services/users": 98.5 } },
+      {
+        date: "2026-09-17",
+        mutation_score: 99.07,
+        packages: { "services/users": 99.07, "services/reservations": 89.35 },
+      },
+      { date: "2026-09-19", mutation_score: null, packages: { "services/reservations": null } },
     ];
     expect(buildMutationScoreSeries(rows, { today: TODAY })).toEqual([
-      { date: "2026-09-10", value: 98.5, note: null },
-      { date: "2026-09-17", value: 99.07, note: null },
+      {
+        label: "reservations",
+        points: [
+          { date: "2026-09-10", value: null, note: "no_score_recorded" },
+          { date: "2026-09-17", value: 89.35, note: null },
+          { date: "2026-09-19", value: null, note: "no_score_recorded" },
+        ],
+      },
+      {
+        label: "users",
+        points: [
+          { date: "2026-09-10", value: 98.5, note: null },
+          { date: "2026-09-17", value: 99.07, note: null },
+          { date: "2026-09-19", value: null, note: "no_score_recorded" },
+        ],
+      },
     ]);
   });
 
-  it("keeps a row with no numeric score as an explicit hole", () => {
-    expect(
-      buildMutationScoreSeries([{ date: "2026-09-17", mutation_score: null }], { today: TODAY })
-    ).toEqual([{ date: "2026-09-17", value: null, note: "no_score_recorded" }]);
-  });
-
-  it("returns an empty series for no rows", () => {
+  it("returns no series for no rows", () => {
     expect(buildMutationScoreSeries([], { today: TODAY })).toEqual([]);
   });
 });
@@ -191,7 +205,7 @@ describe("buildHealthTrends / writeHealthTrends", () => {
     );
     writeFileSync(
       join(root, ".metrics-data", "mutation-score.jsonl"),
-      JSON.stringify({ date: "2026-09-19", mutation_score: 99.07 }) + "\n"
+      JSON.stringify({ date: "2026-09-19", packages: { "services/users": 99.07 } }) + "\n"
     );
     writeFileSync(
       join(root, ".metrics-data", "process-metrics.jsonl"),
@@ -224,14 +238,16 @@ describe("buildHealthTrends / writeHealthTrends", () => {
       { date: "2026-09-15", value: null, note: "query_error" },
       { date: "2026-09-20", value: 0.964, note: null },
     ]);
-    expect(trends.mutationScore.points).toEqual([{ date: "2026-09-19", value: 99.07, note: null }]);
+    expect(trends.mutationScore.services).toEqual([
+      { label: "users", points: [{ date: "2026-09-19", value: 99.07, note: null }] },
+    ]);
   });
 
   it("degrades to empty series when neither history file exists", () => {
     const trends = buildHealthTrends({ root, now: new Date("2026-09-20T12:00:00Z") });
     expect(trends.acmmLevel.points).toEqual([]);
     expect(trends.queueEfficiency.points).toEqual([]);
-    expect(trends.mutationScore.points).toEqual([]);
+    expect(trends.mutationScore.services).toEqual([]);
   });
 
   it("writes apps/marketing/public/ai-health-trends.json under root", () => {

@@ -77,6 +77,9 @@ export interface PrCategoryStats {
  */
 export interface PrCategoryMetrics {
   readonly available: boolean;
+  /** True when some of the window's PRs couldn't be read; no counts then. */
+  readonly partial?: boolean;
+  readonly window_days?: number;
   readonly total_prs?: number;
   readonly total_merged?: number;
   readonly total_closed_without_merge?: number;
@@ -298,6 +301,8 @@ export interface PrCategoryBreakdownStats {
 /** Safe view model for the prCategoryBreakdown panel — null/empty fields when unavailable. */
 export interface PrCategoryBreakdownMetrics {
   readonly available: boolean;
+  readonly partial: boolean;
+  readonly windowDays: number | null;
   readonly totalPrs: number | null;
   readonly totalMerged: number | null;
   readonly totalClosedWithoutMerge: number | null;
@@ -325,7 +330,7 @@ export interface AcmmMetrics {
 export const AI_HEALTH_READ_FIELDS = {
   summary: ["sensors_available", "sensors_total"],
   sensors: {
-    ciHealth: ["pass_rate_pct", "completed"],
+    ciHealth: ["pass_rate_pct", "passed", "failed"],
     prMetrics: ["latest"],
     issues: ["queue_depth", "open"],
   },
@@ -335,7 +340,8 @@ export const AI_HEALTH_READ_FIELDS = {
 export interface HealthMetrics {
   readonly timestamp: string | null;
   readonly ciPassRate: number | null;
-  readonly ciRecentRuns: number | null;
+  readonly ciPassed: number | null;
+  readonly ciFailed: number | null;
   readonly prsMerged: number | null;
   /** Date (YYYY-MM-DD) of the prMetrics snapshot behind `prsMerged`; it updates weekly, not daily. */
   readonly prMetricsAsOf: string | null;
@@ -558,6 +564,8 @@ function normalizePrCategoryMetrics(sensors: Record<string, unknown>): PrCategor
 
   return {
     available: prCategoryMetrics.available === true,
+    partial: prCategoryMetrics.partial === true,
+    windowDays: readNumber(prCategoryMetrics.window_days),
     totalPrs: readNumber(prCategoryMetrics.total_prs),
     totalMerged: readNumber(prCategoryMetrics.total_merged),
     totalClosedWithoutMerge: readNumber(prCategoryMetrics.total_closed_without_merge),
@@ -693,7 +701,8 @@ export function normalizeSensorReport(report: unknown): HealthMetrics {
   return {
     timestamp: readString(raw.timestamp) ?? readString(raw.generated_at),
     ciPassRate: readNumber(ciHealth.pass_rate_pct),
-    ciRecentRuns: readNumber(ciHealth.completed),
+    ciPassed: readNumber(ciHealth.passed),
+    ciFailed: readNumber(ciHealth.failed),
     prsMerged: readNumber(prMetricsLatest.merged),
     prMetricsAsOf: readString(prMetricsLatest.date),
     issuesReady: readNumber(issues.queue_depth),

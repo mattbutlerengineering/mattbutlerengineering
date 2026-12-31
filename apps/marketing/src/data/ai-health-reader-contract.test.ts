@@ -41,6 +41,6 @@ describe("AI Health page reader fields ⊆ builder fields", () => {
   );
 
   it("issues collector source emits the `open` field", () => {
-    expect(read("scripts/sensors-registry.mjs")).toMatch(/open:\s*openIssues\.length/);
+    expect(read("scripts/sensors-registry.mjs")).toMatch(/open:.*openIssues\.length/);
   });
 });

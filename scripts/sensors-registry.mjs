@@ -28,6 +28,8 @@ import {
   CODE_CHURN_THRESHOLD,
 } from "./collect-code-churn.mjs";
 import { computePrCategoryMetrics } from "./collect-pr-metrics.mjs";
+import { fetchDayRange, isoDay, RangeTruncatedError } from "./fetch-day-range.mjs";
+import { fetchClosedPrsInRange } from "./pr-metrics.mjs";
 import { computeFlakyTests } from "./collect-flaky-tests.mjs";
 import { computeE2eStability, suiteRanFromJobs } from "./collect-e2e-stability.mjs";
 import {
@@ -52,6 +54,12 @@ import { describeGhError, listRunArtifacts, downloadArtifactZip } from "@mbe/gh-
 import { extractZipEntries } from "./extract-zip-entries.mjs";
 import { parseJUnitXml } from "./parse-junit-xml.mjs";
 import { partitionPhantomRuns } from "./phantom-runs.mjs";
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+/** Trailing window of the PR and issue counts. */
+const COUNT_WINDOW_DAYS = 7;
+/** Far above any real backlog; a list this long is treated as cut short. */
+const OPEN_ISSUE_LIMIT = 10_000;
 
 /**
  * @typedef {{ verified: boolean; reason: string; confidence?: string }} VerifyResult
@@ -713,23 +721,27 @@ export const SENSORS = [
   {
     id: "prCategoryMetrics",
     category: "quality",
-    collect: ({ ghClient }) => {
+    collect: ({ ghClient, now = new Date() }) => {
+      const sinceMs = now.getTime() - COUNT_WINDOW_DAYS * MS_PER_DAY;
       let prs;
       try {
-        prs = ghClient.pr.list([
-          "--state",
-          "all",
-          "--limit",
-          "100",
-          "--json",
-          "number,state,headRefName,mergedAt,closedAt,labels",
-        ]);
+        prs = fetchClosedPrsInRange(
+          ghClient,
+          isoDay(sinceMs),
+          isoDay(now.getTime()),
+          undefined,
+          "number,state,mergedAt,closedAt,labels"
+        ).filter((pr) => Date.parse(pr.closedAt) >= sinceMs);
       } catch (err) {
+        // #15572: part of a week is not the week, so it gets no counts.
+        if (err instanceof RangeTruncatedError) {
+          return { available: false, partial: true, window_days: COUNT_WINDOW_DAYS };
+        }
         // Distinguishable from "no PRs" (#3937) — a thrown error (e.g. auth
         // failure) is a query failure, not an empty-but-valid result.
         return { available: false, error: describeGhError(err) };
       }
-      return computePrCategoryMetrics(prs);
+      return { ...computePrCategoryMetrics(prs), window_days: COUNT_WINDOW_DAYS };
     },
     format: (data, name) => {
       const categoryList = Object.keys(data.by_category ?? {}).join(", ") || "none";
@@ -813,7 +825,8 @@ export const SENSORS = [
       // rerun) conclusions are neither passes nor failures — excluding them from
       // the denominator keeps the metric scoped to real pass/fail outcomes.
       const scored = passed.length + failed.length;
-      const passRate = scored > 0 ? Math.round((passed.length / scored) * 100) : 100;
+      // #15571: no run passed or failed means no rate, not a perfect one.
+      const passRate = scored > 0 ? Math.round((passed.length / scored) * 100) : null;
 
       return {
         available: true,
@@ -830,10 +843,13 @@ export const SENSORS = [
       // #4713: report the same denominator pass_rate_pct is computed over
       // (passed + failed) — `completed` also includes skipped/cancelled
       // runs, so it used to disagree with the rate (e.g. "100% (11/30)").
-      `${name}: ${data.pass_rate_pct}% pass rate (${data.passed}/${data.passed + data.failed})`,
+      data.pass_rate_pct == null
+        ? `${name}: no pass rate (${data.passed} passed, ${data.failed} failed)`
+        : `${name}: ${data.pass_rate_pct}% pass rate (${data.passed}/${data.passed + data.failed})`,
     thresholds: { ci_pass_rate_drop: 5 },
     detectRegression: (current, previous, thresholds) => {
       if (!current?.available || !previous?.available) return [];
+      if (current.pass_rate_pct == null || previous.pass_rate_pct == null) return [];
       const delta = current.pass_rate_pct - previous.pass_rate_pct;
       if (delta < -thresholds.ci_pass_rate_drop) {
         return [
@@ -927,46 +943,43 @@ export const SENSORS = [
     id: "issues",
     category: "quality",
     collect: ({ ghClient, now }) => {
-      // #4641: a single `--limit 50 --state all` fetch (sorted by createdAt
-      // desc) gets crowded out by a creation burst — issues closed in the
-      // window but created before it fall off the top-50 and silently
-      // vanish from closed_7d, even though they really did close. That
-      // makes closure_rate mechanically drop whenever issue creation
-      // volume rises, independent of actual closure throughput. Scoping
-      // created/closed counts to two independent server-side searches
-      // (rather than filtering one shared, capped array) means closed_7d
-      // can never be truncated by creation volume.
-      const sevenDaysAgo = new Date(now - 7 * 24 * 60 * 60 * 1000);
-      const sinceDate = sevenDaysAgo.toISOString().slice(0, 10);
-      let createdIssues;
-      let closedIssues;
+      // #4641: created and closed are two independent reads, so a burst of new
+      // issues can never push closed ones out of the count.
+      const sinceMs = now.getTime() - COUNT_WINDOW_DAYS * MS_PER_DAY;
+      /** Issues in the window, or null when GitHub won't return all of them (#15574). */
+      const countInWindow = (state, qualifier, field) => {
+        try {
+          return fetchDayRange(
+            (range, limit) =>
+              ghClient.issue.list([
+                "--state",
+                state,
+                "--search",
+                `${qualifier}:${range}`,
+                "--limit",
+                String(limit),
+                "--json",
+                `number,${field}`,
+              ]),
+            isoDay(sinceMs),
+            isoDay(now.getTime())
+          ).filter((issue) => Date.parse(issue[field]) >= sinceMs).length;
+        } catch (err) {
+          if (err instanceof RangeTruncatedError) return null;
+          throw err;
+        }
+      };
+      let created;
+      let closed;
       let openIssues;
       try {
-        createdIssues = ghClient.issue.list([
-          "--state",
-          "all",
-          "--search",
-          `created:>=${sinceDate}`,
-          "--limit",
-          "200",
-          "--json",
-          "number,createdAt",
-        ]);
-        closedIssues = ghClient.issue.list([
-          "--state",
-          "closed",
-          "--search",
-          `closed:>=${sinceDate}`,
-          "--limit",
-          "200",
-          "--json",
-          "number,closedAt",
-        ]);
+        created = countInWindow("all", "created", "createdAt");
+        closed = countInWindow("closed", "closed", "closedAt");
         openIssues = ghClient.issue.list([
           "--state",
           "open",
           "--limit",
-          "200",
+          String(OPEN_ISSUE_LIMIT),
           "--json",
           "number,labels",
         ]);
@@ -975,28 +988,31 @@ export const SENSORS = [
         // auth failure) is a query failure, not an empty-but-valid result.
         return { available: false, error: describeGhError(err) };
       }
-      const openReady = openIssues.filter((i) => (i.labels ?? []).some((l) => l.name === "ready"));
-      const agentFailed = openIssues.filter((i) =>
-        (i.labels ?? []).some((l) => l.name === "agent-failed")
-      );
+      const allOpenRead = openIssues.length < OPEN_ISSUE_LIMIT;
+      const countOpen = (label) =>
+        allOpenRead
+          ? openIssues.filter((i) => (i.labels ?? []).some((l) => l.name === label)).length
+          : null;
+      const counted = created !== null && closed !== null;
 
       return {
         available: true,
-        open: openIssues.length,
-        created_7d: createdIssues.length,
-        closed_7d: closedIssues.length,
-        closure_rate:
-          createdIssues.length > 0
-            ? Math.round((closedIssues.length / createdIssues.length) * 100)
-            : 100,
-        queue_depth: openReady.length,
-        agent_failed: agentFailed.length,
+        window_days: COUNT_WINDOW_DAYS,
+        partial: !counted || !allOpenRead,
+        open: allOpenRead ? openIssues.length : null,
+        created_7d: created,
+        closed_7d: closed,
+        closure_rate: !counted ? null : created > 0 ? Math.round((closed / created) * 100) : 100,
+        queue_depth: countOpen("ready"),
+        agent_failed: countOpen("agent-failed"),
       };
     },
     format: (data, name) =>
-      `${name}: ${data.created_7d} created, ${data.closed_7d} closed, ${data.queue_depth} ready`,
+      `${name}: ${data.created_7d ?? "unknown"} created, ${data.closed_7d ?? "unknown"} closed, ` +
+      `${data.queue_depth ?? "unknown"} ready${data.partial ? " (partial)" : ""}`,
     detectRegression: (current, previous) => {
       if (!current?.available || !previous?.available) return [];
+      if (current.closure_rate == null || previous.closure_rate == null) return [];
       if (current.closure_rate < 50 && previous.closure_rate >= 50) {
         return [
           {

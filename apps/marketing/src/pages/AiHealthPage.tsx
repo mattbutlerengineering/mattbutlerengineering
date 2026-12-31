@@ -27,6 +27,7 @@ import {
 } from "../data/ai-health.js";
 import { describeSensor, sensorLabel } from "../data/sensor-labels.js";
 import { alignLatestWithSnapshot, normalizeHealthTrends } from "../data/ai-health-trends.js";
+import { ServiceTrendChart } from "../components/ServiceTrendChart.js";
 import { TrendChart } from "../components/TrendChart.js";
 import styles from "./AiHealthPage.module.css";
 import { DashboardPurpose } from "../components/DashboardPurpose";
@@ -434,6 +435,16 @@ function PrCategoryBreakdownPanel({ breakdown }: { breakdown: PrCategoryBreakdow
 
   return (
     <div role="region" aria-label="PR categories">
+      {breakdown.partial ? (
+        <Text className={styles.panelNote}>
+          Not every PR in the {breakdown.windowDays}-day window could be read, so no counts are
+          shown.
+        </Text>
+      ) : (
+        breakdown.windowDays != null && (
+          <Text className={styles.panelNote}>{breakdown.windowDays}-day window</Text>
+        )
+      )}
       {body}
     </div>
   );
@@ -559,7 +570,9 @@ export function AiHealthPage() {
             <Text className={styles.statValue}>
               {metrics.ciPassRate == null ? PLACEHOLDER : formatPercent(metrics.ciPassRate)}
             </Text>
-            <Text className={styles.statNote}>{formatCount(metrics.ciRecentRuns)} recent runs</Text>
+            <Text className={styles.statNote}>
+              {formatCount(metrics.ciPassed)} passed, {formatCount(metrics.ciFailed)} failed
+            </Text>
           </Card>
           <Card className={styles.statCard}>
             <Text className={styles.statLabel}>PRs Merged (30d)</Text>
@@ -606,12 +619,12 @@ export function AiHealthPage() {
       <section className={styles.section}>
         <Heading level={2}>Mutation Score</Heading>
         <TrendSlot phase={trendPhase}>
-          <TrendChart
+          <ServiceTrendChart
             series={trends.mutationScore}
             min={PERCENT_MIN}
             max={PERCENT_MAX}
             formatValue={formatPercent}
-            valueHeader="Score"
+            caption="Mutation score by service"
             testId="mutation-score-trend"
           />
         </TrendSlot>
