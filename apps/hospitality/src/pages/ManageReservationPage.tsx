@@ -186,12 +186,15 @@ function ManageReservationPageContent() {
   });
   const terms = cancellationPolicy ?? cancellationTerms;
   // A fee is only ever kept from a deposit, so a guest who paid none is quoted none (#14305).
+  // The server moves money only for a held or applied one, so no other status quotes it (#15356).
+  const liveDeposit =
+    data?.deposit?.status === "held" || data?.deposit?.status === "applied" ? data.deposit : null;
   // Once the party has sat, a deposit put towards the meal stays there, so nothing is quoted either.
   const isKeptForMeal = data?.partyCame === true && data.deposit?.status === "applied";
   const effectiveCancellationPolicy =
-    data?.deposit?.amountCents != null && terms && !isKeptForMeal
+    liveDeposit?.amountCents != null && terms && !isKeptForMeal
       ? {
-          depositAmountCents: data.deposit.amountCents,
+          depositAmountCents: liveDeposit.amountCents,
           freeCancellationHours: terms.freeCancellationHours,
           lateCancellationFeePercent: terms.lateCancellationFeePercent,
           noShowFeePercent: terms.noShowFeePercent,
@@ -688,7 +691,7 @@ function ManageReservationPageContent() {
                 returnFocusTo(cancelTriggerRef.current);
               }}
               quote={cancellationQuote}
-              isFeeUnknown={isPolicyUnknown && (deposit?.amountCents ?? 0) > 0}
+              isFeeUnknown={isPolicyUnknown && (liveDeposit?.amountCents ?? 0) > 0}
             />
           )}
         </Stack>
