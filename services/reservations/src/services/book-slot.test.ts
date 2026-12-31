@@ -159,6 +159,83 @@ describe("bookSlot", () => {
     });
   });
 
+  describe("combination table re-read under a row lock (mbe-auditor perf audit)", () => {
+    it("re-reads every member table's active state in one batched query, not one per table", async () => {
+      const tx = makeTx({
+        $queryRaw: vi.fn().mockResolvedValueOnce([
+          { id: "table-1", isActive: true },
+          { id: "table-2", isActive: true },
+        ]),
+      });
+      useTxOnce(tx);
+      const intent = baseIntent({ tableIds: ["table-1", "table-2"] });
+
+      const result = await bookSlot(intent);
+
+      expect(result.ok).toBe(true);
+      expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+      const [strings, joined] = vi.mocked(tx.$queryRaw).mock.calls[0] as unknown as [
+        string[],
+        { values: string[] },
+      ];
+      expect(strings.join("?")).toContain("FOR SHARE");
+      expect(joined.values).toEqual(["table-1", "table-2"]);
+    });
+
+    it("refuses when any member table is inactive, and skips write", async () => {
+      const tx = makeTx({
+        $queryRaw: vi.fn().mockResolvedValueOnce([
+          { id: "table-1", isActive: true },
+          { id: "table-2", isActive: false },
+        ]),
+      });
+      useTxOnce(tx);
+      const intent = baseIntent({ tableIds: ["table-1", "table-2"], write: vi.fn() });
+
+      const result = await bookSlot(intent);
+
+      expect(result.ok).toBe(false);
+      expect(intent.write).not.toHaveBeenCalled();
+    });
+
+    it("refuses when a member table row is missing entirely, and skips write", async () => {
+      const tx = makeTx({
+        // table-2 is gone: only one row comes back for two requested ids.
+        $queryRaw: vi.fn().mockResolvedValueOnce([{ id: "table-1", isActive: true }]),
+      });
+      useTxOnce(tx);
+      const intent = baseIntent({ tableIds: ["table-1", "table-2"], write: vi.fn() });
+
+      const result = await bookSlot(intent);
+
+      expect(result.ok).toBe(false);
+      expect(intent.write).not.toHaveBeenCalled();
+    });
+
+    it("also re-reads the combination row once the member tables check out", async () => {
+      const tx = makeTx({
+        $queryRaw: vi
+          .fn()
+          .mockResolvedValueOnce([
+            { id: "table-1", isActive: true },
+            { id: "table-2", isActive: true },
+          ])
+          .mockResolvedValueOnce([{ isActive: true, minSeats: 2, maxSeats: 8 }]),
+      });
+      useTxOnce(tx);
+      const intent = baseIntent({
+        tableIds: ["table-1", "table-2"],
+        combinationId: "combo-1",
+        partySize: 4,
+      });
+
+      const result = await bookSlot(intent);
+
+      expect(result.ok).toBe(true);
+      expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it("acquires the lock BEFORE the conflict check", async () => {
     const order: string[] = [];
     const tx = makeTx({
