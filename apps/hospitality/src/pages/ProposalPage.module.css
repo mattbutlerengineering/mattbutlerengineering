@@ -26,6 +26,15 @@
   }
 }
 
+.call {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-block-size: 44px;
+  color: var(--rialto-text-primary);
+  text-decoration: underline;
+}
+
 /* The canvas keeps its drawn size; at 375px it scrolls inside its own box. */
 .canvas {
   max-inline-size: 100%;

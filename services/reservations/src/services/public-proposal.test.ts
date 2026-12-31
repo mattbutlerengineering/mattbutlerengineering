@@ -231,7 +231,7 @@ describe("getProposalPublicView", () => {
     expect(result.view.endTime).toBeNull();
   });
 
-  it("returns the venue's public address and no other profile or settings data (#15172)", async () => {
+  it("returns the venue's public address and phone, and no other settings data (#15172, #15403)", async () => {
     const address = {
       line1: "120 Dock Street",
       city: "Brooklyn",
@@ -248,6 +248,7 @@ describe("getProposalPublicView", () => {
           settings: {
             profile: { address, ownerCell: "+15550100" },
             tonightNote: "Side door is open",
+            phone: "555 0142",
           },
         },
       })
@@ -260,6 +261,7 @@ describe("getProposalPublicView", () => {
       slug: "the-oak-table",
       currencyCode: "USD",
       address,
+      phone: "555 0142",
     });
   });
 

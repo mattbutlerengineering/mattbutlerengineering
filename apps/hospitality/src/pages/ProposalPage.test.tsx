@@ -179,6 +179,21 @@ describe("ProposalPage", () => {
     }
   });
 
+  it("offers a call to the venue before and after the client accepts, if it saved a phone (#15403)", async () => {
+    const venue = { ...proposal.venue, phone: "555 0142" };
+    for (const status of ["SENT", "ACCEPTED"]) {
+      mockFetch.mockResolvedValue(json(200, { data: { ...proposal, venue, status } }));
+      const { unmount } = renderPage();
+      const call = await screen.findByRole("link", { name: "Call The Oak Table" });
+      expect(call).toHaveAttribute("href", "tel:555 0142");
+      unmount();
+    }
+    mockFetch.mockResolvedValue(json(200, { data: proposal }));
+    renderPage();
+    expect(await screen.findByTestId("proposal-card")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Call/ })).not.toBeInTheDocument();
+  });
+
   it("offers no directions when the venue has saved no address (#15172)", async () => {
     mockFetch.mockResolvedValue(json(200, { data: proposal }));
     renderPage();

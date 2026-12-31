@@ -233,8 +233,9 @@ export interface ProposalData {
     name: string;
     slug: string;
     currencyCode: string;
-    /** Present once the venue has saved it. */
+    /** `address` and `phone` are present once the venue has saved them. */
     address?: ManagedVenueAddress;
+    phone?: string;
     theme?: VenueTheme;
   };
   /** Requested event date, YYYY-MM-DD. */
@@ -265,6 +266,7 @@ const proposalDataSchema: z.ZodSchema<ProposalData> = z.object({
     slug: z.string(),
     currencyCode: z.string(),
     address: managedVenueAddressSchema.optional(),
+    phone: z.string().optional(),
     theme: VenueThemeSchema.optional(),
   }),
   date: z.string(),
