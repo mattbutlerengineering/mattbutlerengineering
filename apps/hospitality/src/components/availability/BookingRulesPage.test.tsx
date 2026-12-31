@@ -187,6 +187,24 @@ describe("BookingRulesPage", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("drops an unsaved contact change when the selected venue changes (#15396)", () => {
+    const { rerender, client } = renderPage({});
+    const phone = () => screen.getByRole("switch", { name: "Require a phone number" });
+    fireEvent.click(phone());
+    setVenueContext("venue-2", {});
+    rerender(
+      <QueryClientProvider client={client}>
+        <ToastProvider>
+          <main>
+            <BookingRulesPage onClose={vi.fn()} />
+          </main>
+        </ToastProvider>
+      </QueryClientProvider>
+    );
+    expect(phone()).not.toBeChecked();
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
+  });
+
   it("re-seeds the form when the selected venue changes", () => {
     const { rerender, client, onClose } = renderPage({ maxAdvanceBooking: 60, maxPartySize: 10 });
     expect(daysAhead()).toHaveValue(60);

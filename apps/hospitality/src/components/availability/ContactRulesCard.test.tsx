@@ -41,7 +41,7 @@ describe("ContactRulesCard (#15396)", () => {
     expect(saveButton()).toBeDisabled();
   });
 
-  it("saves only its own three settings, and removes an emptied phone", async () => {
+  it("saves only what changed, and removes an emptied phone", async () => {
     const onDirtyChange = renderCard({ requireEmail: true, phone: "555 0142", maxPartySize: 6 });
     expect(email()).toBeChecked();
     expect(screen.queryByText("Guests give either one.")).toBeNull();
@@ -54,7 +54,7 @@ describe("ContactRulesCard (#15396)", () => {
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
     expect(mutateAsync).toHaveBeenCalledWith({
       venueId: "v1",
-      data: { settingsPatch: { requireEmail: true, requirePhone: true, phone: null } },
+      data: { settingsPatch: { requirePhone: true, phone: null } },
     });
     expect(saveButton()).toBeDisabled();
   });

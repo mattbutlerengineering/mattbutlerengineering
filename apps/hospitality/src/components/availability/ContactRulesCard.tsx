@@ -74,10 +74,16 @@ export function ContactRulesCard({ onDirtyChange }: ContactRulesCardProps = {}) 
     savingRef.current = true;
     setFailure(null);
     const { requireEmail, requirePhone } = draft;
+    // Only what changed: another manager or the assistant may have set the rest since this opened.
+    const settingsPatch = {
+      ...(requireEmail !== saved.requireEmail && { requireEmail }),
+      ...(requirePhone !== saved.requirePhone && { requirePhone }),
+      ...(draft.phone.trim() !== saved.phone.trim() && { phone: draft.phone.trim() || null }),
+    };
     try {
       await update.mutateAsync({
         venueId: selectedVenueId,
-        data: { settingsPatch: { requireEmail, requirePhone, phone: draft.phone.trim() || null } },
+        data: { settingsPatch },
       });
       setSaved(draft);
       onDirtyChange?.(false);
