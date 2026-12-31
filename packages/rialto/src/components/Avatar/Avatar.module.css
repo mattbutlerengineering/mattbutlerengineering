@@ -61,7 +61,8 @@
   color: var(--rialto-text-secondary);
   line-height: 1;
   text-transform: uppercase;
-  letter-spacing: var(--rialto-tracking-wide);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- engraved monogram initials tracking (0.08em) */
+  letter-spacing: 0.08em;
   /* Two-pass text shadow → letters read as debossed into the metal:
      highlight below, shade above. */
   /* stylelint-disable function-disallowed-list -- debossed metallic highlight/shade text-shadow */

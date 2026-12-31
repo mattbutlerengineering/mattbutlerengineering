@@ -93,7 +93,7 @@
   background:
     radial-gradient(
       circle 400px at var(--tilt-glow-x, 50%) var(--tilt-glow-y, 50%),
-      color-mix(in srgb, var(--rialto-surface-elevated) 12%, transparent) 0%,
+      color-mix(in srgb, var(--rialto-highlight) 12%, transparent) 0%,
       transparent 60%
     ),
     radial-gradient(

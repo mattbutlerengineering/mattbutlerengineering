@@ -83,7 +83,8 @@
   font-size: var(--rialto-text-xs);
   font-family: var(--rialto-font-mono);
   color: var(--rialto-text-tertiary);
-  letter-spacing: var(--rialto-tracking-wide);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- monospace keyboard shortcut hint tracking (0.02em) */
+  letter-spacing: 0.02em;
 }
 
 .label {

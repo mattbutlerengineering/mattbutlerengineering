@@ -170,9 +170,9 @@
   font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-tertiary);
-  padding: 1px var(--rialto-space-2xs);
+  padding: 1px calc(var(--rialto-space-2xs) * 1.25);
   border: 1px solid var(--rialto-border);
-  border-radius: var(--rialto-radius-sharp);
+  border-radius: calc(var(--rialto-radius-sharp) * 1.5);
   line-height: 1.4;
 }
 
@@ -225,7 +225,7 @@
   color: var(--rialto-text-tertiary);
   padding: 0 var(--rialto-space-2xs);
   border: 1px solid var(--rialto-border);
-  border-radius: var(--rialto-radius-sharp);
+  border-radius: calc(var(--rialto-radius-sharp) * 1.5);
   line-height: 1.6;
 }
 

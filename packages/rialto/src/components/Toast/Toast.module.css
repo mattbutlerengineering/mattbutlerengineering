@@ -232,7 +232,8 @@
 /* An open end-side Drawer would sit under the toasts: they would cover its title and close button
    (top) or its actions (bottom). Move them beside it. Widths are Drawer.module.css's panel widths;
    from 1024px every size leaves room for a 380px toast. Narrower, the toasts keep their corner. */
-@media (min-width: 1025px) {
+/* stylelint-disable-next-line media-feature-name-value-allowed-list -- geometric threshold: 560px wide drawer + 380px toast fits from 1024px */
+@media (min-width: 1024px) {
   :global(body:has([data-rialto-drawer="right-compact"])) .container {
     inset-inline-end: calc(320px + var(--rialto-space-lg));
   }
@@ -246,7 +247,8 @@
   }
 }
 
-@media (max-width: 639px) {
+/* stylelint-disable-next-line media-feature-name-value-allowed-list -- geometric threshold: 380px toast switches to full-bleed below 480px */
+@media (max-width: 480px) {
   .container {
     inset-inline-start: var(--rialto-space-sm);
     inset-inline-end: var(--rialto-space-sm);
@@ -273,7 +275,8 @@
 /* Narrower than 1024px an open side Drawer covers the toasts' corner, and at the top they would sit
    over its title and close button. Put them at the bottom instead, lifted above the drawer's
    footer (Drawer.tsx publishes its height) so its actions stay reachable too. */
-@media (max-width: 1024px) {
+/* stylelint-disable-next-line media-feature-name-value-allowed-list -- exact complement of the 1024px drawer-clearance threshold above */
+@media (max-width: 1023.98px) {
   :global(body:has([data-rialto-drawer]:not([data-rialto-drawer^="bottom-"]))) .container {
     top: auto;
     bottom: calc(var(--rialto-drawer-footer-block-size) + var(--rialto-space-sm));

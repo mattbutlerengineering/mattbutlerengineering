@@ -34,7 +34,8 @@
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-lg);
   font-weight: var(--rialto-weight-medium);
-  letter-spacing: var(--rialto-tracking-tight);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- subheading intermediate negative tracking (-0.01em) */
+  letter-spacing: -0.01em;
 }
 .size6 {
   font-family: var(--rialto-font-sans);

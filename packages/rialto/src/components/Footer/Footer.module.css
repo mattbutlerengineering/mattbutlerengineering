@@ -79,7 +79,8 @@
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
   text-transform: uppercase;
-  letter-spacing: var(--rialto-tracking-wide);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- uppercase footer column heading tracking (0.1em) */
+  letter-spacing: 0.1em;
   margin: 0;
   margin-block-end: var(--rialto-space-sm);
 }
@@ -114,7 +115,8 @@
 .copyright {
   font-size: var(--rialto-text-xs);
   color: var(--rialto-text-tertiary);
-  letter-spacing: var(--rialto-tracking-wide);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- fine-print copyright line tracking (0.05em) */
+  letter-spacing: 0.05em;
 }
 
 /* ── Responsive ─────────────────────────────── */

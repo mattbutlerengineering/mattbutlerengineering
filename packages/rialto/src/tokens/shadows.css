@@ -40,6 +40,12 @@
   /* Command palette, drawers (nominal) */
   --rialto-z-overlay: 1000;
 
+  /* ── Lighting primitives (theme-invariant) ─── */
+  /* Shadow ink for drop and inset shadows — stays dark in both light and dark themes */
+  --rialto-shade: #1a1918;
+  /* Specular highlight — stays white in both light and dark themes */
+  --rialto-highlight: #ffffff;
+
   /* ── Elevation tiers ───────────────────────── */
   /* Subtle lift — buttons at rest, tags, badges */
   --rialto-shadow-xs: 0 1px 2px rgb(26 25 24 / 0.05);
