@@ -104,6 +104,13 @@ describe("ShowcaseLanding", () => {
     expect(signIn).toHaveBeenCalledTimes(2);
   });
 
+  it("takes a new owner from the first screen to setting up a venue (#15402)", () => {
+    render(<ShowcaseLanding />);
+    const hero = screen.getByTestId("paper-night");
+    fireEvent.click(within(hero).getByRole("button", { name: "Open a venue" }));
+    expect(signIn).toHaveBeenCalledExactlyOnceWith({ returnTo: "/onboarding" });
+  });
+
   it("titles the document as the sign-in gate does, and hands the title back on leaving", () => {
     document.title = "Dashboard - Matt Butler Engineering";
     const { unmount } = render(<ShowcaseLanding />);

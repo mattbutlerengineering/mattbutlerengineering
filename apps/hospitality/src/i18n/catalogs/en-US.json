@@ -5686,7 +5686,8 @@
       "concept": "Concept"
     },
     "hero": {
-      "start": "Start the night"
+      "start": "Start the night",
+      "open": "Open a venue"
     },
     "scenes": {
       "hero": {

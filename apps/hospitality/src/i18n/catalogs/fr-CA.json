@@ -5789,7 +5789,8 @@
       "concept": "Concept"
     },
     "hero": {
-      "start": "Commencer la soirée"
+      "start": "Commencer la soirée",
+      "open": "Ouvrir un restaurant"
     },
     "scenes": {
       "hero": {

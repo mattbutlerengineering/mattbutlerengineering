@@ -99,7 +99,8 @@ describe("PaperNightHero", () => {
     vi.unstubAllGlobals();
   });
 
-  const renderHero = () => render(<PaperNightHero onSignIn={signIn} signingIn={false} />);
+  const renderHero = () =>
+    render(<PaperNightHero onSignIn={signIn} onOpenVenue={vi.fn()} signingIn={false} />);
 
   it("opens on the afternoon: the first headline, its clock, and the first hour current", () => {
     renderHero();
