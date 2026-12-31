@@ -240,6 +240,7 @@ describe("guest MCP read tools (#13692)", () => {
     typeof vi.fn<NonNullable<GuestMcpReadDeps["listGuestReservations"]>>
   >;
   let resolveVenueSlug: ReturnType<typeof vi.fn<NonNullable<GuestMcpReadDeps["resolveVenueSlug"]>>>;
+  let fetchPublicHours: ReturnType<typeof vi.fn<NonNullable<GuestMcpReadDeps["fetchPublicHours"]>>>;
 
   beforeEach(async () => {
     knowledgeRepo = createMemoryVenueKnowledgeRepository();
@@ -268,6 +269,7 @@ describe("guest MCP read tools (#13692)", () => {
       venueId === "venue_a" ? "the-oak-table" : null
     );
     fetchPublicAvailability = vi.fn(async () => AVAILABILITY);
+    fetchPublicHours = vi.fn(async () => []);
     listGuestReservations = vi.fn(async (_input): Promise<ListGuestReservationsResult> => ({
       ok: true,
       reservations: RESERVATIONS,
@@ -278,6 +280,7 @@ describe("guest MCP read tools (#13692)", () => {
       resolveVenueSlug,
       fetchPublicConfig: vi.fn(async () => VENUE_CONFIG),
       fetchPublicAvailability,
+      fetchPublicHours,
       fetchPublicSections: vi.fn(async () => SECTIONS),
       fetchPublicMenus: vi.fn(async () => ({ menus: MENUS, leftOut: [] })),
       listGuestReservations,
@@ -408,6 +411,38 @@ describe("guest MCP read tools (#13692)", () => {
   });
 
   describe("get_venue_info", () => {
+    it("reports closed and special-hours dates, not just the weekly schedule", async () => {
+      // 02:00 UTC on 1 January is still 31 December at the venue.
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-01T02:00:00Z") });
+      fetchPublicHours.mockResolvedValue([
+        { date: "2026-12-31", windows: [{ from: 17 * 60, to: 25 * 60 }] },
+        { date: "2027-01-01", windows: [] },
+      ]);
+      try {
+        const text = extractText(await callTool(app, "get_venue_info", {}));
+
+        expect(fetchPublicHours).toHaveBeenCalledWith("the-oak-table", {
+          from: "2026-12-30",
+          to: "2027-01-13",
+        });
+        expect(text).toContain(
+          '"datedHours":[{"date":"2026-12-31","open":[{"from":"17:00","to":"01:00"}]},' +
+            '{"date":"2027-01-01","closed":true}]'
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("says so when the dated hours cannot be read", async () => {
+      fetchPublicHours.mockRejectedValue(new Error("upstream down"));
+
+      const result = await callTool(app, "get_venue_info", {});
+
+      expect(result.isError).toBeFalsy();
+      expect(extractText(result)).toContain('"datedHoursNotice":');
+    });
+
     it("returns operating hours, published menus, and guest_public knowledge only inside mcpResult fence", async () => {
       const result = await callTool(app, "get_venue_info", {});
       expect(result.isError).not.toBe(true);
@@ -660,6 +695,12 @@ describe("guest MCP read tools (#13692)", () => {
         expect(info.isError).toBeFalsy();
         expect(fetchSpy).toHaveBeenCalledWith(
           "http://reservations.internal/public/v1/venues/the-oak-table",
+          expect.objectContaining({ method: "GET" })
+        );
+        expect(fetchSpy).toHaveBeenCalledWith(
+          expect.stringContaining(
+            "http://reservations.internal/public/v1/venues/the-oak-table/availability/hours?from="
+          ),
           expect.objectContaining({ method: "GET" })
         );
 
