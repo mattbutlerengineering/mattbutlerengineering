@@ -1929,7 +1929,7 @@
     }
   },
   "waitlist": {
-    "title": "Liste d’attente",
+    "title": "Liste d'attente",
     "description": "Clients en attente d’une table",
     "closed": {
       "message": "Liste d’attente fermée ce soir.",
@@ -4502,7 +4502,6 @@
   "availabilityWalk": {
     "title": "Parcourir une demande porte par porte",
     "description": "Rejouez une demande de réservation porte par porte et voyez quel réglage a décidé chaque étape.",
-    "back": "Retour à Expliquer cette journée",
     "timeLabel": "Heure",
     "channelLabel": "Réservée par",
     "channel": {
@@ -4832,12 +4831,6 @@
       "open": "Fermer ou suspendre",
       "close": "Fermer l'établissement ou une partie",
       "pause": "Suspendre les réservations en ligne"
-    },
-    "hours": {
-      "back": "Retour à Disponibilité"
-    },
-    "seasonal": {
-      "back": "Retour à Disponibilité"
     },
     "closuresPage": {
       "title": "Fermetures et pauses",
@@ -6094,7 +6087,6 @@
   "terminology": {
     "title": "Terminologie",
     "description": "Ce que signifie chaque mot du tableau de bord, pour que toute votre équipe parle le même langage.",
-    "back": "Retour aux paramètres",
     "groups": {
       "availability": "Disponibilité",
       "venueSetup": "Votre établissement",
@@ -6667,6 +6659,7 @@
       "interval": "Intervalle (min)",
       "online": "En ligne",
       "phone": "Téléphone",
+      "hideComparison": "Masquer la comparaison",
       "backToSchedules": "Retour aux horaires",
       "compareEmpty": "Sélectionnez un service à comparer.",
       "emptyVenue": "Aucun horaire hebdomadaire configuré."

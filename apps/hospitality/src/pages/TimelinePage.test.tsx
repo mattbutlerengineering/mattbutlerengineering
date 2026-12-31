@@ -531,6 +531,7 @@ vi.mock("@mattbutlerengineering/rialto", async () => {
       </div>
     ),
     Stack: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+    Heading: ({ children }: { children: React.ReactNode }) => <h2>{children}</h2>,
     Text: ({ children, className }: { children: React.ReactNode; className?: string }) => (
       <span className={className}>{children}</span>
     ),

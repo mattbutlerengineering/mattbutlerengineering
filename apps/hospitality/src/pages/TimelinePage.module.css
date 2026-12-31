@@ -195,12 +195,6 @@
   margin-block-end: var(--rialto-space-md);
 }
 
-.sidebarTitle {
-  font-size: var(--rialto-text-base);
-  font-weight: var(--rialto-weight-medium);
-  color: var(--rialto-text-primary);
-}
-
 .closeButton {
   display: flex;
   align-items: center;

@@ -87,11 +87,6 @@ export function AvailabilityWalkPage() {
       <PageHeader
         title={t("availabilityWalk.title")}
         description={t("availabilityWalk.description")}
-        aside={
-          <Link to={availabilityPath({ view: "explain", date, partySize })} className={styles.link}>
-            {t("availabilityWalk.back")}
-          </Link>
-        }
       />
       {scope.venueId ? (
         <>
@@ -264,7 +259,7 @@ function GatePanel(props: {
   const lines = factLines(step, t, format);
   return (
     <section className={styles.panel} aria-labelledby="walk-panel-heading" aria-live="polite">
-      <Heading level={2} size={4} id="walk-panel-heading">
+      <Heading level={2} size={5} id="walk-panel-heading">
         {t("availabilityWalk.panelHeading", { index: step.index, total: count, name })}
       </Heading>
       <Badge variant={BADGE_VARIANT[step.status]}>

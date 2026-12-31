@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Link, MemoryRouter, Routes, Route, useParams } from "react-router";
+import { Link, MemoryRouter, Routes, Route, useLocation, useParams } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useAuth, useAccessToken } from "@mbe/auth/react";
 import { useVenueReadiness } from "../hooks/useVenueReadiness.js";
@@ -229,6 +229,11 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   resolveTheme: vi.fn((t) => t),
 }));
 
+function AddressStub() {
+  const { pathname, search } = useLocation();
+  return <div data-testid="address">{pathname + search}</div>;
+}
+
 function RecordCrumbStub() {
   const { id } = useParams();
   useRecordCrumb(id === "named" ? "Edit Brunch" : null);
@@ -293,6 +298,7 @@ describe("DashboardLayout", () => {
               <Route path="setup/hours" element={<div>Setup Hours Content</div>} />
               <Route path="chat" element={<ChatPage />} />
               <Route path="availability/seasonal/:id" element={<RecordCrumbStub />} />
+              <Route path="availability/explain" element={<AddressStub />} />
               <Route
                 path="availability/*"
                 element={
@@ -540,6 +546,16 @@ describe("DashboardLayout", () => {
         "Explain this day",
         "Walk a request",
       ]);
+    });
+
+    it("returns from the walk to the day and party being explained", async () => {
+      renderLayout(
+        "/availability/explain/walk?date=2026-12-04&time=19:00&partySize=6&channel=online"
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Explain this day" }));
+      expect(screen.getByTestId("address")).toHaveTextContent(
+        "/availability/explain?date=2026-12-04&partySize=6"
+      );
     });
 
     it("titles the Explain page by its own name, not as details", () => {

@@ -630,20 +630,7 @@ describe("AvailabilityPage", () => {
     it("renders the default page for garbage params", () => {
       renderPage("/availability/calendar?tab=%00&closeSection=&from=nowhere&x=1");
       expect(screen.getByRole("grid")).toBeInTheDocument();
-      expect(screen.queryByRole("link", { name: "Back to Availability" })).not.toBeInTheDocument();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    });
-
-    it("shows the back-link to the hub only for ?from=setup", () => {
-      const view = renderPage("/availability/calendar?from=setup");
-      expect(screen.getByRole("link", { name: "Back to Availability" })).toHaveAttribute(
-        "href",
-        "/availability"
-      );
-      expect(screen.queryByRole("link", { name: "Availability map" })).not.toBeInTheDocument();
-      view.unmount();
-      renderPage();
-      expect(screen.queryByRole("link", { name: "Back to Availability" })).not.toBeInTheDocument();
     });
 
     // The layout hosts the dialog over today's page too (C2.4); ?closeSection= is an old address
@@ -1656,7 +1643,6 @@ describe("the Availability route table", () => {
   ])("carries from=setup from %s", async (old, next) => {
     const router = renderRoutes(old);
     await waitFor(() => expect(address(router)).toBe(next));
-    expect(screen.getByRole("link", { name: "Back to Availability" })).toBeInTheDocument();
   });
 
   it("opens a section's Close dialog over the hub from the old ?closeSection=", async () => {

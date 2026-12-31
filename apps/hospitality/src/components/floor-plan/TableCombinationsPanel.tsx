@@ -124,7 +124,7 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
 
   return (
     <section className={styles.panel} aria-labelledby="table-combinations-title">
-      <Heading id="table-combinations-title" className={styles.title}>
+      <Heading level={2} size={6} id="table-combinations-title">
         {t("floorPlan.combinations.title")}
       </Heading>
 

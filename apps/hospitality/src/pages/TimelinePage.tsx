@@ -13,6 +13,7 @@ import {
   Card,
   Drawer,
   EmptyState,
+  Heading,
   IconButton,
   Text,
   useToast,
@@ -902,9 +903,9 @@ function LiveTimelinePage() {
         {surfaceViewport === "desktop" && selectedReservation && (
           <Card className={styles.sidebar} variant="elevated" data-testid={DETAILS_SIDEBAR_TEST_ID}>
             <div className={styles.sidebarHeader}>
-              <Text variant="display" as="h2" className={styles.sidebarTitle}>
+              <Heading level={2} size={6}>
                 {t("timeline.page.detailsTitle")}
-              </Text>
+              </Heading>
               <IconButton
                 icon={<CloseIcon />}
                 aria-label={t("timeline.page.closeDetails")}

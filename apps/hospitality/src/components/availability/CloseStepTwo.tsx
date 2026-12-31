@@ -89,7 +89,7 @@ function GroupBlock(props: {
 
   return (
     <section className={styles.group} aria-labelledby={`close-group-${group.groupKey}`}>
-      <Heading level={3} size={4} id={`close-group-${group.groupKey}`}>
+      <Heading level={3} size={6} id={`close-group-${group.groupKey}`}>
         {t(`availability.close.step2.group.${group.kind}`, { date, count })}
       </Heading>
       <ul className={styles.bookings}>

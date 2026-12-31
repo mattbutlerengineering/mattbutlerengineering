@@ -88,7 +88,7 @@ export function RecoveryInbox({ venueId }: { venueId: string }) {
 
   return (
     <section aria-labelledby="recovery-desk-heading">
-      <Heading level={2} size={4} id="recovery-desk-heading">
+      <Heading level={2} size={5} id="recovery-desk-heading">
         {t("recovery.title")}
       </Heading>
 

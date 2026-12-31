@@ -487,7 +487,7 @@ export function AvailabilitySchedulesPage() {
               onClick={() => setParams(compareMode ? {} : { view: "compare" }, { replace: true })}
             >
               {compareMode
-                ? t("availabilityV2.schedules.backToSchedules")
+                ? t("availabilityV2.schedules.hideComparison")
                 : t("availabilityV2.schedules.compare")}
             </Button>
             {edits ? (

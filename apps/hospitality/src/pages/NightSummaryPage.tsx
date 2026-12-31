@@ -144,7 +144,7 @@ function NightAttribution({
   return (
     <section aria-labelledby="night-attribution-heading" className={styles.attribution}>
       <Divider spacing="compact" />
-      <Heading level={3} size={5} id="night-attribution-heading">
+      <Heading level={3} size={6} id="night-attribution-heading">
         {t("night.attribution.title")}
       </Heading>
       <div className={styles.figures}>
@@ -293,7 +293,7 @@ export function NightSummaryPage() {
       {loaded && !quiet && (
         <PaperReceipt>
           <div className={styles.results}>
-            <Heading level={2} size={4}>
+            <Heading level={2} size={5}>
               {dateLabel}
             </Heading>
             <NightFigures summary={summary} locale={fmt.locale} />

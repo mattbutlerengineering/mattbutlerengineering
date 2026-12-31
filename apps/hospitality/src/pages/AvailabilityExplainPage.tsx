@@ -70,11 +70,6 @@ export function AvailabilityExplainPage() {
       <PageHeader
         title={t("availabilityExplain.title")}
         description={t("availabilityExplain.description")}
-        aside={
-          <Link to={availabilityPath({ view: "hub" })} className={styles.link}>
-            {t("availabilityHub.seasonal.back")}
-          </Link>
-        }
       />
       {scope.venueId ? (
         <>
@@ -186,7 +181,7 @@ function TraceResult(props: {
         </Text>
       )}
       <section aria-labelledby="explain-rules">
-        <Heading level={2} size={4} id="explain-rules">
+        <Heading level={2} size={5} id="explain-rules">
           {t("availabilityExplain.rulesHeading")}
         </Heading>
         {configFailure ? (
@@ -211,7 +206,7 @@ function TraceResult(props: {
         )}
       </section>
       <section aria-labelledby="explain-times">
-        <Heading level={2} size={4} id="explain-times">
+        <Heading level={2} size={5} id="explain-times">
           {t("availabilityExplain.timesHeading")}
         </Heading>
         {result.times.length === 0 ? (
@@ -225,7 +220,7 @@ function TraceResult(props: {
             </Text>
             {groups.map((group) => (
               <div key={group.serviceId}>
-                <Heading level={3} size={5}>
+                <Heading level={3} size={6}>
                   {group.serviceName}
                 </Heading>
                 <ul className={styles.times}>

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import type { EventProposalSummary, EventRequestSummary } from "@mbe/types/schemas";
@@ -53,6 +53,7 @@ vi.mock("../components/events/ProposalBuilder.js", () => ({
   ),
 }));
 
+import { RecordCrumbContext } from "../components/availability/record-crumb.js";
 import { EventRequestDetailPage } from "./EventRequestDetailPage.js";
 
 const request: EventRequestSummary = {
@@ -86,7 +87,7 @@ const sentProposal: EventProposalSummary = {
   createdAt: "2026-12-02T10:00:00.000Z",
 };
 
-function renderPage() {
+function renderPage(setLabel = vi.fn()) {
   const router = createMemoryRouter(
     [
       { path: "/events", element: <p>inbox</p> },
@@ -94,7 +95,11 @@ function renderPage() {
     ],
     { initialEntries: ["/events/evr-1"] }
   );
-  render(<RouterProvider router={router} />);
+  render(
+    <RecordCrumbContext.Provider value={{ label: null, setLabel }}>
+      <RouterProvider router={router} />
+    </RecordCrumbContext.Provider>
+  );
   return router;
 }
 
@@ -354,5 +359,17 @@ describe("EventRequestDetailPage", () => {
     renderPage();
 
     expect(screen.getByText("This event request wasn't found.")).toBeInTheDocument();
+
+    // Deleted while open: the cached request must not keep naming the page (#15348).
+    cleanup();
+    const setLabel = vi.fn();
+    useEventRequest.mockReturnValue(loaded(request, { error: notFound }));
+    renderPage(setLabel);
+    expect(setLabel).not.toHaveBeenCalled();
+
+    cleanup();
+    useEventRequest.mockReturnValue(loaded(request));
+    renderPage(setLabel);
+    expect(setLabel).toHaveBeenLastCalledWith(request.guestName);
   });
 });

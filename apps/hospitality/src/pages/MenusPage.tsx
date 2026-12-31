@@ -16,6 +16,7 @@ import {
 } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../contexts/VenueContext.js";
 import { PageHeader } from "../components/PageHeader";
+import { useRecordCrumb } from "../components/availability/record-crumb.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { MenuEditor, SLUG_PATTERN } from "../components/menus/MenuEditor.js";
 import { describeApiError } from "../lib/describe-api-error.js";
@@ -73,6 +74,8 @@ export function MenusPage() {
     setToDelete(null);
     setFailure(null);
   }
+
+  useRecordCrumb(openMenu?.name ?? null);
 
   const loadFailure = error ? describeApiError(error) : null;
 

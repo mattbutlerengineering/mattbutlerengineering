@@ -140,7 +140,7 @@ function VenueCard({ row, venueRecord, now, locale, onDrillIn }: VenueCardProps)
     <Card variant="flat" className={styles.venueCard} data-testid={`group-venue-card-${row.slug}`}>
       <div className={styles.venueHeader}>
         <div className={styles.venueTitleBlock}>
-          <Heading level={3} size={5} className={styles.venueName}>
+          <Heading level={3} size={6} className={styles.venueName}>
             {row.name}
           </Heading>
           <Text variant="caption" color="secondary">
@@ -348,7 +348,7 @@ export function GroupCommandCenterPage() {
             <section aria-labelledby="group-totals-heading" className={styles.section}>
               <Heading
                 level={2}
-                size={4}
+                size={5}
                 id="group-totals-heading"
                 className={styles.sectionHeading}
               >
@@ -421,7 +421,7 @@ export function GroupCommandCenterPage() {
             <section aria-labelledby="group-venues-heading" className={styles.section}>
               <Heading
                 level={2}
-                size={4}
+                size={5}
                 id="group-venues-heading"
                 className={styles.sectionHeading}
               >

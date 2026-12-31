@@ -4415,7 +4415,6 @@
   "availabilityWalk": {
     "title": "Walk a request through the gates",
     "description": "Replay one booking request gate by gate, and see which setting decided each step.",
-    "back": "Back to Explain this day",
     "timeLabel": "Time",
     "channelLabel": "Booked by",
     "channel": {
@@ -4741,12 +4740,6 @@
       "open": "Close or pause",
       "close": "Close the venue or part of it",
       "pause": "Pause online booking"
-    },
-    "hours": {
-      "back": "Back to Availability"
-    },
-    "seasonal": {
-      "back": "Back to Availability"
     },
     "closuresPage": {
       "title": "Closures and pauses",
@@ -5989,7 +5982,6 @@
   "terminology": {
     "title": "Terminology",
     "description": "What each word in the dashboard means, so everyone on your team says the same thing.",
-    "back": "Back to settings",
     "groups": {
       "availability": "Availability",
       "venueSetup": "Your venue",
@@ -6549,6 +6541,7 @@
       "interval": "Interval (min)",
       "online": "Online",
       "phone": "Phone",
+      "hideComparison": "Hide comparison",
       "backToSchedules": "Back to schedules",
       "compareEmpty": "Select a service to compare across schedules.",
       "emptyVenue": "No weekly schedule configured yet."

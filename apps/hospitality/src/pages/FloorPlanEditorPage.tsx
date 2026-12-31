@@ -12,6 +12,7 @@ import {
   Toggle,
 } from "@mattbutlerengineering/rialto";
 import type { CreateTableRequest, FloorMaterial, FloorPlan, WallLayout } from "@mbe/types";
+import { useRecordCrumb } from "../components/availability/record-crumb.js";
 import { AddTableDialog, FloorPlanCanvas } from "../components/floor-plan";
 import { TableDetailsForm } from "../components/floor-plan/TableDetailsForm.js";
 import { WallsPanel } from "../components/floor-plan/WallsPanel.js";
@@ -76,6 +77,7 @@ function LiveFloorPlanEditorPage() {
   const navigate = useNavigate();
 
   const { data: floorPlan, isLoading, error, refetch } = useFloorPlan(id);
+  useRecordCrumb(blocksPage(error, floorPlan) ? null : (floorPlan?.name ?? null));
   const { statuses: feedStatuses, isStale } = useTableStatuses();
 
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
@@ -495,7 +497,9 @@ function LiveFloorPlanEditorPage() {
         <div className={styles.sidebar}>
           {chatProposal.panel}
           <div className={styles.sidebarBlock}>
-            <Heading className={styles.sidebarTitle}>{t("floorPlan.editor.detailsTitle")}</Heading>
+            <Heading level={2} size={6}>
+              {t("floorPlan.editor.detailsTitle")}
+            </Heading>
             {selectedTable ? (
               <TableDetailsForm
                 key={selectedTable.id}
@@ -524,7 +528,7 @@ function LiveFloorPlanEditorPage() {
 
           {sectionRows && sectionRows.length > 0 && (
             <section className={styles.sidebarBlock} aria-labelledby="floor-plan-sections-title">
-              <Heading id="floor-plan-sections-title" className={styles.sidebarTitle}>
+              <Heading level={2} size={6} id="floor-plan-sections-title">
                 {t("floorPlan.sections.title")}
               </Heading>
               {/* Safari drops list semantics under `list-style: none` without the explicit role. */}
@@ -573,7 +577,7 @@ function LiveFloorPlanEditorPage() {
 
           {/* Table list */}
           <div className={styles.sidebarBlock}>
-            <Heading className={styles.sidebarTitle}>
+            <Heading level={2} size={6}>
               {t("floorPlan.editor.allTables", { n: tables.length })}
             </Heading>
             <div className={styles.tableListStack} data-testid="floor-plan-table-list">
@@ -633,6 +637,7 @@ function RehearsalFloorPlanPage() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const { data: floorPlan, isLoading, error, refetch } = useFloorPlan(id);
+  useRecordCrumb(blocksPage(error, floorPlan) ? null : (floorPlan?.name ?? null));
 
   if (isLoading) {
     return (
