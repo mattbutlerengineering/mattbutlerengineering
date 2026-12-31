@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { GuestFeedbackContext, GuestFeedbackSubmit } from "@mbe/types";
 import type { Prisma, PrismaClient } from "../generated/prisma/index.js";
+import { toVenueLocalTime } from "../notifications/venue-time.js";
 import { getManageTokenConfig } from "../config/manage-token.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
@@ -70,6 +71,15 @@ export class DuplicateGuestFeedbackError extends Error {
   }
 }
 
+/** The venue-local day of `startTime`; the service day if the venue's zone cannot be read. */
+function arrivalDay(startTime: Date, timeZone: string, serviceDay: string): string {
+  try {
+    return toVenueLocalTime(startTime.toISOString(), timeZone, serviceDay).date;
+  } catch {
+    return serviceDay;
+  }
+}
+
 export function createGuestFeedbackService(client: PrismaClient = prisma) {
   return {
     /** Safe read model: venue name/slug, visit date, submitted flag. Zero guest PII. */
@@ -77,7 +87,12 @@ export function createGuestFeedbackService(client: PrismaClient = prisma) {
       return inVenueTransaction(client, venueId, async (tx) => {
         const reservation = await tx.reservation.findFirst({
           where: { id: reservationId, venueId },
-          select: { id: true, date: true, venue: { select: { name: true, slug: true } } },
+          select: {
+            id: true,
+            date: true,
+            startTime: true,
+            venue: { select: { name: true, slug: true, ianaTimezone: true } },
+          },
         });
         if (!reservation?.venue) return null;
         const existing = await tx.guestFeedback.findUnique({
@@ -87,7 +102,12 @@ export function createGuestFeedbackService(client: PrismaClient = prisma) {
         return {
           venueName: reservation.venue.name,
           venueSlug: reservation.venue.slug,
-          visitDate: reservation.date.toISOString().slice(0, 10),
+          // The day the guest arrived, as the post-visit email dates it, not the service day.
+          visitDate: arrivalDay(
+            reservation.startTime,
+            reservation.venue.ianaTimezone,
+            reservation.date.toISOString().slice(0, 10)
+          ),
           submitted: existing !== null,
         };
       });

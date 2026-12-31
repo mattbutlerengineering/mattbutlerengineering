@@ -2717,6 +2717,7 @@
     "bookOwn": "Book your own table",
     "replied": "Thanks, {{name}}. Your reply is on the list.",
     "full": "This invitation has no spots left.",
+    "nameRefused": "Start your name with a letter, and use letters only (spaces, apostrophes, periods and hyphens are fine).",
     "gone": "This invitation is no longer available. Refresh the page for details.",
     "error": "Something went wrong. Please try again.",
     "endedHeading": "This invitation has ended",
