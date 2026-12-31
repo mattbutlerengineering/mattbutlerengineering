@@ -399,7 +399,7 @@ describe("PaymentStep", () => {
     await waitFor(() => expect(screen.getByTestId("payment-element")).toBeDefined());
     expect(screen.getByText(/saved securely on file/i)).toBeDefined();
     expect(screen.getByTestId("pay-button").textContent).toBe("Save Payment Method");
-    expect(onIntentCreated).toHaveBeenCalledWith("hold-123", "seti_secret_adv", "setup");
+    expect(onIntentCreated).toHaveBeenCalledWith("hold-123", "seti_secret_adv", "setup", 2500);
 
     fireEvent.click(screen.getByTestId("pay-button"));
 

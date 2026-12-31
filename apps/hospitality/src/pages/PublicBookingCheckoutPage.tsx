@@ -17,7 +17,10 @@ import {
 } from "../components/booking-widget/GuestDetailsForm.js";
 import { PaymentStep } from "../components/booking-widget/PaymentStep.js";
 import { confirmBody } from "../components/booking-widget/useBookingFlow.js";
-import { effectiveDepositPolicy } from "../components/booking-widget/effectiveDepositPolicy.js";
+import {
+  effectiveDepositPolicy,
+  withChargedAmount,
+} from "../components/booking-widget/effectiveDepositPolicy.js";
 import { arrivalDate } from "../utils/service-day.js";
 import { useDepositCancellationTerms } from "../components/booking-widget/formatDepositCancellationTerms.js";
 import { PageHeader } from "../components/PageHeader.js";
@@ -77,6 +80,7 @@ function PublicBookingCheckoutContent({
     holdId: string;
     clientSecret: string;
     intentType: DepositIntentType;
+    amountCents: number;
   } | null>(null);
   // A hold stores no contact, so a venue that requires one has it collected here, before the card
   // is authorised: the confirm that follows payment is refused without it (#13792).
@@ -197,9 +201,11 @@ function PublicBookingCheckoutContent({
     };
   }, [venueConfig]);
 
+  const chargedCents =
+    existingIntent && existingIntent.holdId === activeHold?.id ? existingIntent.amountCents : null;
   const effectivePaymentConfig = useMemo(() => {
     if (!activeHold || !venue || !venueConfig) return null;
-    return effectiveDepositPolicy({
+    const quoted = effectiveDepositPolicy({
       depositConfig,
       venueSlug: venue.slug,
       stripePublishableKey,
@@ -208,7 +214,8 @@ function PublicBookingCheckoutContent({
       partySize: activeHold.partySize,
       currency: venueConfig.currencyCode,
     });
-  }, [depositConfig, activeHold, venue, venueConfig, stripePublishableKey]);
+    return withChargedAmount(quoted, activeHold.partySize, chargedCents);
+  }, [depositConfig, activeHold, venue, venueConfig, stripePublishableKey, chargedCents]);
 
   const cancellationPolicySummary = useDepositCancellationTerms(
     effectivePaymentConfig,
@@ -223,9 +230,10 @@ function PublicBookingCheckoutContent({
   const handleIntentCreated = (
     createdHoldId: string,
     clientSecret: string,
-    intentType: DepositIntentType
+    intentType: DepositIntentType,
+    amountCents: number
   ) => {
-    setExistingIntent({ holdId: createdHoldId, clientSecret, intentType });
+    setExistingIntent({ holdId: createdHoldId, clientSecret, intentType, amountCents });
   };
 
   const handleHoldExtended = (expiresAt: string) => {

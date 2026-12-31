@@ -176,7 +176,10 @@ export interface BookingFlowData {
     holdId: string;
     clientSecret: string;
     intentType?: DepositIntentType;
+    amountCents?: number;
   } | null;
+  /** What the paid intent authorized; outlives `paymentIntentSecret` for the confirmation (#15456). */
+  chargedDepositCents: number | null;
   waitlistResult: WaitlistResult | null;
   /**
    * The venue's full public config (name + ianaTimezone, among other fields),
@@ -248,6 +251,7 @@ type BookingFlowAction =
       holdId: string;
       clientSecret: string;
       intentType?: DepositIntentType;
+      amountCents?: number;
     }
   /** Starting payment extends the hold once; the server answers with its new expiry. */
   | { type: "HOLD_EXTENDED"; expiresAt: string }
@@ -332,6 +336,7 @@ const INITIAL_DATA: BookingFlowData = {
   serverRequiresBaseDeposit: false,
   depositPaymentIntentId: null,
   paymentIntentSecret: null,
+  chargedDepositCents: null,
   waitlistResult: null,
   venueConfig: null,
   venueConfigSettled: false,
@@ -733,6 +738,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
             holdId: action.holdId,
             clientSecret: action.clientSecret,
             ...(action.intentType ? { intentType: action.intentType } : {}),
+            amountCents: action.amountCents,
           },
         },
       };
@@ -752,6 +758,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           // The server turned the paid hold into this reservation, so the hold is consumed.
           hold: null,
           paymentIntentSecret: null,
+          chargedDepositCents: state.data.paymentIntentSecret?.amountCents ?? null,
           reservation: action.reservation,
           manageToken: action.manageToken,
           depositPaymentIntentId: action.paymentIntentId,
@@ -1007,7 +1014,8 @@ export interface BookingFlowActions {
   setPaymentIntentSecret: (
     holdId: string,
     clientSecret: string,
-    intentType?: DepositIntentType
+    intentType?: DepositIntentType,
+    amountCents?: number
   ) => void;
   resetFlow: () => void;
   goToWaitlistJoin: () => void;
@@ -1657,8 +1665,19 @@ export function useBookingFlow({
   ]);
 
   const setPaymentIntentSecret = useCallback(
-    (holdId: string, clientSecret: string, intentType?: DepositIntentType) => {
-      dispatch({ type: "SET_PAYMENT_INTENT_SECRET", holdId, clientSecret, intentType });
+    (
+      holdId: string,
+      clientSecret: string,
+      intentType?: DepositIntentType,
+      amountCents?: number
+    ) => {
+      dispatch({
+        type: "SET_PAYMENT_INTENT_SECRET",
+        holdId,
+        clientSecret,
+        intentType,
+        amountCents,
+      });
     },
     []
   );

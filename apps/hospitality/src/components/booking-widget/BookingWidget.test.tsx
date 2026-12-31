@@ -1783,7 +1783,7 @@ describe("BookingWidget", () => {
   });
 
   describe("paid table upgrades with configured-but-disabled venue deposit (#12876)", () => {
-    it("shows only the $15.00 table upgrade fee (not $40.00) when venue deposit is disabled", async () => {
+    async function reachPaymentWithUpgradedTable() {
       mockApi.venues.getPublicConfig.mockResolvedValue({
         name: "The Oak Table",
         slug: "the-oak-table",
@@ -1861,11 +1861,57 @@ describe("BookingWidget", () => {
       fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ada Guest" } });
       fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ada@example.com" } });
       fireEvent.click(screen.getByRole("button", { name: "Complete Reservation" }));
+      await screen.findByTestId("stripe-elements");
+    }
+
+    it("shows only the $15.00 table upgrade fee (not $40.00) when venue deposit is disabled", async () => {
+      mockApi.publicVenue.depositIntent.mockResolvedValue({
+        clientSecret: "pi_secret_upgrade",
+        intentType: "payment",
+        depositId: "dep-upgrade",
+        amountCents: 1500,
+        currency: "usd",
+      });
+      await reachPaymentWithUpgradedTable();
 
       // PaymentStep must display $15.00 (upgrade fee only), NEVER $40.00 ($25 disabled base + $15 upgrade)
-      await screen.findByTestId("stripe-elements");
       expect(screen.getByRole("button", { name: /\$15\.00/ })).toBeInTheDocument();
       expect(screen.queryByText(/\$40\.00/)).toBeNull();
+    });
+
+    it("shows the intent's amount when the server adds the base deposit to the fee (#15456)", async () => {
+      const { useStripe, useElements } = await import("@stripe/react-stripe-js");
+      vi.mocked(useStripe).mockReturnValue({
+        confirmPayment: vi.fn().mockResolvedValue({ paymentIntent: { id: "pi_risky" } }),
+      } as unknown as ReturnType<typeof useStripe>);
+      vi.mocked(useElements).mockReturnValue({} as unknown as ReturnType<typeof useElements>);
+      // A guest the venue rates risky pays the $25 base on top of the $15 fee.
+      mockApi.publicVenue.depositIntent.mockResolvedValue({
+        clientSecret: "pi_secret_risky",
+        intentType: "payment",
+        depositId: "dep-risky",
+        amountCents: 4000,
+        currency: "usd",
+      });
+      mockApi.holds.confirmForVenue.mockResolvedValue({
+        reservation: {
+          id: "res-risky",
+          venueId: "v1",
+          date: FUTURE_DATE,
+          startTime: `${FUTURE_DATE}T19:00:00.000Z`,
+          endTime: `${FUTURE_DATE}T20:30:00.000Z`,
+          partySize: 2,
+          status: "CONFIRMED",
+          guestName: "Ada Guest",
+        },
+        manageToken: null,
+      });
+      await reachPaymentWithUpgradedTable();
+
+      fireEvent.click(await screen.findByRole("button", { name: "Authorize $40.00" }));
+
+      await waitFor(() => expect(screen.getByText("Reservation Confirmed!")).toBeDefined());
+      expect(screen.getByText(/your card secures a deposit of/i).textContent).toContain("$40.00");
     });
   });
 

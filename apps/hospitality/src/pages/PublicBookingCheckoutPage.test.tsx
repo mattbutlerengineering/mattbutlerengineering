@@ -45,7 +45,16 @@ vi.mock("../components/booking-widget/PaymentStep.js", () => ({
     onBack,
     onCancel,
     guestToken,
+    depositConfig,
+    onIntentCreated,
   }: {
+    depositConfig: { amountCents: number | null };
+    onIntentCreated?: (
+      holdId: string,
+      clientSecret: string,
+      intentType: "payment",
+      amountCents: number
+    ) => void;
     guestToken?: string;
     holdId: string;
     venueSlug: string;
@@ -73,6 +82,13 @@ vi.mock("../components/booking-widget/PaymentStep.js", () => ({
           Back to details
         </button>
       )}
+      <span data-testid="payment-amount">{depositConfig.amountCents}</span>
+      <button
+        type="button"
+        onClick={() => onIntentCreated?.(holdId, "pi_secret_1", "payment", 1500)}
+      >
+        Open intent
+      </button>
       <button type="button" onClick={() => onSuccess("pi_checkout_1")}>
         Complete payment
       </button>
@@ -256,6 +272,23 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
     await waitFor(() => expect(screen.getByTestId("confirmation-view")).toHaveTextContent("res_1"));
     expect(mockConfirmForVenue).toHaveBeenCalledWith("the-oak-table", "hold_1", {});
     expect(window.sessionStorage.getItem("mbe:checkout-session:hold_1")).toBeNull();
+  });
+
+  it("shows the intent's amount before authorising and on the confirmation (#15456)", async () => {
+    // Deposits off with a stored amount: the server charges the table's fee alone.
+    mockGetPublicConfig.mockResolvedValue({
+      ...venueConfigFixture,
+      deposit: { ...venueConfigFixture.deposit, enabled: false },
+    });
+    mockGetForVenue.mockResolvedValue({ ...holdFixture, upgradeFeeCents: 1500 });
+    mockConfirmForVenue.mockResolvedValue({ reservation: { id: "res_1" }, manageToken: null });
+    renderPage("/book/the-oak-table/checkout?holdId=hold_1#session=sess_secret");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Open intent" }));
+    expect(screen.getByTestId("payment-amount").textContent).toBe("1500");
+
+    fireEvent.click(screen.getByRole("button", { name: "Complete payment" }));
+    expect((await screen.findByTestId("confirmation-deposit")).textContent).toBe("1500:usd");
   });
 
   it("says where the venue is once the booking is made (#15159)", async () => {
