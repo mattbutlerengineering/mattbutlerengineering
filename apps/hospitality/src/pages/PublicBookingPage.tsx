@@ -303,7 +303,7 @@ function PublicBookingPageContent() {
               title={venue.name}
               description={
                 <>
-                  <Text variant="body" color="secondary">
+                  <Text variant="body" color="secondary" className={styles.tagline}>
                     {t("publicBooking.tagline")}
                   </Text>
                   {menus && menus.length > 0 ? (
