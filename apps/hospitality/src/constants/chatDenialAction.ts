@@ -32,7 +32,7 @@ function matchRoute(path: string | null): string | null {
 
 /**
  * Pure mapper turning a `permission_denied` event into an inline recovery action
- * (direct route link to the manual screen plus 1-tap manager handoff) (#13632).
+ * (direct route link to the manual screen) (#13632).
  */
 export function describeChatDenial(
   denial: PermissionDenial,
@@ -42,12 +42,11 @@ export function describeChatDenial(
   const matched = matchRoute(destination);
   const entry = matched ? ROUTE_TARGET_LABELS[matched] : undefined;
   if (!entry) {
-    return { allowHandoff: true };
+    return {};
   }
   const { labelKey, ...target } = entry;
   return {
     primaryAction: { label: t(labelKey), target },
-    allowHandoff: true,
   };
 }
 

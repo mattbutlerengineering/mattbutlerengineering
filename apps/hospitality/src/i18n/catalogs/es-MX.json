@@ -3211,28 +3211,6 @@
         "failed": "No pude terminar esa respuesta. Vuelve a intentarlo o pide menos de una sola vez."
       }
     },
-    "handoff": {
-      "openQueue": "Cola de turno abierta",
-      "defaultReason": "Cambio de turno",
-      "defaultSummary": "Pasando esta conversación activa al equipo de turno.",
-      "defaultNextStep": "Revisa la nota y da seguimiento con el comensal o el equipo de piso.",
-      "queueTitle": "Relevos de turno ({{count}})",
-      "statusOpen": "Abierto",
-      "statusClaimed": "Tomado",
-      "claim": "Tomar",
-      "resolve": "Resolver",
-      "recipientWithRole": "{{name}} ({{role}})",
-      "numberedRole": "{{role}} #{{index}}",
-      "speakerStaff": "Personal",
-      "speakerAssistant": "Asistente",
-      "followUpRequest": "Dar seguimiento a: {{request}}",
-      "indicatorRegion": "Relevos de turno abiertos",
-      "indicatorLabel_one": "{{count}} relevo de turno",
-      "indicatorLabel_many": "{{count}} relevos de turno",
-      "indicatorLabel_other": "{{count}} relevos de turno",
-      "indicatorDetail": "{{recipient}}: {{detail}}",
-      "openChat": "Abrir chat"
-    },
     "undo": {
       "failed": "No se pudo deshacer ese cambio. Inténtalo de nuevo.",
       "expired": "Ya pasó el tiempo para deshacer este cambio.",
@@ -6362,7 +6340,6 @@
   },
   "alertTitle": {
     "nudgeUpdateFailed": "No se pudo actualizar el recordatorio",
-    "handoffUpdateFailed": "No se pudo actualizar la transferencia",
     "saveFailed": "No se pudo guardar",
     "tokenCopyFailed": "No se pudo copiar el token",
     "tokenUpdateFailed": "No se pudo actualizar el token",
