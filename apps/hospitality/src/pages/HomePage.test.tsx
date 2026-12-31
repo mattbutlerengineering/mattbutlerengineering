@@ -356,7 +356,7 @@ describe("HomePage", () => {
       data: { viewerRole } as any,
     });
     renderPage();
-    expect(screen.queryByRole("button", { name: "View Floor Plan" }) !== null).toBe(offered);
+    expect(screen.queryByRole("button", { name: "View floor plans" }) !== null).toBe(offered);
   });
 
   it("keeps availability live while the page stays open (#14966)", () => {
@@ -523,7 +523,7 @@ describe("HomePage", () => {
   it("renders action buttons", () => {
     renderPage();
     expect(screen.getByText("Walk-in")).toBeDefined();
-    expect(screen.getByText("View Floor Plan")).toBeDefined();
+    expect(screen.getByText("View floor plans")).toBeDefined();
     expect(screen.getByText("Guest Lookup")).toBeDefined();
     expect(screen.getByText("Booking Widget")).toBeDefined();
   });
@@ -997,7 +997,7 @@ describe("HomePage", () => {
     renderPage();
 
     fireEvent.click(screen.getByText("Walk-in"));
-    fireEvent.click(screen.getByText("View Floor Plan"));
+    fireEvent.click(screen.getByText("View floor plans"));
     fireEvent.click(screen.getByText("Guest Lookup"));
     fireEvent.click(screen.getByText("Booking Widget"));
 

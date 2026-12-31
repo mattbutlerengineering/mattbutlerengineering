@@ -74,7 +74,7 @@ describe("NextHolidayNudge", () => {
     read.error = null;
   });
 
-  it("names the next holiday within a month that nothing has decided, and goes to Special dates", () => {
+  it("names the next holiday within a month that nothing has decided, and goes to Date exceptions", () => {
     const onPlan = renderNudge();
     expect(screen.getByText("Thanksgiving is Thu, Nov 26 and isn't planned yet.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Plan holidays" }));

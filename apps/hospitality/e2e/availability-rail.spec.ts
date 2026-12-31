@@ -34,7 +34,7 @@ test.describe("Availability rail", () => {
     ]) {
       await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
     }
-    await expect(nav.getByText("Where guests sit")).toBeVisible();
+    await expect(nav.getByText("Floor plans")).toBeVisible();
 
     await nav.getByRole("link", { name: "Blocks" }).click();
     await expect(page).toHaveURL(/\/availability\/blocks$/);

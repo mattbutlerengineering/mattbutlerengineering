@@ -4,7 +4,7 @@ import { pickBookingDate } from "./booking-date.js";
 import { localDay } from "./local-day.js";
 
 /**
- * Multi-Venue Group Command Center (#13705): the `/group` portfolio, drilling into one venue's
+ * Multi-Venue All venues (#13705): the `/group` portfolio, drilling into one venue's
  * host stand, and the sister-venue overflow handoff in the Booking Widget. Each journey runs at
  * desktop width and on a 375px phone, where nothing may scroll sideways.
  */
@@ -71,16 +71,14 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
 }
 
 for (const viewport of VIEWPORTS) {
-  test.describe(`Group Command Center — ${viewport.name}`, () => {
+  test.describe(`All venues — ${viewport.name}`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
     test("/group shows the portfolio card without sideways scroll", async ({ directEntryPage }) => {
       await mockGroupTonight(directEntryPage);
       await directEntryPage.goto("group");
 
-      await expect(
-        directEntryPage.getByRole("heading", { name: "Group Command Center" })
-      ).toBeVisible();
+      await expect(directEntryPage.getByRole("heading", { name: "All venues" })).toBeVisible();
       await expect(directEntryPage.getByTestId(`group-venue-card-${VENUE_SLUG}`)).toContainText(
         "E2E Test Bistro"
       );

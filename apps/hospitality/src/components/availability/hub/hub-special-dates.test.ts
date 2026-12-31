@@ -10,8 +10,8 @@ import {
   window,
 } from "./hub-rows-test-helpers.js";
 
-describe("hubRows: 3 special dates and holidays", () => {
-  it("lists the next two special dates and counts the holidays not planned", () => {
+describe("hubRows: 3 date exceptions and holidays", () => {
+  it("lists the next two date exceptions and counts the holidays not planned", () => {
     const config = venue(
       [block("r-nov-26", { startsOn: "2026-11-26", endsOn: "2026-11-26" })],
       [
@@ -51,13 +51,13 @@ describe("hubRows: 3 special dates and holidays", () => {
     });
   });
 
-  it("lists nothing when there are no special dates, and still counts the holidays", () => {
+  it("lists nothing when there are no date exceptions, and still counts the holidays", () => {
     const holidays = [{ state: { kind: "undecided" } }] as const;
     expect(rowsOf(venue(), { holidays })[2]).toEqual({ row: 3, next: [], holidaysNotPlanned: 1 });
     expect(rowsOf(venue())[2]).toEqual({ row: 3, next: [], holidaysNotPlanned: 0 });
   });
 
-  it("does not list a closure of part of the venue or part of a day as a special date", () => {
+  it("does not list a closure of part of the venue or part of a day as a date exception", () => {
     const onlineBlock: AvailabilityBlock = {
       id: "r-online",
       targetKind: "channel",

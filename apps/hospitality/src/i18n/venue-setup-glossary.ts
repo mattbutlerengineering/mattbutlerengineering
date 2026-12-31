@@ -40,13 +40,8 @@ export const VENUE_SETUP_GLOSSARY: readonly VenueSetupEntry[] = [
   {
     id: "floorPlan",
     concept: "The room page",
-    term: { "en-US": "Floor Plan", "es-MX": "Plano de sala", "fr-CA": "Plan de salle" },
-    exact: [
-      "layout.routes.floorPlan",
-      "floorPlan.list.title",
-      "setup.hub.strip.steps.floorPlan",
-      "timeline.page.floorPlans",
-    ],
+    term: { "en-US": "Floor plans", "es-MX": "Planos de sala", "fr-CA": "Plans de salle" },
+    exact: ["floorPlan.list.title", "timeline.page.floorPlans"],
     contains: ["floorPlan.editor.backToList"],
   },
   {
@@ -75,10 +70,14 @@ export const VENUE_SETUP_GLOSSARY: readonly VenueSetupEntry[] = [
     contains: ["availabilitySchedules.compare.title"],
   },
   {
-    id: "specialDate",
+    id: "dateException",
     concept: "One-date difference",
-    term: { "en-US": "Special dates", "es-MX": "Fechas especiales", "fr-CA": "Dates spéciales" },
-    exact: ["availabilitySpecial.tab"],
+    term: {
+      "en-US": "Date exceptions",
+      "es-MX": "Excepciones de fecha",
+      "fr-CA": "Exceptions de date",
+    },
+    exact: ["availabilitySpecial.tab", "availabilityV2.routes.exceptions"],
     contains: [],
   },
   {

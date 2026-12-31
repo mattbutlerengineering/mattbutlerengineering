@@ -27,7 +27,7 @@ describe("AvailabilityGuidePage", () => {
     expect(names).toEqual([
       "Overview",
       "When you’re open",
-      "Where guests sit",
+      "Floor plans",
       "Worked examples",
       "Why can’t a guest book that time?",
     ]);
@@ -39,8 +39,8 @@ describe("AvailabilityGuidePage", () => {
     expect(names.slice(0, 5)).toEqual([
       "Regular hours",
       "Seasonal hours",
-      "Special dates",
-      "Closures and pauses",
+      "Date exceptions",
+      "Blocks",
       "Booking rules",
     ]);
   });

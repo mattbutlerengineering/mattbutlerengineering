@@ -35,8 +35,8 @@ export const TERM_SCENARIOS: readonly TermScenario[] = [
   {
     id: "holiday",
     steps: [
-      { from: "specialDate", label: "differsFrom", to: "regularHours" },
-      { from: "specialDate", label: "runs", to: "specialHours" },
+      { from: "dateException", label: "differsFrom", to: "regularHours" },
+      { from: "dateException", label: "runs", to: "specialHours" },
       { from: "closure", label: "closes", to: "section" },
       { from: "pause", label: "stops", to: "bookingWidget" },
     ],

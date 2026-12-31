@@ -12,7 +12,7 @@ import styles from "./Hub.module.css";
 const ROW_RESOURCE: Readonly<Record<HubRowText["row"], ResourceId>> = {
   1: "regularHours",
   2: "seasonalHours",
-  3: "specialDate",
+  3: "dateException",
   4: "closure",
   5: "bookingRules",
 };

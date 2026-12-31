@@ -33,10 +33,10 @@ export const AVAILABILITY_GLOSSARY: readonly GlossaryEntry[] = [
   },
   {
     concept: "A date that differs from the hours that cover it",
-    term: "Special date",
-    retired: [],
+    term: "Date exception",
+    retired: ["Special date", "Special dates"],
   },
-  { concept: "The hours a special date runs", term: "Special hours", retired: [] },
+  { concept: "The hours a date exception runs", term: "Special hours", retired: [] },
   { concept: "Dates the venue or a section takes no guests", term: "Closure", retired: [] },
   {
     concept: "Stop taking guests before the day's hours end",

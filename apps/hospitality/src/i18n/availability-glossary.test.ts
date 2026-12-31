@@ -26,7 +26,7 @@ function clean(): GlossaryCatalogs {
     "en-US": {
       availability: { title: "Availability", history: { undo: "Undo" } },
       availabilitySchedules: { title: "Seasonal hours" },
-      availabilitySpecial: { tab: "Special dates" },
+      availabilitySpecial: { tab: "Date exceptions" },
       reservations: { reschedule: "Schedule a new time" },
     },
     "es-MX": {

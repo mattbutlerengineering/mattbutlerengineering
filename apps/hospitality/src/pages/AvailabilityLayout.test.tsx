@@ -223,10 +223,10 @@ describe("AvailabilityLayout", () => {
       );
     });
 
-    it("lists the venue's floor plans under Where guests sit once they load", () => {
+    it("lists the venue's floor plans under Floor plans once they load", () => {
       plans.data = [{ id: "fp-1", name: "Main floor" }];
       renderLayout();
-      expect(within(rail()).getByText("Where guests sit")).toBeInTheDocument();
+      expect(within(rail()).getByText("Floor plans")).toBeInTheDocument();
       expect(within(rail()).getByRole("link", { name: "Main floor" })).toHaveAttribute(
         "href",
         "/availability/floor-plans/fp-1"
