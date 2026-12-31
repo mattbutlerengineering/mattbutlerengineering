@@ -4994,6 +4994,7 @@
   },
   "recovery": {
     "title": "Recovery Desk",
+    "tabWaiting": "Recovery Desk ({{count}})",
     "listLabel": "Recovery cases",
     "loadError": "Couldn't load recovery cases.",
     "rating": "{{rating}} of 5",
@@ -5081,7 +5082,8 @@
     "turnedAway": "Turned away",
     "satisfaction": {
       "averageRating": "Average guest rating",
-      "openCases": "Open recovery cases"
+      "openCases": "Open recovery cases",
+      "openDesk": "Open the Recovery Desk"
     },
     "attribution": {
       "title": "Booking channels & direct revenue",

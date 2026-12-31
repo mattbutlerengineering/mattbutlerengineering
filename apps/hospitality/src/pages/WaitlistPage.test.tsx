@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { identityOf } from "../resource-identity/registry.js";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useNavigate } from "react-router";
 import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { WaitlistPage } from "./WaitlistPage.js";
@@ -19,6 +19,7 @@ import { useTables } from "../hooks/useTables.js";
 import { useTableCombinations } from "../hooks/useTableCombinations.js";
 import { useApiClient } from "../hooks/useApiClient.js";
 import { useStaffTonight, type StaffTonight } from "../hooks/useStaffTonight.js";
+import { useViewport } from "../hooks/useViewport.js";
 import { useVenueTeam } from "../hooks/useVenueTeam.js";
 import {
   apiWrapper,
@@ -64,6 +65,7 @@ vi.mock("../hooks/useTables.js", () => ({ useTables: vi.fn() }));
 vi.mock("../hooks/useTableCombinations.js", () => ({ useTableCombinations: vi.fn() }));
 vi.mock("../hooks/useApiClient.js", () => ({ useApiClient: vi.fn() }));
 vi.mock("../hooks/useLiveAvailability.js", () => ({ useLiveAvailability: vi.fn() }));
+vi.mock("../hooks/useViewport.js", () => ({ useViewport: vi.fn(() => "desktop") }));
 vi.mock("../hooks/useStaffTonight.js", () => ({ useStaffTonight: vi.fn() }));
 vi.mock("../hooks/useVenueTeam.js", () => ({ useVenueTeam: vi.fn() }));
 const mockRefreshList = vi.fn();
@@ -74,10 +76,13 @@ vi.mock("../hooks/useRefreshAvailability.js", () => ({
 
 vi.mock("../components/PageHeader", () => ({
   // tabIndex={-1} like the real one: useFocusAfter's pageHeading target lands here.
-  PageHeader: ({ title }: { title: string }) => (
-    <h1 tabIndex={-1} data-testid="page-header">
-      {title}
-    </h1>
+  PageHeader: ({ title, aside }: { title: string; aside?: React.ReactNode }) => (
+    <>
+      <h1 tabIndex={-1} data-testid="page-header">
+        {title}
+      </h1>
+      {aside}
+    </>
   ),
 }));
 
@@ -253,6 +258,15 @@ const makeEntry = (overrides: Partial<WaitlistEntry> = {}): WaitlistEntry => ({
   updatedAt: "2026-01-15T00:00:00.000Z",
   ...overrides,
 });
+
+function mockQueue(data: WaitlistEntry[]) {
+  vi.mocked(useWaitlist).mockReturnValue({
+    data,
+    isLoading: false,
+    error: null,
+    refetch: vi.fn(),
+  });
+}
 
 function renderPage() {
   return render(
@@ -716,22 +730,82 @@ describe("WaitlistPage", () => {
     expect(screen.getByTestId("empty-state")).toHaveTextContent("No one waiting");
   });
 
-  it("offers an action inside the empty state that focuses the add-to-waitlist form", () => {
-    window.HTMLElement.prototype.scrollIntoView = vi.fn();
-    vi.mocked(useWaitlist).mockReturnValue({
-      data: [],
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
+  it("doesn't repeat the add form's button in the empty message", () => {
+    mockQueue([]);
+    renderPage();
+    expect(within(screen.getByTestId("empty-state")).queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add a Guest" })).toBeNull();
+  });
+
+  describe("on a phone", () => {
+    beforeEach(() => {
+      vi.mocked(useViewport).mockReturnValue("phone");
+    });
+    afterEach(() => {
+      vi.mocked(useViewport).mockReturnValue("desktop");
     });
 
-    renderPage();
+    const addButton = () => screen.getByRole("button", { name: "Add a Guest" });
+    const guestName = () => screen.getByLabelText(/guest name/i);
 
-    const empty = screen.getByTestId("empty-state");
-    const actionButton = within(empty).getByRole("button");
-    fireEvent.click(actionButton);
+    it("keeps the add form closed until it's asked for, so the queue comes first", () => {
+      mockQueue([makeEntry({ id: "w1" })]);
+      renderPage();
 
-    expect(screen.getByLabelText(/guest name/i)).toHaveFocus();
+      expect(guestName()).not.toBeVisible();
+      expect(addButton()).toHaveAttribute("aria-expanded", "false");
+      fireEvent.click(addButton());
+
+      expect(guestName()).toBeVisible();
+      expect(guestName()).toHaveFocus();
+      expect(addButton()).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("opens the form above the queue, where a live update can't move it", () => {
+      mockQueue([makeEntry({ id: "w1" })]);
+      renderPage();
+      fireEvent.click(addButton());
+
+      expect(guestName().compareDocumentPosition(screen.getByTestId("waitlist-entry-w1"))).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING
+      );
+    });
+
+    it("keeps a half-typed party when the form is closed and opened again", () => {
+      mockQueue([]);
+      renderPage();
+      fireEvent.click(addButton());
+      fireEvent.change(guestName(), { target: { value: "Rivera" } });
+      fireEvent.click(addButton());
+      expect(guestName()).not.toBeVisible();
+
+      fireEvent.click(addButton());
+      expect(guestName()).toHaveValue("Rivera");
+    });
+
+    it("keeps the form open when the phone is turned upright while someone is typing", () => {
+      vi.mocked(useViewport).mockReturnValue("tablet");
+      mockQueue([]);
+      const { rerender } = renderPage();
+      act(() => guestName().focus());
+
+      vi.mocked(useViewport).mockReturnValue("phone");
+      rerender(
+        <MemoryRouter>
+          <WaitlistPage />
+        </MemoryRouter>
+      );
+      expect(guestName()).toBeVisible();
+      expect(guestName()).toHaveFocus();
+    });
+
+    it("offers no add button while the waitlist is closed, and says it is closed", () => {
+      vi.mocked(useStaffTonight).mockReturnValue({ ...OPEN_TONIGHT, waitlistClosed: true });
+      mockQueue([]);
+      renderPage();
+      expect(screen.queryByRole("button", { name: "Add a Guest" })).toBeNull();
+      expect(screen.getByTestId("waitlist-closed")).toBeVisible();
+    });
   });
 
   it('a load failure shows "Couldn\'t load the waitlist." with the house sentence and a Retry — never the request line', () => {

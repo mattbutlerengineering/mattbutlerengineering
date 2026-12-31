@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useInRouterContext, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
@@ -12,6 +12,7 @@ import {
   SkeletonGroup,
   Stack,
   Stat,
+  Tabs,
   Text,
 } from "@mattbutlerengineering/rialto";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
@@ -28,12 +29,14 @@ import { PageHeader } from "../components/PageHeader";
 import { NoVenueState } from "../components/NoVenueState";
 import { useGuestDirectory, type UseGuestDirectoryResult } from "../hooks/useGuestDirectory.js";
 import { useReservations } from "../hooks/useReservations.js";
+import { useRecoveryCases } from "../hooks/useRecoveryCases.js";
 import { useFormState } from "../hooks/use-form-state.js";
 import { GuestTable } from "../components/crm/GuestTable.js";
 import { GuestDrawer } from "../components/crm/GuestDrawer.js";
 import { GuestExportButton } from "../components/crm/GuestExportButton.js";
 import { RegularsClubPanel } from "../components/crm/RegularsClubPanel.js";
 import { RecoveryInbox } from "../components/recovery/RecoveryInbox.js";
+import { isWaiting } from "../components/recovery/evidence-words.js";
 import { GuestNotes } from "../components/recovery/GuestNotes.js";
 import { SearchOrchestrator } from "../components/crm/SearchOrchestrator.js";
 import styles from "./GuestsPage.module.css";
@@ -58,19 +61,15 @@ const ADD_GUEST_INITIAL: AddGuestFormValues = { name: "", email: "", phone: "", 
 /* ── Loading skeleton ───────────────────────── */
 
 function GuestsLoadingSkeleton() {
-  const { t } = useTranslation();
   return (
-    <div className={styles.container}>
-      <PageHeader title={t("guests.title")} description={t("guests.description")} />
-      <SkeletonGroup>
-        <div className={styles.segmentsGrid}>
-          {Array.from({ length: 4 }, (_, i) => (
-            <Skeleton key={i} variant="card" width="100%" height={80} />
-          ))}
-        </div>
-        <Skeleton variant="card" width="100%" height={300} />
-      </SkeletonGroup>
-    </div>
+    <SkeletonGroup>
+      <div className={styles.segmentsGrid}>
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} variant="card" width="100%" height={80} />
+        ))}
+      </div>
+      <Skeleton variant="card" width="100%" height={300} />
+    </SkeletonGroup>
   );
 }
 
@@ -226,7 +225,23 @@ function GuestIntentSync({ onSelect }: { onSelect: (id: string) => void }) {
 export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
   const { t } = useTranslation();
   const { selectedVenueId } = useVenue();
-  const inRouter = useInRouterContext();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get("tab") === "recovery" ? "recovery" : "guests";
+  const { data: recoveryCases } = useRecoveryCases(
+    selectedVenueId ? { venueId: selectedVenueId } : undefined
+  );
+  const waiting = recoveryCases?.filter(isWaiting).length ?? 0;
+
+  const openTab = (id: string) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (id === "recovery") next.set("tab", id);
+        else next.delete("tab");
+        return next;
+      },
+      { replace: true }
+    );
 
   const directory = (_useGuestDirectory ?? useGuestDirectory)({
     venueId: selectedVenueId,
@@ -297,13 +312,97 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
     );
   }
 
-  if (isLoading && guests.length === 0) {
-    return <GuestsLoadingSkeleton />;
-  }
+  const directoryPanel =
+    isLoading && guests.length === 0 ? (
+      <GuestsLoadingSkeleton />
+    ) : (
+      <>
+        <SearchOrchestrator
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          onAddGuest={() => setAddDialogOpen(true)}
+          guestCount={guests.length}
+          totalCount={totalCount}
+          isSearchActive={isSearchActive}
+          isLoading={isLoading || guestsUnknown}
+          isEmpty={!error && guests.length === 0}
+        />
+
+        <div data-testid="primary-content">
+          {/* Segments Overview */}
+          {(segments ?? []).length > 0 && (
+            <div className={styles.segmentsGrid}>
+              {(segments ?? []).map((segment: GuestSegment, index: number) => (
+                <Card
+                  key={segment.name}
+                  className={styles.segmentCard}
+                  style={{
+                    borderInlineStartColor:
+                      SEGMENT_ACCENT_COLORS[index % SEGMENT_ACCENT_COLORS.length],
+                  }}
+                >
+                  <Stat label={segmentName(segment.name, t)} value={segment.count} />
+                </Card>
+              ))}
+            </div>
+          )}
+
+          {loadFailure && (
+            <ErrorRetryBanner
+              title={t("guests.loadFailed")}
+              error={loadFailure.detail}
+              details={loadFailure.raw}
+              onRetry={refetch}
+            />
+          )}
+
+          <Text className={styles.srOnly} aria-live="polite" role="status">
+            {guestsUnknown ? "" : t("guests.shown", { count: guests.length })}
+          </Text>
+
+          {!isLoading && guests.length > 0 && (
+            <GuestTable
+              guests={guests}
+              selectedGuestId={selectedGuestId}
+              onRowClick={selectGuest}
+              isBusy={isPlaceholderData}
+            />
+          )}
+
+          {!isSearchActive && (totalPages > 1 || page > 1) && (
+            <Stack direction="row" gap="sm" align="center" justify="center">
+              <Button
+                variant="ghost"
+                aria-label={t("guests.pagination.previousAria")}
+                disabled={page <= 1}
+                onClick={() => setPage(page - 1)}
+              >
+                {t("guests.pagination.previous")}
+              </Button>
+              <Text variant="caption" color="secondary">
+                {guestsUnknown
+                  ? t("guests.pagination.pageOnly", { page })
+                  : t("guests.pagination.page", { page, total: totalPages })}
+              </Text>
+              <Button
+                variant="ghost"
+                aria-label={t("guests.pagination.nextAria")}
+                disabled={page >= totalPages}
+                onClick={() => setPage(page + 1)}
+              >
+                {t("guests.pagination.next")}
+              </Button>
+            </Stack>
+          )}
+        </div>
+
+        <RegularsClubPanel />
+      </>
+    );
 
   return (
     <div className={styles.container}>
-      {inRouter && <GuestIntentSync onSelect={selectGuest} />}
+      <GuestIntentSync onSelect={selectGuest} />
       <PageHeader
         title={t("guests.title")}
         description={t("guests.description")}
@@ -316,89 +415,24 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
           </>
         }
       />
-      <SearchOrchestrator
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        onAddGuest={() => setAddDialogOpen(true)}
-        guestCount={guests.length}
-        totalCount={totalCount}
-        isSearchActive={isSearchActive}
-        isLoading={isLoading || guestsUnknown}
-        isEmpty={!error && guests.length === 0}
+      <Tabs
+        aria-label={t("guests.title")}
+        value={tab}
+        onTabChange={openTab}
+        tabs={[
+          { id: "guests", label: t("guests.title"), content: directoryPanel },
+          {
+            id: "recovery",
+            label: waiting > 0 ? t("recovery.tabWaiting", { count: waiting }) : t("recovery.title"),
+            content: selectedVenueId && (
+              <>
+                <RecoveryInbox venueId={selectedVenueId} />
+                <GuestNotes key={selectedVenueId} venueId={selectedVenueId} />
+              </>
+            ),
+          },
+        ]}
       />
-
-      <div data-testid="primary-content">
-        {/* Segments Overview */}
-        {(segments ?? []).length > 0 && (
-          <div className={styles.segmentsGrid}>
-            {(segments ?? []).map((segment: GuestSegment, index: number) => (
-              <Card
-                key={segment.name}
-                className={styles.segmentCard}
-                style={{
-                  borderInlineStartColor:
-                    SEGMENT_ACCENT_COLORS[index % SEGMENT_ACCENT_COLORS.length],
-                }}
-              >
-                <Stat label={segmentName(segment.name, t)} value={segment.count} />
-              </Card>
-            ))}
-          </div>
-        )}
-
-        {loadFailure && (
-          <ErrorRetryBanner
-            title={t("guests.loadFailed")}
-            error={loadFailure.detail}
-            details={loadFailure.raw}
-            onRetry={refetch}
-          />
-        )}
-
-        <Text className={styles.srOnly} aria-live="polite" role="status">
-          {guestsUnknown ? "" : t("guests.shown", { count: guests.length })}
-        </Text>
-
-        {!isLoading && guests.length > 0 && (
-          <GuestTable
-            guests={guests}
-            selectedGuestId={selectedGuestId}
-            onRowClick={selectGuest}
-            isBusy={isPlaceholderData}
-          />
-        )}
-
-        {!isSearchActive && (totalPages > 1 || page > 1) && (
-          <Stack direction="row" gap="sm" align="center" justify="center">
-            <Button
-              variant="ghost"
-              aria-label={t("guests.pagination.previousAria")}
-              disabled={page <= 1}
-              onClick={() => setPage(page - 1)}
-            >
-              {t("guests.pagination.previous")}
-            </Button>
-            <Text variant="caption" color="secondary">
-              {guestsUnknown
-                ? t("guests.pagination.pageOnly", { page })
-                : t("guests.pagination.page", { page, total: totalPages })}
-            </Text>
-            <Button
-              variant="ghost"
-              aria-label={t("guests.pagination.nextAria")}
-              disabled={page >= totalPages}
-              onClick={() => setPage(page + 1)}
-            >
-              {t("guests.pagination.next")}
-            </Button>
-          </Stack>
-        )}
-      </div>
-
-      <RegularsClubPanel />
-
-      {selectedVenueId && <RecoveryInbox venueId={selectedVenueId} />}
-      {selectedVenueId && <GuestNotes key={selectedVenueId} venueId={selectedVenueId} />}
 
       <GuestDrawer
         guest={selectedGuest}

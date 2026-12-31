@@ -184,6 +184,12 @@ for (const width of [375, 768]) {
       mockedPage,
     }) => {
       await mockedPage.goto("waitlist");
+      if (width === 375) {
+        // A phone opens on the queue; the form waits behind this button (#15370).
+        await expect(mockedPage.getByLabel(/guest name/i)).toBeHidden();
+        await mockedPage.getByRole("button", { name: "Add a Guest" }).click();
+        await expect(mockedPage.getByLabel(/guest name/i)).toBeFocused();
+      }
       await addGuest(mockedPage, "Priya Shah", "(555) 234-5678", 4);
       const card = entryCard(mockedPage, "Priya Shah");
       await expect(card).toBeVisible();

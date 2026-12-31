@@ -120,6 +120,10 @@ describe("NightSummaryPage", () => {
     expect(await screen.findByRole("group", { name: "Open recovery cases" })).toHaveTextContent(
       "1"
     );
+    expect(screen.getByRole("link", { name: "Open the Recovery Desk" })).toHaveAttribute(
+      "href",
+      "/guests?tab=recovery"
+    );
     expect(screen.queryByText("Private comment")).not.toBeInTheDocument();
     expect(recoveryApi.list).toHaveBeenCalledWith("v1");
   });
@@ -149,6 +153,7 @@ describe("NightSummaryPage", () => {
     expect(await screen.findByRole("group", { name: "Open recovery cases" })).toHaveTextContent(
       "0"
     );
+    expect(screen.queryByRole("link", { name: "Open the Recovery Desk" })).toBeNull();
   });
 
   it("shows covers, table turns and no-shows for the service date", async () => {

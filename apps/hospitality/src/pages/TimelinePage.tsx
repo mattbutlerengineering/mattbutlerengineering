@@ -720,6 +720,13 @@ function LiveTimelinePage() {
     );
   }
 
+  const totals = [
+    [t("timeline.page.kpiReservations"), kpi(stats.total)],
+    [t("timeline.page.kpiCovers"), kpi(stats.totalCovers)],
+    [t("timeline.status.confirmed"), kpi(stats.confirmed)],
+    [t("timeline.status.pending"), kpi(stats.pending)],
+  ] as const;
+
   return (
     <div className={styles.root}>
       {/* Header */}
@@ -797,10 +804,22 @@ function LiveTimelinePage() {
                 {isConnected ? t("timeline.page.live") : t("timeline.page.offline")}
               </Text>
             </div>
-            <KpiStat label={t("timeline.page.kpiReservations")} value={kpi(stats.total)} />
-            <KpiStat label={t("timeline.page.kpiCovers")} value={kpi(stats.totalCovers)} />
-            <KpiStat label={t("timeline.status.confirmed")} value={kpi(stats.confirmed)} />
-            <KpiStat label={t("timeline.status.pending")} value={kpi(stats.pending)} />
+            {viewport === "phone" ? (
+              <>
+                <div aria-hidden={statsReady ? undefined : true}>
+                  <Text variant="caption" color="secondary">
+                    {totals.map(([label, value]) => `${label} ${value ?? "—"}`).join(" · ")}
+                  </Text>
+                </div>
+                {!statsReady && (
+                  <Text variant="caption" className={styles.srOnly}>
+                    {totals.map(([label]) => t("kpi.unavailable", { label })).join(" · ")}
+                  </Text>
+                )}
+              </>
+            ) : (
+              totals.map(([label, value]) => <KpiStat key={label} label={label} value={value} />)
+            )}
           </div>
         </div>
       </div>

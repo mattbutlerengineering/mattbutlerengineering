@@ -30,6 +30,22 @@
   gap: var(--rialto-space-lg);
 }
 
+.link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-block-size: 44px;
+  color: var(--rialto-text-primary);
+  font-size: var(--rialto-text-sm);
+  text-decoration: underline;
+}
+
+.link:focus-visible {
+  border-radius: var(--rialto-radius-default);
+  outline: none;
+  box-shadow: var(--rialto-shadow-focus);
+}
+
 .lead {
   grid-column: 1 / -1;
 }

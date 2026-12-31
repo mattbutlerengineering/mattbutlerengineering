@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -35,6 +35,7 @@ import { useNow } from "../hooks/useNow.js";
 import { usePausedTableIds } from "../hooks/usePausedTableIds.js";
 import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
+import { useViewport } from "../hooks/useViewport.js";
 import { useIsManager } from "../hooks/useIsManager.js";
 import { WaitlistClosedNotice } from "../components/waitlist/WaitlistClosedNotice.js";
 import { isTonightOnlyWaitlistClosure, waitlistClosingRule } from "../utils/tonight-blocks.js";
@@ -560,11 +561,13 @@ export function WaitlistPage() {
   const { toast } = useToast();
   const { status, announce } = useStatusMessage();
   const { focusAfter } = useFocusAfter();
-  const addToWaitlistFormRef = useRef<HTMLDivElement>(null);
-  const focusAddToWaitlistForm = () => {
-    const container = addToWaitlistFormRef.current;
-    container?.scrollIntoView({ behavior: "smooth", block: "center" });
-    container?.querySelector("input")?.focus();
+  /** A phone keeps the add form closed until asked, so the queue is what a host sees first. */
+  const onPhone = useViewport() === "phone";
+  const [addOpen, setAddOpen] = useState(false);
+  const addFormId = useId();
+  const toggleAddForm = () => {
+    setAddOpen(!addOpen);
+    if (!addOpen) focusAfter({ kind: "testId", testId: "waitlist-guest-name" });
   };
   const {
     data: entries,
@@ -675,7 +678,23 @@ export function WaitlistPage() {
 
   return (
     <div className={styles.container}>
-      <PageHeader title={t("waitlist.title")} description={t("waitlist.description")} />
+      <PageHeader
+        title={t("waitlist.title")}
+        description={t("waitlist.description")}
+        asideBesideTitle
+        aside={
+          onPhone && selectedVenueId && !tonight.waitlistClosed ? (
+            <Button
+              variant="secondary"
+              aria-expanded={addOpen}
+              aria-controls={addFormId}
+              onClick={toggleAddForm}
+            >
+              {t("waitlist.empty.add")}
+            </Button>
+          ) : undefined
+        }
+      />
       <LiveStatus status={status} />
 
       <div data-testid="primary-content">
@@ -702,7 +721,13 @@ export function WaitlistPage() {
         )}
 
         {selectedVenueId && (
-          <div ref={addToWaitlistFormRef} className={styles.section}>
+          <div
+            id={addFormId}
+            className={styles.section}
+            hidden={onPhone && !addOpen && !tonight.waitlistClosed}
+            // Turning a phone upright keeps a form that is in use.
+            onFocus={() => setAddOpen(true)}
+          >
             {tonight.waitlistClosed ? (
               <WaitlistClosedNotice
                 venueId={selectedVenueId}
@@ -731,13 +756,6 @@ export function WaitlistPage() {
             <EmptyState
               heading={t("waitlist.empty.heading")}
               description={t("waitlist.empty.description")}
-              action={
-                tonight.waitlistClosed ? undefined : (
-                  <Button variant="primary" onClick={focusAddToWaitlistForm}>
-                    {t("waitlist.empty.add")}
-                  </Button>
-                )
-              }
             />
           </div>
         )}
