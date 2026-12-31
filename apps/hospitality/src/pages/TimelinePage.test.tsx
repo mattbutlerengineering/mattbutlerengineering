@@ -3539,8 +3539,9 @@ describe("TimelinePage", () => {
       expect(tabletBlock).not.toBeNull();
       expect(tabletBlock?.[1]).toMatch(/\.sidebar\s*\{[^}]*display:\s*none/);
       // The phone block keeps its compact header rules; the sidebar rule no longer lives there.
-      const phoneBlock = css.match(/@media \(max-width: 768px\) \{([\s\S]*?)\n\}/);
-      expect(phoneBlock?.[1] ?? "").not.toMatch(/\.sidebar/);
+      const phoneBlock = css.match(/@media \(max-width: 767px\) \{([\s\S]*?)\n\}/);
+      expect(phoneBlock).not.toBeNull();
+      expect(phoneBlock?.[1]).not.toMatch(/\.sidebar/);
     });
 
     it("wraps the date row and the stats row across the tablet band, so 768 px never scrolls sideways (#11238)", () => {
