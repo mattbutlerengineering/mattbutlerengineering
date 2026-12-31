@@ -19,6 +19,14 @@ describe("nightOfVenueFields", () => {
     ).toEqual({ address: ADDRESS, tonightNote: "Patio's open, dress warm" });
   });
 
+  it("returns the venue's phone, trimmed, and leaves out one that is not usable text (#15407)", () => {
+    expect(nightOfVenueFields({ phone: " 555 0142 " })).toEqual({ phone: "555 0142" });
+    expect(nightOfVenueFields({ phone: "5".repeat(40) }).phone).toBe("5".repeat(40));
+    for (const phone of [5550142, "   ", null, { number: "555" }, "5".repeat(41)]) {
+      expect(nightOfVenueFields({ phone })).toEqual({});
+    }
+  });
+
   it("allows a note of exactly 200 characters", () => {
     expect(nightOfVenueFields({ tonightNote: "x".repeat(200) }).tonightNote).toBe("x".repeat(200));
   });
