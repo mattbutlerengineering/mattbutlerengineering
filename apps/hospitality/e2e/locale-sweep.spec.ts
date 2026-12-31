@@ -22,7 +22,7 @@
  *     ux.md), and any page-level sideways scroll. Swept at a phone width, where
  *     the longer es-MX / fr-CA strings bite first.
  *  4. A CLIPPED PLACEHOLDER — rule 3 walks text nodes, and a placeholder is not
- *     one. On the gated Reservations, Guests and Admin routes the search placeholder is measured
+ *     one. On the gated Reservations and Guests routes the search placeholder is measured
  *     against its input's content box, in en-US as well as the swept locales,
  *     at both viewports and across the widths between them (#10250).
  *
@@ -885,13 +885,8 @@ const SEARCH_FIELDS = {
   guests: { label: "guests.search.label", placeholder: "guests.search.placeholder" },
 } as const;
 
-/**
- * Where each route's width scan starts. Admin's fr-CA placeholder (243.2px, plus 50px of icon,
- * padding and border) cannot fit the 254px a 320px viewport leaves its toolbar, and 352 to 359px
- * is still short; the phone width the issue names (375px) is where Admin starts. Staff dashboard
- * below that is not supported by this check (#10262).
- */
-const SCAN_FROM: Record<SearchRoute, number> = { reservations: 320, guests: 320, admin: 375 };
+/** Where the width scan starts. */
+const SCAN_FROM = 320;
 type SearchRoute = keyof typeof SEARCH_FIELDS;
 const SEARCH_ROUTES = Object.keys(SEARCH_FIELDS) as SearchRoute[];
 const hasSearchField = (route: string): route is SearchRoute => route in SEARCH_FIELDS;
@@ -944,7 +939,7 @@ async function expectSearchPlaceholderFits(
   if (viewport.width !== DESKTOP.width) return;
 
   const { to, step } = SEARCH_SCAN;
-  const from = SCAN_FROM[route];
+  const from = SCAN_FROM;
   const clipped: string[] = [];
   const cutOff: string[] = [];
   const measureAt = async (width: number): Promise<PlaceholderFit> => {
