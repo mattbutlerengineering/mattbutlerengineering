@@ -162,11 +162,6 @@
       "limit": "4 kB"
     },
     {
-      "name": "History drawer route (lazy chunk over the hub, availability-hub C2.6: the History drawer, its filters and Undo; 1.93 kB (1,927 B) measured)",
-      "path": "dist/assets/AvailabilityHistoryRoute-*.js",
-      "limit": "3 kB"
-    },
-    {
       "name": "Pause dialog (lazy chunk: availability-hub A0.2, loaded by the layout's host; crossed the 5 kB raw coverage floor at A0.2b, 5,204 B raw, for the already-paused warning and the pause's end wording)",
       "path": "dist/assets/PauseOnlineDialog-*.js",
       "limit": "3 kB"

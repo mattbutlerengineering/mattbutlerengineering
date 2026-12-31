@@ -2,8 +2,8 @@
  * The only place an Availability address is built or read (availability-hub architecture.md
  * "Address module"). Callers name a target; this module decides the address.
  *
- * The hub is the index; booking rules and History are pages of their own at `booking-rules` and
- * `history`, and so is regular hours at `hours`. Until the item
+ * The hub is the index; booking rules is a page of its own at `booking-rules`, and so
+ * is regular hours at `hours`. Until the item
  * that builds any other view lands, its target resolves to the tab of today's page that does the
  * same job, so no link leads to a missing view. Today's page is mounted at `calendar`.
  * The item that builds a view gives its target its own path in `availabilityPath`; old addresses
@@ -56,7 +56,6 @@ type AvailabilityView =
       readonly date?: string;
     }
   | { readonly view: "bookingRules" }
-  | { readonly view: "history" }
   /** The floor plans ("Where guests sit"); `floorPlanId` opens one plan's editor. */
   | { readonly view: "floorPlans"; readonly floorPlanId?: string }
   /** Explain this day: `date` and `partySize` ride in the address so the page can be shared. */
@@ -130,7 +129,7 @@ export function parseAvailabilityEntry(search: string | URLSearchParams): Availa
 
 /**
  * The tab of today's page that does a view's job; none for the views it lands on by itself, and
- * none for booking rules and History, which have their own paths.
+ * none for booking rules, which has its own path.
  */
 const PAGE_TAB: Readonly<Record<AvailabilityView["view"], AvailabilityTab | undefined>> = {
   hub: undefined,
@@ -143,7 +142,6 @@ const PAGE_TAB: Readonly<Record<AvailabilityView["view"], AvailabilityTab | unde
   closures: undefined,
   calendar: "calendar",
   bookingRules: undefined,
-  history: undefined,
   floorPlans: undefined,
   explain: undefined,
   walk: undefined,
@@ -159,8 +157,8 @@ const HOURS = `${ROUTE}/hours`;
 export const readHoursService = (location: { readonly search: string }): string | null =>
   new URLSearchParams(location.search).get("service") || null;
 
-/** History, a page of its own. */
-const HISTORY = `${ROUTE}/history`;
+/** Who changed availability, with undo: a filtered view of Activity, not an Availability page. */
+export const AVAILABILITY_HISTORY_PATH = "/activity?category=availability&preset=all";
 
 /** The Seasonal hours list, its editor at `new` and `:scheduleId`. Compare services at `compare` (E4.7). */
 const SEASONAL = `${ROUTE}/seasonal`;
@@ -289,7 +287,7 @@ export function readWalkAddress(location: { readonly search: string }): {
 }
 
 /**
- * The views with a path of their own: the hub, booking rules, History, regular hours, and Closures
+ * The views with a path of their own: the hub, booking rules, regular hours, and Closures
  * and pauses. The Availability map is retired (#10032): the rail in the sidebar shows the same
  * tree, so its target lands on the hub, and `/availability/map` redirects there.
  */
@@ -300,7 +298,6 @@ const OWN_PATHS: Readonly<Partial<Record<AvailabilityView["view"], string>>> = {
   blocks: `${ROUTE}/blocks`,
   hours: HOURS,
   bookingRules: BOOKING_RULES,
-  history: HISTORY,
   closures: CLOSURES,
   specialDates: SPECIAL_DATES,
   explain: EXPLAIN,

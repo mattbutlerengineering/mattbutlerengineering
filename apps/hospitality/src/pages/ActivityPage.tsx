@@ -22,8 +22,11 @@ import { useActivity } from "../hooks/useActivity.js";
 import { useSSEStatus } from "../hooks/useSSESync.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useManagerAccess } from "../hooks/useIsManager.js";
+import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { useNow } from "../hooks/useNow.js";
 import { availabilityPath } from "../components/availability/availability-address.js";
+import { StrandedRevertDialog } from "../components/availability/StrandedRevertDialog.js";
+import { UndoChangeButton } from "../components/availability/UndoChangeButton.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { activitySearchCodes, activitySummary } from "../utils/activity-summary.js";
 import { formatInstant, formatRelativeTime, formatServiceDate } from "../utils/format.js";
@@ -84,7 +87,7 @@ function destinationForItem(item: ActivityItem, isHost: boolean): string {
       if (detail?.serviceDate) {
         return availabilityPath({ view: "calendar", date: detail.serviceDate });
       }
-      return availabilityPath({ view: "history" });
+      return availabilityPath({ view: "hub" });
   }
 }
 
@@ -116,6 +119,7 @@ export function ActivityPage() {
   const [awaitingRole, setAwaitingRole] = useState<ActivityItem | null>(null);
   const { isConnected } = useSSEStatus();
   const now = useNow();
+  const format = useVenueFormat();
 
   const preset = parsePreset(searchParams.get("preset"));
   const categoryFilter = parseCategory(searchParams.get("category"));
@@ -532,6 +536,14 @@ export function ActivityPage() {
                             <Badge variant={categoryBadgeVariant(item.category)}>
                               {t(`activity.categories.${item.category}`)}
                             </Badge>
+                            {item.detail?.change?.notifiedGuests && (
+                              <Badge variant="neutral">
+                                {t("availability.history.guestsTold")}
+                              </Badge>
+                            )}
+                            {item.detail?.change?.revertedById && (
+                              <Badge variant="neutral">{t("availability.history.undone")}</Badge>
+                            )}
                             {isMultiVenue && <Badge variant="neutral">{item.venueName}</Badge>}
                             {item.actedVia === "agent" && (
                               <Badge variant="accent">{t("activity.viaAgent")}</Badge>
@@ -547,7 +559,7 @@ export function ActivityPage() {
                           </div>
                         </div>
                         <Text variant="body" color="primary" className={styles.entrySummary}>
-                          {activitySummary(item, t)}
+                          {activitySummary(item, t, format)}
                         </Text>
                         <div className={styles.entryMeta}>
                           <Text variant="caption" color="secondary">
@@ -556,6 +568,17 @@ export function ActivityPage() {
                         </div>
                       </div>
                     </Button>
+                    {isManager &&
+                      item.detail?.change?.revertible &&
+                      // The role and the hours it would undo against are the selected venue's.
+                      item.venueId === selectedVenueId && (
+                        <div className={styles.entryUndo}>
+                          <UndoChangeButton
+                            venueId={item.venueId}
+                            changeId={item.detail.change.id}
+                          />
+                        </div>
+                      )}
                   </li>
                 );
               })}
@@ -575,6 +598,7 @@ export function ActivityPage() {
           </div>
         )}
       </PageBody>
+      <StrandedRevertDialog />
     </>
   );
 }

@@ -693,12 +693,6 @@ async function mockGatedRoutes(page: Page, route: string): Promise<void> {
       /\/api\/v1\/venues\/[^/?]+\/table-statuses$/,
       [{ tableId: "tbl_e2e_001", status: "available" }],
     ],
-    // `availability/history` (availability-hub C2.6). No entries: a stored summary is en-US by
-    // design (a record, not UI copy), so the empty state and the filters are what is swept.
-    [
-      /\/api\/v1\/venues\/[^/?]+\/availability\/changes(\?.*)?$/,
-      { items: [], total: 0, offset: 0 },
-    ],
     // ADR-041 V2 routes (`availability/schedules`, `availability/exceptions`, `availability/blocks`).
     [/\/api\/v1\/venues\/[^/?]+\/availability\/v2\/config$/, buildAvailabilityConfigV2Fixture()],
     // `night` (#9483): the end-of-service summary, so the figures and their labels are swept.

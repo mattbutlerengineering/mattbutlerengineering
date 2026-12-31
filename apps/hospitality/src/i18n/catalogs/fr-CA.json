@@ -3683,32 +3683,11 @@
       "unknown": "Quelqu'un d'autre a modifié la disponibilité en premier."
     },
     "history": {
-      "title": "Historique",
-      "byWhen": "par {{who}} · {{when}}",
       "you": "vous",
       "teammate": "un collègue",
       "guestsTold": "Les clients ont été avertis",
       "undone": "Annulée",
-      "viewDay": "Voir le jour",
       "revert": "Annuler",
-      "empty": "Aucune modification pour l’instant.",
-      "noMatch": "Aucune modification ne correspond à ces filtres.",
-      "loadError": "Impossible de charger l’historique",
-      "showMore": "Afficher plus",
-      "typeLabel": "Type",
-      "typeAll": "Toutes les modifications",
-      "typeConfig": "Changements d’heures",
-      "typeClosure": "Fermetures",
-      "typeReopen": "Réouvertures",
-      "typeTonight": "Changements de ce soir",
-      "typeTonightEnded": "Soirée terminée",
-      "typeRevert": "Annulations",
-      "personLabel": "Personne",
-      "personAll": "Tout le monde",
-      "personMe": "Moi seulement",
-      "rangeLabel": "Faites entre",
-      "rangePlaceholder": "Toutes les dates",
-      "rangeClear": "Effacer les dates",
       "entry": {
         "range": "du {{from}} au {{to}}",
         "onward": "à partir du {{from}}",
@@ -3741,9 +3720,7 @@
         "tonightPacing_many": "Ce soir : cadence réduite à {{count}} de couverts",
         "reverted": "Annulé : {{summary}}",
         "regularWeekChanged": "Heures habituelles modifiées dès le {{from}} : {{days}}"
-      },
-      "preFoldReadOnly": "Avant la fusion des horaires — lecture seule",
-      "viewAllActivity": "Voir toute l’activité de l’établissement"
+      }
     },
     "editor": {
       "fixedTimes": "Heures de prise de table fixes : {{times}}",

@@ -21,16 +21,15 @@ import {
 import { trackOwnSave } from "../components/availability/use-reload-hold.js";
 import { createMutationHook } from "./create-mutation-hook.js";
 import { createQueryHook } from "./create-query-hook.js";
+import { ACTIVITY_QUERY_KEY } from "./useActivity.js";
 import { VENUES_QUERY_KEY } from "./useVenues.js";
-
-const AVAILABILITY_CHANGES_QUERY_KEY = "availabilityChanges" as const;
 
 const INVALIDATE_CONFIG = [
   AVAILABILITY_CONFIG_QUERY_KEY,
   AVAILABILITY_DAYS_QUERY_KEY,
   AVAILABILITY_DAY_TRACE_QUERY_KEY,
   AVAILABILITY_WALK_QUERY_KEY,
-  AVAILABILITY_CHANGES_QUERY_KEY,
+  ACTIVITY_QUERY_KEY,
   CLOSURE_SUMMARIES_QUERY_KEY,
   VENUES_QUERY_KEY,
 ];

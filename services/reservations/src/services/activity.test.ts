@@ -668,6 +668,42 @@ describe("listActivity", () => {
     expect(res.kind === "ok" && res.data.items.map((i) => i.id)).toEqual(["table:e1"]);
   });
 
+  it("finds an availability change by the code of the words shown for it", async () => {
+    const row = (id: string, code: string, reverted?: boolean) => ({
+      id,
+      actorId: "s1",
+      actorName: "Sam",
+      actedVia: null,
+      at: new Date("2026-12-25T19:00:00.000Z"),
+      kind: "tonight",
+      summary: "Tonight",
+      affectedFrom: null,
+      affectedTo: null,
+      notifiedGuests: false,
+      revertedById: null,
+      summaryDetail: { code, ...(reverted ? { reverted } : {}) },
+    });
+    mockPrisma.availabilityChange.findMany.mockResolvedValue([
+      row("c3", "tonight_ended"),
+      row("c2", "tonight_pause_online"),
+      row("c1", "tonight_close_early", true),
+    ]);
+    const found = async (shown: string) => {
+      const res = await listActivity({
+        venueId: "venue-a",
+        categories: "availability",
+        q: "words only the screen has",
+        shown,
+        limit: 10,
+        userSub: "user-1",
+        isAdmin: false,
+      });
+      return res.kind === "ok" && res.data.items.map((i) => i.id);
+    };
+    expect(await found("change:tonight_pause_online")).toEqual(["availability:c2"]);
+    expect(await found("change:reverted")).toEqual(["availability:c1"]);
+  });
+
   describe("search further back than one scan", () => {
     /** `count` seatings, one a minute, newest first; only the oldest is at table "Patio". */
     const seatings = (count: number) =>

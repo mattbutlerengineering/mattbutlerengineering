@@ -3683,32 +3683,11 @@
       "unknown": "Alguien más cambió la disponibilidad antes."
     },
     "history": {
-      "title": "Historial",
-      "byWhen": "por {{who}} · {{when}}",
       "you": "ti",
       "teammate": "un compañero",
       "guestsTold": "Se avisó a los comensales",
       "undone": "Deshecho",
-      "viewDay": "Ver día",
       "revert": "Deshacer",
-      "empty": "Aún no hay cambios.",
-      "noMatch": "Ningún cambio coincide con estos filtros.",
-      "loadError": "No se pudo cargar el historial",
-      "showMore": "Mostrar más",
-      "typeLabel": "Tipo",
-      "typeAll": "Todos los cambios",
-      "typeConfig": "Cambios de horario",
-      "typeClosure": "Cierres",
-      "typeReopen": "Reaperturas",
-      "typeTonight": "Cambios de esta noche",
-      "typeTonightEnded": "Esta noche terminada",
-      "typeRevert": "Deshacer",
-      "personLabel": "Persona",
-      "personAll": "Todos",
-      "personMe": "Solo yo",
-      "rangeLabel": "Hechos entre",
-      "rangePlaceholder": "Cualquier fecha",
-      "rangeClear": "Borrar fechas",
       "entry": {
         "range": "del {{from}} al {{to}}",
         "onward": "desde el {{from}} en adelante",
@@ -3741,9 +3720,7 @@
         "tonightPacing_many": "Esta noche: ritmo reducido a {{count}} de cubiertos",
         "reverted": "Deshecho: {{summary}}",
         "regularWeekChanged": "Horario habitual cambiado desde el {{from}}: {{days}}"
-      },
-      "preFoldReadOnly": "Antes del cambio de modelo — solo lectura",
-      "viewAllActivity": "Ver toda la actividad del local"
+      }
     },
     "editor": {
       "fixedTimes": "Horarios fijos de asignación: {{times}}",

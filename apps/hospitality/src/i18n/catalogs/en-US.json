@@ -3614,32 +3614,11 @@
       "unknown": "Someone else changed availability first."
     },
     "history": {
-      "title": "History",
-      "byWhen": "by {{who}} · {{when}}",
       "you": "you",
       "teammate": "a teammate",
       "guestsTold": "Guests were told",
       "undone": "Undone",
-      "viewDay": "View day",
       "revert": "Undo",
-      "empty": "No changes yet.",
-      "noMatch": "No changes match these filters.",
-      "loadError": "Couldn’t load the history",
-      "showMore": "Show more",
-      "typeLabel": "Type",
-      "typeAll": "All changes",
-      "typeConfig": "Hours changes",
-      "typeClosure": "Closures",
-      "typeReopen": "Reopenings",
-      "typeTonight": "Tonight changes",
-      "typeTonightEnded": "Tonight ended",
-      "typeRevert": "Undos",
-      "personLabel": "Person",
-      "personAll": "Everyone",
-      "personMe": "Only me",
-      "rangeLabel": "Made between",
-      "rangePlaceholder": "Any dates",
-      "rangeClear": "Clear dates",
       "entry": {
         "range": "{{from}} to {{to}}",
         "onward": "from {{from}} onward",
@@ -3667,9 +3646,7 @@
         "tonightPacing_other": "Tonight: pacing lowered to {{count}} covers",
         "reverted": "Undone: {{summary}}",
         "regularWeekChanged": "Changed regular hours from {{from}}: {{days}}"
-      },
-      "preFoldReadOnly": "Before hours fold — read-only",
-      "viewAllActivity": "View all venue activity"
+      }
     },
     "editor": {
       "fixedTimes": "Fixed seating times: {{times}}",

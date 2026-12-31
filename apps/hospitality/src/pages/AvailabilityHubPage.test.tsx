@@ -200,7 +200,9 @@ describe("AvailabilityHubPage", () => {
     expect(hrefOf(screen.getByRole("link", { name: "Open calendar" }))).toBe(
       "/availability/calendar?tab=calendar"
     );
-    expect(hrefOf(screen.getByRole("link", { name: "History" }))).toBe("/availability/history");
+    expect(hrefOf(screen.getByRole("link", { name: "History" }))).toBe(
+      "/activity?category=availability&preset=all"
+    );
   });
 
   describe("Close or pause (C2.4)", () => {

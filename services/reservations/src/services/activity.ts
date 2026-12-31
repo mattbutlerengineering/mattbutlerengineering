@@ -691,6 +691,9 @@ function searchCodes({ category, kind, detail, actorType, actorName }: ActivityI
   if (kind === "status_changed" || kind === "deposit_transition") {
     codes.push(`${statusOf}:${detail?.fromStatus}`, `${statusOf}:${detail?.toStatus}`);
   }
+  const change = detail?.change?.detail;
+  if (change) codes.push(`change:${change.code}`);
+  if (change?.reverted) codes.push("change:reverted");
   return codes;
 }
 

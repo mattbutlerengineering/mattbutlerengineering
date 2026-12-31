@@ -71,6 +71,13 @@ describe("buildAvailabilityRail", () => {
     );
   });
 
+  it("sends History to the availability changes in Activity", () => {
+    const nodes = rail({ isManager: false }).flatMap((g) => g.nodes);
+    expect(nodes.find((n) => n.id === "history")?.to).toBe(
+      "/activity?category=availability&preset=all"
+    );
+  });
+
   it("links Explain this day after History, for a Host too", () => {
     const views = rail({ isManager: false }).find((g) => g.id === "views");
     expect(views?.nodes.map((n) => n.id)).toEqual(["calendar", "history", "explain", "help"]);
@@ -120,8 +127,8 @@ describe("selectedRailId", () => {
   });
 
   it("matches a trailing slash and any case, as the router does", () => {
-    expect(selectedRailId(groups, { pathname: "/Availability/History/", search: "" })).toBe(
-      "history"
+    expect(selectedRailId(groups, { pathname: "/Availability/Blocks/", search: "" })).toBe(
+      "blocks"
     );
   });
 

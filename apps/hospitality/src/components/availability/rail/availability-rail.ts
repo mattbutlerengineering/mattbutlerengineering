@@ -1,5 +1,10 @@
 import type { AvailabilityConfigV2 } from "@mbe/types";
-import { availabilityPath, isTodaysPage, parseAvailabilityEntry } from "../availability-address.js";
+import {
+  AVAILABILITY_HISTORY_PATH,
+  availabilityPath,
+  isTodaysPage,
+  parseAvailabilityEntry,
+} from "../availability-address.js";
 import type { ResourceId } from "../../../resource-identity/registry.js";
 import { resourceForAddress } from "../../../resource-identity/resource-for-path.js";
 
@@ -147,7 +152,7 @@ function railGroups(input: RailInput): RailGroup[] {
         {
           id: "history",
           label: { key: "availabilityHub.routes.history" },
-          to: availabilityPath({ view: "history" }),
+          to: AVAILABILITY_HISTORY_PATH,
         },
         {
           id: "explain",

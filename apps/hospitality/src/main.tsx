@@ -19,7 +19,10 @@ import { I18nextProvider } from "react-i18next";
 import { localeRuntime, LocaleBridge } from "./i18n/runtime.js";
 import { ToastLocaleOverride } from "./components/booking-widget/ToastLocaleOverride.js";
 import { settingsPath } from "./components/settings/settings-sections.js";
-import { availabilityPath } from "./components/availability/availability-address.js";
+import {
+  AVAILABILITY_HISTORY_PATH,
+  availabilityPath,
+} from "./components/availability/availability-address.js";
 import { FloorPlansRedirect } from "./components/availability/FloorPlansRedirect.js";
 import { SetupRedirect } from "./components/availability/SetupRedirect.js";
 import { NOT_FOUND_ROUTE_HANDLE } from "./hooks/useIsNotFoundRoute.js";
@@ -86,10 +89,6 @@ const AvailabilityHubPage = lazyPage(
 const BookingRulesRoute = lazyPage(
   () => import("./components/availability/BookingRulesRoute.js"),
   "BookingRulesRoute"
-);
-const AvailabilityHistoryRoute = lazyPage(
-  () => import("./components/availability/AvailabilityHistoryRoute.js"),
-  "AvailabilityHistoryRoute"
 );
 const AvailabilitySchedulesPage = lazyPage(
   () => import("./pages/AvailabilitySchedulesPage.js"),
@@ -482,11 +481,7 @@ const createRouter = createBrowserRouter(
                 },
                 {
                   path: "history",
-                  element: (
-                    <Suspense fallback={<LoadingPage />}>
-                      <AvailabilityHistoryRoute />
-                    </Suspense>
-                  ),
+                  element: <Navigate to={AVAILABILITY_HISTORY_PATH} replace />,
                 },
                 {
                   path: "calendar",

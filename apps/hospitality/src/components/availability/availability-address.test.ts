@@ -27,7 +27,6 @@ const MOUNTED: readonly string[] = [
   "/availability/floor-plans",
   "/availability/floor-plans/fp-1",
   "/availability/floor-plans/a%20b%2Fc",
-  "/availability/history",
   "/availability/hours",
   "/availability/schedules",
   "/availability/seasonal",
@@ -65,7 +64,6 @@ describe("availabilityPath", () => {
       "/availability/calendar?date=2026-12-24",
     ],
     [{ view: "bookingRules" }, "/availability/booking-rules"],
-    [{ view: "history" }, "/availability/history"],
     [{ view: "floorPlans" }, "/availability/floor-plans"],
     [{ view: "floorPlans", floorPlanId: "fp-1" }, "/availability/floor-plans/fp-1"],
     [{ view: "floorPlans", floorPlanId: "a b/c" }, "/availability/floor-plans/a%20b%2Fc"],
@@ -91,7 +89,6 @@ describe("availabilityPath", () => {
         "closures",
         "exceptions",
         "floorPlans",
-        "history",
         "hours",
         "hub",
         "map",
@@ -140,9 +137,6 @@ describe("availabilityPath", () => {
     expect(
       availabilityPath({ view: "bookingRules", close: { kind: "section", sectionId: "sec-1" } })
     ).toBe("/availability/booking-rules?close=section:sec-1");
-    expect(availabilityPath({ view: "history", pause: true })).toBe(
-      "/availability/history?pause=1"
-    );
     expect(
       availabilityPath({
         view: "hours",

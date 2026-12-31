@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation } from "react-router";
 import { Heading, Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/rialto";
 import {
+  AVAILABILITY_HISTORY_PATH,
   availabilityPath,
   legacyRedirect,
 } from "../components/availability/availability-address.js";
@@ -60,7 +61,7 @@ function AvailabilityHub() {
   const { venueId } = scope;
   const { focusAfter } = useFocusAfter();
   // Arriving on the hub puts focus on its heading, so a screen reader starts at the top of it, or
-  // on the row an editor just saved. Booking rules and History are pages at sibling routes, so the
+  // on the row an editor just saved. Booking rules is a page at a sibling route, so the
   // hub mounts afresh on the way back from either and this is the only focus request it makes.
   const returnRow = useRef<string | null>(null);
   useEffect(() => {
@@ -217,7 +218,7 @@ function HubRules({ scope, rows }: HubRulesProps) {
         </Suspense>
       )}
       <Link
-        to={availabilityPath({ view: "history" })}
+        to={AVAILABILITY_HISTORY_PATH}
         state={OPENED_FROM_HUB}
         data-testid={HISTORY_LINK}
         className={styles.link}

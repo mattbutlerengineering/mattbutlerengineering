@@ -40,7 +40,6 @@ const PAGES: Readonly<Record<string, Names>> = {
   // Inside Availability, its own rail lists the hub as Overview.
   availability: top("availability", "availability", "availability.title"),
   "booking-rules": rail("availabilityHub.routes.bookingRules", "availability.bookingRules.title"),
-  history: rail("availabilityHub.routes.history", "availability.history.title"),
   calendar: rail("availabilityHub.routes.calendar", "availabilityHub.routes.calendar"),
   schedules: rail("availabilityV2.routes.schedules", "availabilityV2.routes.schedules"),
   exceptions: rail("availabilityV2.routes.exceptions", "availabilityV2.routes.exceptions"),
@@ -66,6 +65,7 @@ const REDIRECTS = new Set([
   "seasonal/:scheduleId",
   "special-dates",
   "closures",
+  "history",
   "map",
   "profile",
   "terminology",
@@ -95,7 +95,6 @@ const PAGE_FILES: Readonly<Record<string, string>> = {
   help: "HelpPage",
   availability: "AvailabilityHubPage",
   "booking-rules": "../components/availability/BookingRulesPage",
-  history: "../components/availability/AvailabilityHistoryPage",
   calendar: "AvailabilityPage",
   schedules: "AvailabilitySchedulesPage",
   exceptions: "AvailabilityExceptionsPage",
