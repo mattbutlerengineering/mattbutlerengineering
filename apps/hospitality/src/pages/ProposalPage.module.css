@@ -100,20 +100,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-@media (min-width: 1025px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem);
-    grid-template-areas:
-      "details decision"
-      "plan decision";
-  }
-
-  .decision {
-    position: sticky;
-    top: var(--rialto-space-lg);
-  }
-}
-
 /* Date, time and seats: the three facts a guest checks first, read at a glance. */
 .facts {
   display: grid;
