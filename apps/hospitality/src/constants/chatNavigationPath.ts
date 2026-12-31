@@ -52,6 +52,10 @@ export function chatNavigationPath(target: ChatNavigationInput): string | null {
         view: "floorPlans",
         floorPlanId: focus?.kind === "floorPlan" ? id : undefined,
       });
+    case "guests":
+      return withParams("/guests", {
+        tab: focus?.kind === "tab" && id === "recovery" ? id : undefined,
+      });
     default:
       return withParams(`/${page}`, { date });
   }

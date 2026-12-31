@@ -2991,6 +2991,7 @@
     "denial": {
       "openTimeline": "Open Timeline",
       "openGuests": "Open Guests",
+      "openRecovery": "Open Recovery Desk",
       "openWaitlist": "Open Waitlist",
       "openMenus": "Open Menus",
       "openSettings": "Open Settings",
