@@ -134,9 +134,9 @@ const RECORD_PAGES: Readonly<Record<string, string>> = {
 
 /** Every catalog key a `PageHeader` in this source gives as its title. */
 const headerTitles = (source: string): string[] =>
-  [...source.matchAll(/<PageHeader\s+title=\{([^}]*)\}/g)].flatMap((header) =>
-    [...header[1]!.matchAll(/\bt\("([\w.]+)"/g)].map((key) => key[1]!)
-  );
+  [
+    ...source.matchAll(/<PageHeader(?:\s+\w+=(?:"[^"]*"|\{[^{}]*\}))*?\s+title=\{([^}]*)\}/g),
+  ].flatMap((header) => [...header[1]!.matchAll(/\bt\("([\w.]+)"/g)].map((key) => key[1]!));
 
 const read = (catalog: object, key: string): string | undefined => {
   const value = key
