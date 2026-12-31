@@ -331,7 +331,7 @@ export function SettingsPage() {
             <Activity key={id} mode={id === current ? "visible" : "hidden"}>
               <section className={styles.section} aria-labelledby={`settings-${id}-heading`}>
                 <VisuallyHidden>
-                  <Heading level={2} id={`settings-${id}-heading`}>
+                  <Heading level={2} size={5} id={`settings-${id}-heading`}>
                     {t(`settings.sections.${id}`)}
                   </Heading>
                 </VisuallyHidden>
