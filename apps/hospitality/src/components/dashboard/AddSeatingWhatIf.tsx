@@ -52,7 +52,7 @@ function RouterApplyButton({
   const navigate = useNavigate();
   return (
     <Button
-      variant="primary"
+      variant="secondary"
       size="sm"
       onClick={() =>
         void navigate(
@@ -193,7 +193,7 @@ function AddSeatingCard({
       {canApply ? (
         <div className={styles.actions}>
           {onApplySeating ? (
-            <Button variant="primary" size="sm" onClick={() => onApplySeating(draft)}>
+            <Button variant="secondary" size="sm" onClick={() => onApplySeating(draft)}>
               {t("home.whatIf.apply")}
             </Button>
           ) : (
