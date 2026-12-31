@@ -17,6 +17,7 @@ interface StoredJob {
   attempts: number;
   maxAttempts: number;
   status: ScheduledJobStatus;
+  cancelledForMove: boolean;
   lastError: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -53,10 +54,10 @@ function createFakePrisma(initial: StoredJob[] = []) {
       $queryRaw: vi.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
         const sql = strings.join("?");
         rawCalls.push({ sql, values });
-        if (sql.includes("app_cancel_scheduled_job")) {
+        if (sql.includes("app_cancel_scheduled_job_for_move")) {
           if (activeRole !== "app_reservations") {
             throw new Error(
-              "expected SET LOCAL ROLE app_reservations before app_cancel_scheduled_job"
+              "expected SET LOCAL ROLE app_reservations before app_cancel_scheduled_job_for_move"
             );
           }
           const jobKey = String(values[0]);
@@ -65,10 +66,36 @@ function createFakePrisma(initial: StoredJob[] = []) {
             return [{ cancelled: false }];
           }
           row.status = "CANCELLED";
+          row.cancelledForMove = true;
           row.lockedAt = null;
           row.lockedBy = null;
           row.updatedAt = new Date();
           return [{ cancelled: true }];
+        }
+        if (sql.includes("app_cancel_scheduled_job")) {
+          if (activeRole !== "app_reservations") {
+            throw new Error(
+              "expected SET LOCAL ROLE app_reservations before app_cancel_scheduled_job"
+            );
+          }
+          const jobKey = String(values[0]);
+          const row = rows.get(jobKey);
+          if (!row) {
+            return [{ cancelled: false }];
+          }
+          if (row.status === "PENDING") {
+            row.status = "CANCELLED";
+            row.cancelledForMove = false;
+            row.lockedAt = null;
+            row.lockedBy = null;
+            row.updatedAt = new Date();
+            return [{ cancelled: true }];
+          }
+          if (row.status === "CANCELLED" && row.cancelledForMove) {
+            row.cancelledForMove = false;
+            row.updatedAt = new Date();
+          }
+          return [{ cancelled: false }];
         }
         return [];
       }),
@@ -86,6 +113,7 @@ function createFakePrisma(initial: StoredJob[] = []) {
               runAt: Date;
               maxAttempts: number;
               status: ScheduledJobStatus;
+              cancelledForMove?: boolean;
               attempts: number;
             }>;
             skipDuplicates?: boolean;
@@ -119,6 +147,7 @@ function createFakePrisma(initial: StoredJob[] = []) {
                 attempts: item.attempts,
                 maxAttempts: item.maxAttempts,
                 status: item.status,
+                cancelledForMove: item.cancelledForMove ?? false,
                 lastError: null,
                 createdAt: now,
                 updatedAt: now,
@@ -137,25 +166,44 @@ function createFakePrisma(initial: StoredJob[] = []) {
               jobKey?: string;
               venueId?: string;
               status?: ScheduledJobStatus | { in: ScheduledJobStatus[] };
+              cancelledForMove?: boolean;
+              OR?: Array<{ status?: ScheduledJobStatus; cancelledForMove?: boolean }>;
             };
             data: Partial<StoredJob>;
           }) => {
             if (activeRole !== "app_reservations") {
               throw new Error("expected SET LOCAL ROLE app_reservations");
             }
+            const matchesClause = (
+              row: StoredJob,
+              clause: {
+                status?: ScheduledJobStatus | { in: ScheduledJobStatus[] };
+                cancelledForMove?: boolean;
+              }
+            ) => {
+              if (clause.status !== undefined) {
+                if (typeof clause.status === "string") {
+                  if (row.status !== clause.status) return false;
+                } else if (!clause.status.in.includes(row.status)) {
+                  return false;
+                }
+              }
+              if (
+                clause.cancelledForMove !== undefined &&
+                row.cancelledForMove !== clause.cancelledForMove
+              ) {
+                return false;
+              }
+              return true;
+            };
             let count = 0;
             for (const row of rows.values()) {
               // Simulate RLS USING filter
               if (row.venueId !== activeVenueId) continue;
               if (where.jobKey !== undefined && row.jobKey !== where.jobKey) continue;
               if (where.venueId !== undefined && row.venueId !== where.venueId) continue;
-              if (where.status !== undefined) {
-                if (typeof where.status === "string") {
-                  if (row.status !== where.status) continue;
-                } else if (!where.status.in.includes(row.status)) {
-                  continue;
-                }
-              }
+              if (!matchesClause(row, where)) continue;
+              if (where.OR && !where.OR.some((clause) => matchesClause(row, clause))) continue;
               Object.assign(row, data);
               count += 1;
             }
@@ -190,6 +238,7 @@ function makeJob(overrides: Partial<StoredJob> = {}): StoredJob {
     attempts: 0,
     maxAttempts: 3,
     status: "PENDING",
+    cancelledForMove: false,
     lastError: null,
     createdAt: now,
     updatedAt: now,
@@ -554,5 +603,135 @@ describe("PostgresJobScheduler", () => {
         });
       }
     );
+  });
+
+  describe("durable move-cancel markers and replaceIfPresent (#15242)", () => {
+    const key = "booking-reminder_res-1";
+    const payload = { reservationId: "res-1", venueId: "venue-a" };
+
+    it.each([
+      ["inside", <T>(fn: () => Promise<T>) => runWithVenueContext("venue-a", fn)],
+      ["outside", <T>(fn: () => Promise<T>) => fn()],
+    ])(
+      "cancel({ forMove: true }) marks a PENDING row cancelledForMove (%s venue context) and replaceIfPresent restores it",
+      async (_label, within) => {
+        const fake = createFakePrisma([makeJob({ jobKey: key, status: "PENDING" })]);
+        const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+        expect(await within(() => scheduler.cancel(key, { forMove: true }))).toBe(true);
+        expect(fake.rows.get(key)).toMatchObject({
+          status: "CANCELLED",
+          cancelledForMove: true,
+        });
+
+        // Repeated move close-in preserves the durable marker.
+        expect(await within(() => scheduler.cancel(key, { forMove: true }))).toBe(false);
+        expect(fake.rows.get(key)).toMatchObject({
+          status: "CANCELLED",
+          cancelledForMove: true,
+        });
+
+        // Move back out restores the reminder and clears the marker.
+        expect(
+          await scheduler.replaceIfPresent(JOB_TYPES.BOOKING_REMINDER, payload, 72_000, key)
+        ).toBe(true);
+        expect(fake.rows.get(key)).toMatchObject({
+          status: "PENDING",
+          cancelledForMove: false,
+          runAt: new Date(fixedNow.getTime() + 72_000),
+          attempts: 0,
+        });
+      }
+    );
+
+    it.each([
+      ["inside", <T>(fn: () => Promise<T>) => runWithVenueContext("venue-a", fn)],
+      ["outside", <T>(fn: () => Promise<T>) => fn()],
+    ])(
+      "permanent cancel clears a prior move-cancel marker (%s venue context) so replaceIfPresent will not restore it",
+      async (_label, within) => {
+        const fake = createFakePrisma([
+          makeJob({ jobKey: key, status: "CANCELLED", cancelledForMove: true }),
+        ]);
+        const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+        expect(await within(() => scheduler.cancel(key))).toBe(false);
+        expect(fake.rows.get(key)).toMatchObject({
+          status: "CANCELLED",
+          cancelledForMove: false,
+        });
+
+        expect(
+          await scheduler.replaceIfPresent(JOB_TYPES.BOOKING_REMINDER, payload, 72_000, key)
+        ).toBe(false);
+        expect(fake.rows.get(key)?.status).toBe("CANCELLED");
+      }
+    );
+
+    it.each(["COMPLETED", "PROCESSING", "FAILED"] as const)(
+      "cancel({ forMove: true }) and replaceIfPresent leave a %s row untouched",
+      async (status) => {
+        const existing = makeJob({ jobKey: key, status, attempts: 1 });
+        const fake = createFakePrisma([existing]);
+        const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+        expect(
+          await runWithVenueContext("venue-a", () => scheduler.cancel(key, { forMove: true }))
+        ).toBe(false);
+        expect(
+          await scheduler.replaceIfPresent(JOB_TYPES.BOOKING_REMINDER, payload, 72_000, key)
+        ).toBe(false);
+        expect(fake.rows.get(key)).toEqual(existing);
+      }
+    );
+
+    it("replaceIfPresent returns false and inserts nothing when the booking never had a reminder", async () => {
+      const fake = createFakePrisma();
+      const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+      expect(
+        await scheduler.replaceIfPresent(JOB_TYPES.BOOKING_REMINDER, payload, 72_000, key)
+      ).toBe(false);
+      expect(fake.rows.size).toBe(0);
+    });
+
+    it("replaceIfPresent atomically updates a PENDING row and handles concurrent moves cleanly", async () => {
+      const fake = createFakePrisma([makeJob({ jobKey: key, status: "PENDING" })]);
+      const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+      const [r1, r2] = await Promise.all([
+        scheduler.replaceIfPresent(JOB_TYPES.BOOKING_REMINDER, payload, 72_000, key),
+        scheduler.replaceIfPresent(JOB_TYPES.BOOKING_REMINDER, payload, 96_000, key),
+      ]);
+
+      expect(r1).toBe(true);
+      expect(r2).toBe(true);
+      expect(fake.rows.get(key)).toMatchObject({
+        status: "PENDING",
+        cancelledForMove: false,
+        runAt: new Date(fixedNow.getTime() + 96_000),
+      });
+    });
+
+    it("replaceIfPresent enforces venue isolation and will not restore another venue's marker", async () => {
+      const existing = makeJob({
+        jobKey: key,
+        venueId: "venue-a",
+        status: "CANCELLED",
+        cancelledForMove: true,
+      });
+      const fake = createFakePrisma([existing]);
+      const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+      expect(
+        await scheduler.replaceIfPresent(
+          JOB_TYPES.BOOKING_REMINDER,
+          { reservationId: "res-1", venueId: "venue-b" },
+          72_000,
+          key
+        )
+      ).toBe(false);
+      expect(fake.rows.get(key)).toEqual(existing);
+    });
   });
 });

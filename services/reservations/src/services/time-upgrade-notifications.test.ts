@@ -294,12 +294,13 @@ describe("buildTimeUpgradeNoticeContent (DST-safe formatting)", () => {
 });
 
 describe("reconcileTimeUpgradeReminders", () => {
-  it("replaces future reminders and cancels ones whose new fire time has passed", async () => {
+  it("replaces future reminders and move-cancels ones whose new fire time has passed", async () => {
     const jobs = {
       cancel: vi.fn().mockResolvedValue(true),
       schedule: vi.fn().mockResolvedValue("job-id"),
+      replaceIfPresent: vi.fn().mockResolvedValue(true),
     };
-    // 6 hours before start: 24h reminder is in the past (cancel only), 2h reminder is in 4h (replace).
+    // 6 hours before start: 24h reminder is in the past (move-cancel), 2h reminder is in 4h (replace).
     const now = new Date("2026-07-10T16:00:00.000Z");
     await reconcileTimeUpgradeReminders(
       jobs,
@@ -307,10 +308,11 @@ describe("reconcileTimeUpgradeReminders", () => {
       now
     );
 
-    expect(jobs.cancel).toHaveBeenCalledWith(`${JOB_TYPES.BOOKING_REMINDER}_${RES_ID}`);
-    expect(jobs.cancel).toHaveBeenCalledWith(`${JOB_TYPES.DAY_OF_REMINDER}_${RES_ID}`);
-    expect(jobs.schedule).toHaveBeenCalledTimes(1);
-    expect(jobs.schedule).toHaveBeenCalledWith(
+    expect(jobs.cancel).toHaveBeenCalledWith(`${JOB_TYPES.BOOKING_REMINDER}_${RES_ID}`, {
+      forMove: true,
+    });
+    expect(jobs.replaceIfPresent).toHaveBeenCalledTimes(1);
+    expect(jobs.replaceIfPresent).toHaveBeenCalledWith(
       JOB_TYPES.DAY_OF_REMINDER,
       { reservationId: RES_ID, venueId: VENUE_ID },
       4 * 60 * 60 * 1000,
