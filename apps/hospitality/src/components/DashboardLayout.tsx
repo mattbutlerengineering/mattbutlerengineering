@@ -75,6 +75,7 @@ import { PreServiceNudgesIndicator } from "./PreServiceNudges.js";
 import { RecordCrumbContext, type RecordCrumb } from "./availability/record-crumb.js";
 import { SubnavSlotContext, type SubnavSlot } from "./availability/rail/subnav-slot.js";
 import { VenueSwitcher } from "./VenueSwitcher.js";
+import { useViewport } from "../hooks/useViewport.js";
 import { PageIdentityScope } from "../resource-identity/PageIdentityScope.js";
 import { resourceForPath } from "../resource-identity/resource-for-path.js";
 import { conceptForPath } from "../resource-identity/concept-for-path.js";
@@ -541,6 +542,8 @@ function DashboardLayoutInner() {
   const pageResource = resourceForPath(location.pathname, location.search);
 
   // Build breadcrumb items from current route
+  // A phone's bar has room for the parent and the page, not the whole trail (#15506).
+  const isPhone = useViewport() === "phone";
   const breadcrumbs = useMemo((): BreadcrumbItem[] => {
     const pathname = location.pathname;
     // Strip the basename "/hospitality" if present
@@ -722,7 +725,7 @@ function DashboardLayoutInner() {
                 </Banner>
               )}
               <div className={styles.breadcrumbBar}>
-                <Breadcrumb items={breadcrumbs} />
+                <Breadcrumb items={isPhone ? breadcrumbs.slice(-2) : breadcrumbs} />
                 <SystemHealthBadge />
                 <OnlinePausedPill />
                 {/* Opens the panel beside the page; the side nav's Chat goes to the full page (#15209). */}
