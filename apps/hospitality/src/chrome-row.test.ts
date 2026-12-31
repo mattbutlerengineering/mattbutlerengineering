@@ -49,4 +49,13 @@ describe("ADR-090 docked chrome", () => {
     const css = block("components/DashboardLayout.module.css", selector);
     expect(css).toContain("box-shadow: none");
   });
+
+  /* A taller bar pushes page content past e2e/fold-budget.spec.ts's ratchet (Guests, 312px). */
+  it("keeps the row short for a mouse and tall enough for a 44px touch control", () => {
+    const css = readFileSync(join(SRC, "components/DashboardLayout.module.css"), "utf8");
+    expect(css).toMatch(/--hospitality-chrome-row: 3rem;/);
+    expect(css).toMatch(
+      /@media \(pointer: coarse\) \{\s*\.root \{\s*--hospitality-chrome-row: 3\.5rem;/
+    );
+  });
 });

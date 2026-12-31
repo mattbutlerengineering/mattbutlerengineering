@@ -29,7 +29,7 @@
   background: var(--rialto-surface);
   color: var(--rialto-text-primary);
   /* ADR-090: the venue switcher and the breadcrumb bar end on one divider. */
-  --hospitality-chrome-row: 3.5rem;
+  --hospitality-chrome-row: 3rem;
 }
 
 /* ── Docked sidecar chat wrapper ────────────── */
@@ -310,4 +310,11 @@
 .root .mobileSidebarToggle:hover:not(:focus-visible),
 .root .mobileSidebarToggle:active:not(:focus-visible) {
   box-shadow: none;
+}
+
+/* The chat toggle grows to 44px under a finger, which a 3rem row cannot hold. */
+@media (pointer: coarse) {
+  .root {
+    --hospitality-chrome-row: 3.5rem;
+  }
 }

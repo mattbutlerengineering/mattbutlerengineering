@@ -18,7 +18,7 @@ The Owner reported on 2026-12-31 that `/availability` looked off because its bor
 1. A panel is rialto `Card`. Where it cannot be (a list, a strip), it composes `panel` from `src/styles/panel.module.css`: `--rialto-border` outline, `--rialto-radius-soft`, `--rialto-surface-elevated`, `--rialto-shadow-sm`.
 2. A surface that casts a resting shadow (`sm`, `md`, `lg`, `elevated`) also has an outline, overlays included.
 3. A tile or row inside a grid or list composes `row`: outline, `--rialto-radius-default`, no resting shadow.
-4. The venue switcher and the breadcrumb bar take `--hospitality-chrome-row` as their height, so their dividers are one line.
+4. The venue switcher and the breadcrumb bar take `--hospitality-chrome-row` as their height, so their dividers are one line. It is 3rem, and 3.5rem on a coarse pointer: a taller bar pushes page content past the fold budget.
 5. Controls docked in the chrome (search, chat and sidebar toggles) cast no shadow, at rest, hover or press. Focus still draws its ring.
 
 ## Consequences
