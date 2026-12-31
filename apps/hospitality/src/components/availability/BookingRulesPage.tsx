@@ -6,6 +6,7 @@ import { useBookingRulesUndo } from "../../hooks/useBookingRulesUndo.js";
 import { useUpdateVenue } from "../../hooks/useVenues.js";
 import { useFocusAfter } from "../../hooks/useFocusAfter.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { PageBody } from "../PageBody.js";
 import { PageHeader } from "../PageHeader.js";
 import { FilledField } from "../form-chat/FilledField.js";
 import { FormChatPanel } from "../form-chat/FormChatPanel.js";
@@ -25,7 +26,6 @@ import { useDraftGuard } from "./use-draft-guard.js";
 import { ContactRulesCard } from "./ContactRulesCard.js";
 import { DepositPolicyCard } from "./DepositPolicyCard.js";
 import styles from "./ScheduleFormParts.module.css";
-import pageStyles from "./BookingRulesPage.module.css";
 
 export interface BookingRulesPageProps {
   /** Leaves the page's address. With an unsaved change the leave guard asks first. */
@@ -70,6 +70,8 @@ export function BookingRulesPage({ onClose }: BookingRulesPageProps) {
   const chatAdapter = createBookingRulesChatAdapter({ form, t, setForm });
   const chat = useFormChat(chatAdapter, selectedVenueId);
   const showChat = chat.available && chat.open && selectedVenueId !== null;
+  // The page widens to hold the chat beside the form.
+  const width = showChat ? "full" : "form";
   const rulesDirty = (Object.keys(form) as BookingRulesField[]).some((k) => form[k] !== saved[k]);
   const cardDirty = depositDirty || contactDirty;
   const dirty = rulesDirty || cardDirty;
@@ -137,81 +139,81 @@ export function BookingRulesPage({ onClose }: BookingRulesPageProps) {
 
   return (
     <>
-      <div
-        className={showChat ? `${pageStyles.page} ${pageStyles.pageWide}` : pageStyles.page}
-        data-testid="booking-rules-page"
-      >
+      <div data-testid="booking-rules-page">
         <PageHeader
           title={t("availability.bookingRules.title")}
           description={t("availability.bookingRules.description")}
           aside={chat.available ? <FormChatToggle chat={chat} /> : undefined}
           asideBesideTitle
+          width={width}
         />
-        <div className={showChat ? layoutStyles.twoColumn : undefined}>
-          {selectedVenueId !== null && (
-            <FormChatPanel
-              chat={chat}
-              adapter={chatAdapter}
-              venueId={selectedVenueId}
-              tables={[]}
-            />
-          )}
-          <Stack gap="md">
-            {failure && (
-              <Alert variant="error" title={t("availability.bookingRules.saveError")}>
-                {failure}
-              </Alert>
+        <PageBody width={width}>
+          <div className={showChat ? layoutStyles.twoColumn : undefined}>
+            {selectedVenueId !== null && (
+              <FormChatPanel
+                chat={chat}
+                adapter={chatAdapter}
+                venueId={selectedVenueId}
+                tables={[]}
+              />
             )}
-            {field(
-              "daysAhead",
-              t("availability.bookingRules.daysAhead"),
-              t("availability.bookingRules.noLimit"),
-              t("availability.bookingRules.daysAheadHint")
-            )}
-            {field(
-              "noticeHours",
-              t("availability.bookingRules.noticeHours"),
-              t("availability.bookingRules.noNotice"),
-              t("availability.bookingRules.noticeHoursHint")
-            )}
-            {field(
-              "largestParty",
-              t("availability.bookingRules.largestParty"),
-              t("availability.bookingRules.partyDefault", { count: UNSET_LARGEST_PARTY }),
-              t("availability.bookingRules.largestPartyHint")
-            )}
-            {field(
-              "pacingCovers",
-              t("availability.bookingRules.pacingCovers"),
-              t("availability.bookingRules.noLimit"),
-              t("availability.bookingRules.pacingCoversHint")
-            )}
-            {field(
-              "pacingMinutes",
-              t("availability.bookingRules.pacingMinutes"),
-              t("availability.bookingRules.pacingMinutesDefault"),
-              t("availability.bookingRules.pacingMinutesHint")
-            )}
-            <Text variant="caption" color="secondary">
-              {t("availabilityHub.bookingRules.notInHistory")}
-            </Text>
-          </Stack>
-        </div>
-        <div className={styles.footer}>
-          <Button variant="secondary" onClick={onClose}>
-            {t("availabilitySchedules.cancel")}
-          </Button>
-          <Button
-            variant="primary"
-            disabled={!rulesDirty || invalid.length > 0}
-            isLoading={update.isPending}
-            onClick={() => void saveAndClose()}
-          >
-            {t("availabilitySchedules.save")}
-          </Button>
-        </div>
-        <ContactRulesCard key={`contact-${selectedVenueId}`} onDirtyChange={setContactDirty} />
-        <DepositPolicyCard key={selectedVenueId ?? "none"} onDirtyChange={setDepositDirty} />
+            <Stack gap="md">
+              {failure && (
+                <Alert variant="error" title={t("availability.bookingRules.saveError")}>
+                  {failure}
+                </Alert>
+              )}
+              {field(
+                "daysAhead",
+                t("availability.bookingRules.daysAhead"),
+                t("availability.bookingRules.noLimit"),
+                t("availability.bookingRules.daysAheadHint")
+              )}
+              {field(
+                "noticeHours",
+                t("availability.bookingRules.noticeHours"),
+                t("availability.bookingRules.noNotice"),
+                t("availability.bookingRules.noticeHoursHint")
+              )}
+              {field(
+                "largestParty",
+                t("availability.bookingRules.largestParty"),
+                t("availability.bookingRules.partyDefault", { count: UNSET_LARGEST_PARTY }),
+                t("availability.bookingRules.largestPartyHint")
+              )}
+              {field(
+                "pacingCovers",
+                t("availability.bookingRules.pacingCovers"),
+                t("availability.bookingRules.noLimit"),
+                t("availability.bookingRules.pacingCoversHint")
+              )}
+              {field(
+                "pacingMinutes",
+                t("availability.bookingRules.pacingMinutes"),
+                t("availability.bookingRules.pacingMinutesDefault"),
+                t("availability.bookingRules.pacingMinutesHint")
+              )}
+              <Text variant="caption" color="secondary">
+                {t("availabilityHub.bookingRules.notInHistory")}
+              </Text>
+            </Stack>
+          </div>
+          <div className={styles.footer}>
+            <Button variant="secondary" onClick={onClose}>
+              {t("availabilitySchedules.cancel")}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!rulesDirty || invalid.length > 0}
+              isLoading={update.isPending}
+              onClick={() => void saveAndClose()}
+            >
+              {t("availabilitySchedules.save")}
+            </Button>
+          </div>
+          <ContactRulesCard key={`contact-${selectedVenueId}`} onDirtyChange={setContactDirty} />
+          <DepositPolicyCard key={selectedVenueId ?? "none"} onDirtyChange={setDepositDirty} />
+        </PageBody>
       </div>
       {/* After the page, so its prompt opens above it. */}
       {guard.element}

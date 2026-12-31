@@ -6,6 +6,15 @@
   margin-block-end: var(--rialto-space-md);
 }
 
+/* As PageBody (ADR-086 rule 3). */
+.header[data-width="reading"] {
+  max-inline-size: 48rem;
+}
+
+.header[data-width="form"] {
+  max-inline-size: 40rem;
+}
+
 /* Chip beside the title; the row is a plain block when the page names no resource. */
 .titleRow {
   display: flex;

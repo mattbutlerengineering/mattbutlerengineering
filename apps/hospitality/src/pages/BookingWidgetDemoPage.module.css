@@ -1,11 +1,3 @@
-.container {
-  max-inline-size: 56rem;
-  margin-inline: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--rialto-space-2xl);
-}
-
 /* ── Share kit & QR code ─────────────────── */
 
 .shareCard {
@@ -172,11 +164,6 @@
 /* ── Responsive ──────────────────────────── */
 
 @media (max-width: 639px) {
-  .container {
-    padding: var(--rialto-space-md);
-    gap: var(--rialto-space-lg);
-  }
-
   .shareDetails,
   .qrPanel {
     flex-basis: 100%;
