@@ -761,13 +761,16 @@ model TableCombinationMember {
 /// `sub`; queried per request by requireVenueAccess so a revoked membership
 /// denies access immediately, without waiting for a JWT refresh.
 model VenueMembership {
-  id        String    @id @default(cuid())
-  userSub   String    @map("user_sub")
-  venueId   String    @map("venue_id")
-  venue     Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
-  role      VenueRole @default(staff)
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
+  id          String    @id @default(cuid())
+  userSub     String    @map("user_sub")
+  venueId     String    @map("venue_id")
+  venue       Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  role        VenueRole @default(staff)
+  /// Member's own sign-in display name (#15145), shown only to managers of this
+  /// venue. Never stores an email address.
+  displayName String?   @map("display_name")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
 
   @@unique([userSub, venueId])
   @@index([userSub])
