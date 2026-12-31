@@ -1347,7 +1347,8 @@
         "none": "No cancellation fee — full refund of {{refund}}",
         "noneRemaining": "No cancellation fee — refund of the remaining {{refund}}",
         "late": "Late cancellation fee: {{fee}} — refund {{refund}}",
-        "noshow": "No-show fee: {{fee}} forfeited — refund {{refund}}"
+        "noshow": "No-show fee: {{fee}} forfeited — refund {{refund}}",
+        "kept": "The {{kept}} deposit was already kept and won't be returned"
       }
     },
     "noShowDialog": {
@@ -2467,6 +2468,7 @@
         "refunded": "Released",
         "partial_refunded": "Partially refunded",
         "partial_refundedWithAmount": "Partially refunded ({{refunded}} returned)",
+        "partial_refundedUnsent": "Partially refunded ({{refunded}} refund on its way)",
         "upgradeFeeCharged": "Only the {{charged}} table upgrade fee was charged",
         "forfeited": "Forfeited",
         "uncollectable": "Hold expired"
@@ -2710,6 +2712,7 @@
     "firstNameRequired": "Enter your first name.",
     "imIn": "I'm in",
     "cantMakeIt": "Can't make it",
+    "bookOwn": "Book your own table",
     "replied": "Thanks, {{name}}. Your reply is on the list.",
     "full": "This invitation has no spots left.",
     "gone": "This invitation is no longer available. Refresh the page for details.",
@@ -4243,6 +4246,19 @@
       "pacingMinutesDefault": "Seating interval",
       "pacingMinutesHint": "Leave empty to use your seating interval."
     },
+    "contactRules": {
+      "title": "Guest contact details",
+      "description": "What guests must give to book online, and how they reach you.",
+      "requireEmail": "Require an email address",
+      "requirePhone": "Require a phone number",
+      "either": "Guests give either one.",
+      "phone": "Your phone number",
+      "phoneHint": "Guests see it when their party is too large to book online, and with their booking.",
+      "phoneTooLong": "Use at most 40 characters.",
+      "save": "Save contact details",
+      "saved": "Contact details saved",
+      "saveError": "Couldn't save contact details"
+    },
     "depositPolicy": {
       "title": "Deposits & No-Show Protection",
       "description": "Require a card hold to reduce no-shows and late cancellations.",
@@ -4378,7 +4394,6 @@
   "availabilityWalk": {
     "title": "Walk a request through the gates",
     "description": "Replay one booking request gate by gate, and see which setting decided each step.",
-    "back": "Back to Explain this day",
     "timeLabel": "Time",
     "channelLabel": "Booked by",
     "channel": {
@@ -4704,12 +4719,6 @@
       "open": "Close or pause",
       "close": "Close the venue or part of it",
       "pause": "Pause online booking"
-    },
-    "hours": {
-      "back": "Back to Availability"
-    },
-    "seasonal": {
-      "back": "Back to Availability"
     },
     "closuresPage": {
       "title": "Closures and pauses",
@@ -5157,8 +5166,13 @@
     "saved": "Settings saved",
     "loadError": "Couldn't load settings.",
     "sections": {
-      "personal": "Personal preferences",
-      "venue": "Venue settings"
+      "label": "Settings sections",
+      "you": "You",
+      "venue": "Venue",
+      "booking": "Booking",
+      "messages": "Messages",
+      "assistant": "Assistant",
+      "team": "Team"
     },
     "theme": {
       "label": "Theme",
@@ -5170,13 +5184,9 @@
       "title": "Appearance",
       "description": "Control how the application looks and feels."
     },
-    "venue": {
-      "title": "Venue",
-      "description": "Manage the days and times your venue is open for reservations."
-    },
-    "help": {
-      "title": "Help",
-      "description": "Look up what the words in your dashboard mean."
+    "practice": {
+      "title": "Practice night",
+      "description": "Run a simulated Friday. Nothing you do there touches real bookings."
     },
     "team": {
       "title": "Team",
@@ -5426,8 +5436,7 @@
       "levels": {
         "observe": "Observe",
         "propose": "Propose",
-        "confirm": "Confirm",
-        "autonomous": "Autonomous"
+        "confirm": "Confirm"
       },
       "tasks": {
         "reservations": {
@@ -5952,7 +5961,6 @@
   "terminology": {
     "title": "Terminology",
     "description": "What each word in the dashboard means, so everyone on your team says the same thing.",
-    "back": "Back to settings",
     "groups": {
       "availability": "Availability",
       "venueSetup": "Your venue",
@@ -6511,6 +6519,7 @@
       "interval": "Interval (min)",
       "online": "Online",
       "phone": "Phone",
+      "hideComparison": "Hide comparison",
       "backToSchedules": "Back to schedules",
       "compareEmpty": "Select a service to compare across schedules.",
       "emptyVenue": "No weekly schedule configured yet."
@@ -6840,6 +6849,8 @@
       "availability": "Availability"
     },
     "filters": {
+      "toggle": "Filters",
+      "toggleSet": "Filters · {{set}}",
       "venueLabel": "Venue",
       "allVenues": "All venues in group",
       "actorLabel": "Actor",

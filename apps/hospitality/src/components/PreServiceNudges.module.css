@@ -1,7 +1,3 @@
-.strip {
-  margin-block: var(--rialto-space-md);
-}
-
 .inner {
   display: flex;
   flex-direction: column;

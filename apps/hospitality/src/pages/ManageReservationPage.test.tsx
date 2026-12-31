@@ -574,8 +574,62 @@ describe("ManageReservationPage", () => {
       );
     });
 
+    it("quotes the refund still being retried, as the assistant does (#15387)", async () => {
+      mockSearchParams.set("token", "valid-token-unsent-refund");
+      const deposit = {
+        amountCents: 5000,
+        currency: "usd",
+        status: "partial_refunded",
+        refundAmountCents: 2000,
+      };
+      const { data } = makeManagedPayload({
+        reservation: { startTime: reservationStart.toISOString() },
+      });
+      mockFetch.mockResolvedValueOnce(makeOkResponse({ data: { ...data, deposit } }));
+      renderPage();
+      fireEvent.click(await screen.findByRole("button", { name: /cancel reservation/i }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByTestId("cancellation-fee-banner")).toHaveTextContent(
+        "Late cancellation fee: $30.00 — refund $20.00"
+      );
+    });
+
+    it("names the deposit already kept, which cancelling will not return (#15399)", async () => {
+      mockSearchParams.set("token", "valid-token-kept-deposit");
+      const deposit = { amountCents: 5000, currency: "usd", status: "forfeited" };
+      const { data } = makeManagedPayload({
+        reservation: { startTime: reservationStart.toISOString() },
+      });
+      mockFetch.mockResolvedValueOnce(makeOkResponse({ data: { ...data, deposit } }));
+      renderPage();
+      fireEvent.click(await screen.findByRole("button", { name: /cancel reservation/i }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByTestId("cancellation-fee-banner")).toHaveTextContent(
+        "The $50.00 deposit was already kept and won't be returned"
+      );
+    });
+
+    it("says a refund still being retried is on its way, not returned (#15399)", async () => {
+      mockSearchParams.set("token", "valid-token-unsent-wording");
+      const deposit = {
+        amountCents: 5000,
+        currency: "usd",
+        status: "partial_refunded",
+        refundAmountCents: 2000,
+      };
+      const { data } = makeManagedPayload({
+        reservation: { startTime: reservationStart.toISOString() },
+      });
+      mockFetch.mockResolvedValueOnce(makeOkResponse({ data: { ...data, deposit } }));
+      renderPage();
+      await screen.findByText("Jane Doe");
+      const card = screen.getByTestId("manage-deposit-status");
+      expect(card).toHaveTextContent("$20.00 refund on its way");
+      expect(card).not.toHaveTextContent(/returned/i);
+    });
+
     // The server moves no money for a deposit it no longer holds (#15356).
-    it.each(["pending", "refunded", "partial_refunded", "forfeited", "uncollectable"])(
+    it.each(["pending", "refunded", "partial_refunded", "uncollectable"])(
       "quotes no fee when the deposit is %s (#15356)",
       async (status) => {
         mockUseVenuePolicy.mockReturnValue({ policy, currencyCode: "USD", isLoading: false });

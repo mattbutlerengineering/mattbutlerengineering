@@ -3,6 +3,8 @@ import {
   describeCancellationPolicy,
   evaluateCancellationFee,
   feeAfterRefunds,
+  unsentRefundFee,
+  keptDepositFee,
   formatCancellationTerms,
 } from "./cancellation-policy.js";
 import type { CancellationPolicy } from "./cancellation-policy.js";
@@ -388,4 +390,46 @@ describe("feeAfterRefunds", () => {
   ])("%s", (_name, fee, refunded, expected) => {
     expect(feeAfterRefunds(fee, 5000, refunded)).toEqual(expected);
   });
+});
+
+describe("unsentRefundFee", () => {
+  const halfDone = { status: "partial_refunded", amountCents: 5000, refundAmountCents: 2000 };
+
+  it("quotes the saved late fee and the refund still to send (#15387)", () => {
+    expect(unsentRefundFee(halfDone)).toEqual({
+      feeType: "late",
+      feeAmountCents: 3000,
+      refundAmountCents: 2000,
+      depositAction: "refund_partial",
+    });
+  });
+
+  it.each([
+    ["held", { status: "held" }],
+    ["paid as an upgrade fee", { upgradeFeeChargedCents: 1000 }],
+    ["missing its refund amount", { refundAmountCents: null }],
+  ])("has nothing to send for a deposit %s", (_name, change) => {
+    expect(unsentRefundFee({ ...halfDone, ...change })).toBeNull();
+  });
+});
+
+describe("keptDepositFee", () => {
+  it("quotes what is kept of a forfeited deposit, less any refund already made (#15399)", () => {
+    expect(keptDepositFee({ status: "forfeited", amountCents: 5000 })).toEqual({
+      feeType: "late",
+      feeAmountCents: 5000,
+      refundAmountCents: 0,
+      depositAction: "forfeit",
+    });
+    expect(
+      keptDepositFee({ status: "forfeited", amountCents: 5000, postCaptureRefundCents: 1000 })
+    ).toMatchObject({ feeAmountCents: 4000, refundAmountCents: 0 });
+  });
+
+  it.each(["held", "applied", "pending", "refunded", "partial_refunded", "uncollectable"])(
+    "has nothing kept for a %s deposit",
+    (status) => {
+      expect(keptDepositFee({ status, amountCents: 5000 })).toBeNull();
+    }
+  );
 });

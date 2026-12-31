@@ -1,11 +1,4 @@
 /* How availability works: a reading page, one column, comfortable measure, fine at 375px. */
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--rialto-space-xl);
-  max-inline-size: 48rem;
-}
-
 .section {
   display: flex;
   flex-direction: column;

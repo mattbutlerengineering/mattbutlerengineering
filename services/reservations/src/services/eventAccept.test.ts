@@ -105,7 +105,19 @@ Object.assign(tx.table, {
   findMany: async ({ where }: Row) => state.tables.filter((t) => matches(t, where)),
 });
 
-vi.mock("./database.js", () => ({ prisma: { reservation: tx.reservation } }));
+vi.mock("./database.js", () => ({
+  prisma: {
+    reservation: tx.reservation,
+    eventProposal: {
+      findFirst: async ({ where }: Row) => {
+        const found = state.proposals.find((p) => matches(p, where));
+        return found ? { request: state.requests.find((r) => r.id === found.requestId) } : null;
+      },
+    },
+  },
+}));
+const resolveGuestLink = vi.hoisted(() => vi.fn(async () => ({ ok: true, guestId: null })));
+vi.mock("./guest-link.js", () => ({ resolveGuestLink }));
 vi.mock("./in-venue-transaction.js", () => ({
   inVenueTransaction: (_c: unknown, _v: unknown, work: (t: unknown) => unknown) => work(tx),
 }));
@@ -231,6 +243,28 @@ describe("acceptProposal", () => {
     );
     // Not accepted until the deposit is held.
     expect(state.proposals[0]!.status).toBe("SENT");
+  });
+
+  it("links every table to the requester's existing guest profile (#15293)", async () => {
+    resolveGuestLink.mockResolvedValueOnce({ ok: true, guestId: "guest-ada" } as never);
+
+    await acceptProposal(TOKEN_A, makeDeps().deps, NOW);
+
+    expect(resolveGuestLink).toHaveBeenLastCalledWith({
+      venueId: "venue-1",
+      guestEmail: "ada@example.com",
+      guestPhone: null,
+    });
+    expect(state.reservations.map((r) => r.guestId)).toEqual(["guest-ada", "guest-ada"]);
+  });
+
+  it("still holds the tables when the profile lookup fails", async () => {
+    resolveGuestLink.mockRejectedValueOnce(new Error("db down"));
+
+    const out = await acceptProposal(TOKEN_A, makeDeps().deps, NOW);
+
+    expect(out.kind).toBe("payment_required");
+    expect(state.reservations).toHaveLength(2);
   });
 
   it("share-locks its own venue row before any row or table lock (#15065)", async () => {

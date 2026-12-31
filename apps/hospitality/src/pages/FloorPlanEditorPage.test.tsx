@@ -7,6 +7,7 @@ import React from "react";
 import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FloorPlan, Table } from "@mbe/types";
+import { RecordCrumbContext } from "../components/availability/record-crumb.js";
 
 /* ── Mock react-router (preserve MemoryRouter/Routes/Route) ─ */
 
@@ -485,13 +486,25 @@ function createWrapper(
   };
 }
 
-function renderPage(id = "fp-1", search = "", queryClient?: QueryClient) {
+function renderPage(
+  id = "fp-1",
+  search = "",
+  queryClient?: QueryClient,
+  setLabel: (label: string | null) => void = vi.fn()
+) {
   const Wrapper = createWrapper(queryClient);
   return render(
     <Wrapper>
       <MemoryRouter initialEntries={[`/availability/floor-plans/${id}${search}`]}>
         <Routes>
-          <Route path="/availability/floor-plans/:id" element={<FloorPlanEditorPage />} />
+          <Route
+            path="/availability/floor-plans/:id"
+            element={
+              <RecordCrumbContext.Provider value={{ label: null, setLabel }}>
+                <FloorPlanEditorPage />
+              </RecordCrumbContext.Provider>
+            }
+          />
         </Routes>
       </MemoryRouter>
     </Wrapper>
@@ -607,8 +620,10 @@ describe("FloorPlanEditorPage", () => {
     it("keeps the plan on screen when a refresh fails, but not once it is gone (#14654)", async () => {
       const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [TABLE_A] });
-      renderPage("fp-1", "", queryClient);
+      const setLabel = vi.fn();
+      renderPage("fp-1", "", queryClient, setLabel);
       await waitFor(() => expect(screen.getByText("A1")).toBeDefined());
+      expect(setLabel).toHaveBeenLastCalledWith(FLOOR_PLAN.name);
 
       mockGetById.mockRejectedValue(new Error("offline"));
       await act(() => queryClient.invalidateQueries());
@@ -626,6 +641,7 @@ describe("FloorPlanEditorPage", () => {
       );
       await act(() => queryClient.invalidateQueries());
       await waitFor(() => expect(screen.queryByText("A1")).toBeNull());
+      expect(setLabel).toHaveBeenLastCalledWith(null);
     });
 
     it("retries fetch when retry button is clicked", async () => {

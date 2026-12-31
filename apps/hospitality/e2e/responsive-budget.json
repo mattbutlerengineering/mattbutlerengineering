@@ -4,10 +4,11 @@
     "budget": {
       "pageOverflow": 0,
       "offscreen": 0,
-      "tapTarget": 35,
+      "tapTarget": 26,
       "unevenRow": 0,
       "smallText": 136,
-      "clippedBox": 0
+      "clippedBox": 0,
+      "touching": 0
     }
   },
   "stress": {
@@ -15,10 +16,11 @@
     "budget": {
       "pageOverflow": 0,
       "offscreen": 0,
-      "tapTarget": 35,
+      "tapTarget": 26,
       "unevenRow": 0,
       "smallText": 136,
-      "clippedBox": 0
+      "clippedBox": 0,
+      "touching": 0
     }
   }
 }

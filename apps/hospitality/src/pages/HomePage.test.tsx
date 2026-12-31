@@ -583,6 +583,7 @@ describe("HomePage", () => {
       communicationPreference: "both",
       avgFrequencyDays: 7,
       daysSinceLastVisit: 21,
+      canReceiveWinBack: true,
       daysOverdue: 7,
     };
     vi.mocked(useLapsingGuests).mockReturnValue({
@@ -885,6 +886,7 @@ describe("HomePage", () => {
       communicationPreference: "both",
       avgFrequencyDays: 7,
       daysSinceLastVisit: 21,
+      canReceiveWinBack: true,
       daysOverdue: 7,
     };
     vi.mocked(useLapsingGuests).mockReturnValue({

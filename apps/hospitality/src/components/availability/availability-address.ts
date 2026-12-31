@@ -45,7 +45,7 @@ type AvailabilityView =
   | { readonly view: "blocks" }
   | { readonly view: "hours"; readonly service?: string }
   | { readonly view: "seasonal"; readonly screen?: "compare" }
-  /** `copy` is the set a new one starts as a copy of (`?copy=`); `?from=` is only ever `setup`. */
+  /** `copy` is the set a new one starts as a copy of (`?copy=`). */
   | { readonly view: "seasonal"; readonly screen: "new"; readonly copy?: string }
   | { readonly view: "seasonal"; readonly screen: "edit"; readonly scheduleId: string }
   | { readonly view: "specialDates" }
@@ -74,11 +74,10 @@ type AvailabilityView =
 /** The channels a walk replays: the guest's online booking or a staff phone booking. */
 export type WalkChannel = "online" | "phone";
 
-/** A view, plus the dialog to open over it and whether the visit came from the Availability map. */
+/** A view, plus the dialog to open over it. */
 export type AvailabilityTarget = AvailabilityView & {
   readonly close?: CloseTarget;
   readonly pause?: boolean;
-  readonly from?: "setup";
 };
 
 /** The tabs of today's page, as `?tab=` names them. */
@@ -96,7 +95,6 @@ export interface AvailabilityEntry {
   readonly action?: "addSchedule";
   /** Opens that day's drawer on the calendar (`YYYY-MM-DD`, a real day). */
   readonly date?: string;
-  readonly from?: "setup";
 }
 
 // Checked by hand, not with a schema library: the sidebar imports this module, so it loads with
@@ -127,7 +125,6 @@ export function parseAvailabilityEntry(search: string | URLSearchParams): Availa
     ...(closeSection && { closeSection }),
     ...(params.get("action") === "addSchedule" && { action: "addSchedule" as const }),
     ...(date !== null && isDate(date) && { date }),
-    ...(params.get("from") === "setup" && { from: "setup" as const }),
   };
 }
 
@@ -351,10 +348,9 @@ function setDialog(params: URLSearchParams, dialog: DialogRequest): void {
   else if (dialog) params.set("pause", "1");
 }
 
-/** The dialog and the Availability map flag every view carries, in that order, last in the query. */
+/** The dialog every view carries, last in the query. */
 function setOverlay(params: URLSearchParams, target: AvailabilityTarget): void {
   setDialog(params, target.close ? { close: target.close } : target.pause ? { pause: true } : null);
-  if (target.from) params.set("from", target.from);
 }
 
 /** The floor plan list, or one plan's editor; `undefined` for any other view. */
@@ -459,15 +455,14 @@ function parseCloseTarget(value: string | null): CloseTarget | null {
   return parseRange(value);
 }
 
-/** What an address asks for beyond its view: a dialog to open, and the Availability map back link. */
+/** What an address asks for beyond its view: a dialog to open. */
 export interface AvailabilityAddress {
   /** `null` when there is no close target, or it does not parse: no dialog. */
   readonly close: CloseTarget | null;
   readonly pause: boolean;
-  readonly from: "setup" | null;
 }
 
-/** Reads `?close=`, `?pause=1` and `?from=setup`. A field that does not parse is dropped, never an error. */
+/** Reads `?close=` and `?pause=1`. A field that does not parse is dropped, never an error. */
 export function readAvailabilityAddress(location: {
   readonly search: string;
 }): AvailabilityAddress {
@@ -475,7 +470,6 @@ export function readAvailabilityAddress(location: {
   return {
     close: parseCloseTarget(params.get("close")),
     pause: params.get("pause") === "1",
-    from: params.get("from") === "setup" ? "setup" : null,
   };
 }
 
@@ -488,7 +482,7 @@ const TAB_VIEW: Readonly<Record<AvailabilityTab, AvailabilityView>> = {
 
 /**
  * Where a search on the bare route that holds an old param (`?tab=`, `?action=addSchedule`,
- * `?closeSection=`) goes, with `from=setup` carried; `null` when it holds none.
+ * `?closeSection=`) goes; `null` when it holds none.
  *
  * Each old param names a view (architecture.md "Old addresses"), and the answer is wherever
  * `availabilityPath` puts that view today. So it never names a route that is not mounted, and a
@@ -509,6 +503,5 @@ export function legacyRedirect(search: string): string | null {
     ...(entry.closeSection && {
       close: { kind: "section" as const, sectionId: entry.closeSection },
     }),
-    ...(entry.from && { from: entry.from }),
   });
 }

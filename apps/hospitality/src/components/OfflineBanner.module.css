@@ -14,6 +14,11 @@
   margin-block-end: var(--rialto-space-xs);
 }
 
+/* PageBody's gap already separates its children (ADR-086). */
+[data-width][data-layout] > .offlineBanner {
+  margin-block-end: 0;
+}
+
 .pulseDot {
   width: 0.5rem;
   height: 0.5rem;

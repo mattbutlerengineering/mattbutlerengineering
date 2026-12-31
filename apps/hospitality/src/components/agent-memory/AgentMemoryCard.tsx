@@ -94,7 +94,7 @@ export function AgentMemoryCard() {
   };
 
   return (
-    <div id="chat-memory">
+    <div id="chat-memory" tabIndex={-1}>
       <Card title={t("settings.memory.title")}>
         <Stack gap="md">
           <Text variant="caption" color="secondary">

@@ -1,5 +1,9 @@
 {
   "z-index": {
     "components/crm/GuestLookup.module.css": "portaled list must clear rialto Dialog (10000), which has no token"
-  }
+  },
+  "oversized-subheading": {},
+  "missing-page-body": {},
+  "header-back-link": {},
+  "custom-page-width": {}
 }

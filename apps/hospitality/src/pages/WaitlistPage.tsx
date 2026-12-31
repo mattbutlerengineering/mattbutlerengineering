@@ -40,6 +40,7 @@ import { useIsManager } from "../hooks/useIsManager.js";
 import { WaitlistClosedNotice } from "../components/waitlist/WaitlistClosedNotice.js";
 import { isTonightOnlyWaitlistClosure, waitlistClosingRule } from "../utils/tonight-blocks.js";
 import { isOtherPartySizeInvalid, parseOtherPartySize } from "../utils/party-size.js";
+import { PageBody } from "../components/PageBody";
 import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { LiveStatus } from "../components/LiveStatus.js";
@@ -83,13 +84,15 @@ function actionFailure(title: string, err: unknown): ActionFailure {
 function WaitlistLoadingSkeleton() {
   const { t } = useTranslation();
   return (
-    <div className={styles.container}>
+    <>
       <PageHeader title={t("waitlist.title")} description={t("waitlist.description")} />
-      <SkeletonGroup>
-        <Skeleton variant="card" width="100%" height={100} />
-        <Skeleton variant="card" width="100%" height={100} />
-      </SkeletonGroup>
-    </div>
+      <PageBody>
+        <SkeletonGroup>
+          <Skeleton variant="card" width="100%" height={100} />
+          <Skeleton variant="card" width="100%" height={100} />
+        </SkeletonGroup>
+      </PageBody>
+    </>
   );
 }
 
@@ -677,7 +680,7 @@ export function WaitlistPage() {
   }
 
   return (
-    <div className={styles.container}>
+    <>
       <PageHeader
         title={t("waitlist.title")}
         description={t("waitlist.description")}
@@ -697,33 +700,28 @@ export function WaitlistPage() {
       />
       <LiveStatus status={status} />
 
-      <div data-testid="primary-content">
+      <PageBody data-testid="primary-content">
         {loadFailure && (
-          <div className={styles.section}>
-            <ErrorRetryBanner
-              title={t("waitlist.loadFailed")}
-              error={loadFailure.detail}
-              details={loadFailure.raw}
-              onRetry={refetch}
-            />
-          </div>
+          <ErrorRetryBanner
+            title={t("waitlist.loadFailed")}
+            error={loadFailure.detail}
+            details={loadFailure.raw}
+            onRetry={refetch}
+          />
         )}
 
         {tablesFailure && (
-          <div className={styles.section}>
-            <ErrorRetryBanner
-              title={t("alertTitle.tablesLoadFailed")}
-              error={tablesFailure.detail}
-              details={tablesFailure.raw}
-              onRetry={() => void refetchTables()}
-            />
-          </div>
+          <ErrorRetryBanner
+            title={t("alertTitle.tablesLoadFailed")}
+            error={tablesFailure.detail}
+            details={tablesFailure.raw}
+            onRetry={() => void refetchTables()}
+          />
         )}
 
         {selectedVenueId && (
           <div
             id={addFormId}
-            className={styles.section}
             hidden={onPhone && !addOpen && !tonight.waitlistClosed}
             // Turning a phone upright keeps a form that is in use.
             onFocus={() => setAddOpen(true)}
@@ -779,7 +777,7 @@ export function WaitlistPage() {
             ))}
           </div>
         )}
-      </div>
-    </div>
+      </PageBody>
+    </>
   );
 }

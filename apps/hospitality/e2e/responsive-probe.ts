@@ -130,7 +130,45 @@ export const RESPONSIVE_PROBE = () => {
     .slice(0, 8)
     .map((el) => `${label(el)} ${el.scrollHeight}>${el.clientHeight}`);
 
+  // ADR-086: two controls or cards that sit under 4px apart read as one thing. Joined controls
+  // (ADR-073) share a group and are meant to touch.
+  const boxed = (el: Element) => {
+    const s = getComputedStyle(el);
+    return (
+      el.matches("button, input:not([type=hidden]), select, section") ||
+      s.boxShadow !== "none" ||
+      (parseFloat(s.borderTopWidth) > 0 && parseFloat(s.borderLeftWidth) > 0)
+    );
+  };
+  const JOINED =
+    '[role=group][class*="_group_"], [role=radiogroup], [role=tablist], [role=grid], table, nav';
+  const overlap = (a1: number, a2: number, b1: number, b2: number) =>
+    Math.min(a2, b2) - Math.max(a1, b1) > 4;
+  // A button flush against its input is one control (a stepper, a search box).
+  const attached = (a: Element, b: Element) =>
+    (a.matches("input") && b.matches("button")) || (a.matches("button") && b.matches("input"));
+  const touching: string[] = [];
+  for (const parent of all) {
+    if (parent.closest(JOINED)) continue;
+    const kids = Array.from(parent.children).filter(
+      (el) =>
+        visible(el) && !/absolute|fixed|sticky/.test(getComputedStyle(el).position) && boxed(el)
+    );
+    for (const a of kids) {
+      for (const b of kids) {
+        if (a === b || attached(a, b)) continue;
+        const ra = a.getBoundingClientRect();
+        const rb = b.getBoundingClientRect();
+        const beside = overlap(ra.top, ra.bottom, rb.top, rb.bottom) ? rb.left - ra.right : -99;
+        const below = overlap(ra.left, ra.right, rb.left, rb.right) ? rb.top - ra.bottom : -99;
+        if ((beside > -1 && beside < 4) || (below > -1 && below < 4))
+          touching.push(`${label(a)} + ${label(b)}`);
+      }
+    }
+  }
+
   return {
+    touching,
     clippedBox,
     pageOverflowPx,
     overflowing,

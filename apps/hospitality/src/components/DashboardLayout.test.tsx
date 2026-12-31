@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Link, MemoryRouter, Routes, Route, useParams } from "react-router";
+import { Link, MemoryRouter, Routes, Route, useLocation, useParams } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useAuth, useAccessToken } from "@mbe/auth/react";
 import { useVenueReadiness } from "../hooks/useVenueReadiness.js";
@@ -229,6 +229,11 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   resolveTheme: vi.fn((t) => t),
 }));
 
+function AddressStub() {
+  const { pathname, search } = useLocation();
+  return <div data-testid="address">{pathname + search}</div>;
+}
+
 function RecordCrumbStub() {
   const { id } = useParams();
   useRecordCrumb(id === "named" ? "Edit Brunch" : null);
@@ -293,6 +298,7 @@ describe("DashboardLayout", () => {
               <Route path="setup/hours" element={<div>Setup Hours Content</div>} />
               <Route path="chat" element={<ChatPage />} />
               <Route path="availability/seasonal/:id" element={<RecordCrumbStub />} />
+              <Route path="availability/explain" element={<AddressStub />} />
               <Route
                 path="availability/*"
                 element={
@@ -542,6 +548,16 @@ describe("DashboardLayout", () => {
       ]);
     });
 
+    it("returns from the walk to the day and party being explained", async () => {
+      renderLayout(
+        "/availability/explain/walk?date=2026-12-04&time=19:00&partySize=6&channel=online"
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Explain this day" }));
+      expect(screen.getByTestId("address")).toHaveTextContent(
+        "/availability/explain?date=2026-12-04&partySize=6"
+      );
+    });
+
     it("titles the Explain page by its own name, not as details", () => {
       renderLayout("/availability/explain");
       expect(document.title).toBe("Explain this day · Hospitality");
@@ -780,15 +796,16 @@ describe("DashboardLayout", () => {
       expect(document.title).toContain("Host stand");
     });
 
-    it("shows Home > Help > Availability on the availability guide, with Help not a link (#12429)", () => {
+    it("leads from the availability guide back to Availability (#15346)", async () => {
       renderLayout("/help/availability");
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items).toHaveLength(3);
-      expect(items[0]).toHaveTextContent("Home");
-      expect(items[1]).toHaveTextContent("Help");
-      // "/help" is not itself a route (only "/help/availability" is), so its crumb must not link there.
-      expect(items[1]!.querySelector("button")).toBeNull();
-      expect(items[2]).toHaveTextContent("Availability");
+      expect(items.map((item) => item.textContent)).toEqual([
+        "Home",
+        "Availability",
+        "How availability works",
+      ]);
+      await userEvent.click(within(items[1]!).getByRole("button"));
+      expect(screen.getByText("Availability Hub Content")).toBeInTheDocument();
     });
 
     it("titles bare /help as not found, since only /help/availability is a route (#12429)", () => {

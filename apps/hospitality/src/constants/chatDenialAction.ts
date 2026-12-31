@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import type { DenialDescription, PermissionDenial } from "@mattbutlerengineering/rialto";
 import { availabilityPath } from "../components/availability/availability-address.js";
+import { settingsPath } from "../components/settings/settings-sections.js";
 import { chatActionDestination } from "./chatActionDestination.js";
 import type { ChatNavigationInput } from "./chatNavigationPath.js";
 
@@ -17,7 +18,11 @@ const ROUTE_TARGET_LABELS: Readonly<Record<string, ChatNavigationInput & { label
   },
   "/waitlist": { page: "waitlist", labelKey: "chat.denial.openWaitlist" },
   "/menus": { page: "menus", labelKey: "chat.denial.openMenus" },
-  "/settings": { page: "settings", labelKey: "chat.denial.openSettings" },
+  [settingsPath("venue")]: {
+    page: "settings",
+    focus: { kind: "tab", id: "venue" },
+    labelKey: "chat.denial.openSettings",
+  },
   [AVAILABILITY_HUB]: { page: "availability", labelKey: "chat.denial.openAvailability" },
 };
 

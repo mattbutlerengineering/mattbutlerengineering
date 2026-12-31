@@ -29,6 +29,7 @@ import { prisma } from "./database.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 import { publicOperatingHours } from "./public-hours.js";
 import { getMemberVenueIds } from "./member-venues.js";
+import { nightOfVenueFields } from "./night-of-venue.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { assumeAppRole } from "./assume-app-role.js";
 
@@ -506,7 +507,7 @@ export const venueService = {
       operatingHours: (await publicOperatingHours(venue)) as PublicVenue["operatingHours"],
       settings:
         settings?.maxPartySize != null ? { maxPartySize: settings.maxPartySize } : undefined,
-      phone: settings?.phone,
+      phone: nightOfVenueFields(settings).phone,
     };
   },
 

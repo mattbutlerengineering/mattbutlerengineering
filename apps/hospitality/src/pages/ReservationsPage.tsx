@@ -40,6 +40,7 @@ import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { OfflineBanner } from "../components/OfflineBanner.js";
 import { KpiStat } from "../components/KpiStat.js";
 import { LiveStatus } from "../components/LiveStatus.js";
+import { PageBody } from "../components/PageBody";
 import { PageHeader } from "../components/PageHeader";
 import { deviceDate } from "../utils/service-day.js";
 import { ChipBeside } from "../resource-identity/ChipBeside.js";
@@ -347,7 +348,7 @@ export function ReservationsPage() {
       />
       <LiveStatus status={status} />
 
-      <div data-testid="primary-content">
+      <PageBody data-testid="primary-content">
         {isFromCache && <OfflineBanner lastSyncedAt={lastSyncedAt} />}
         {lastUpdated && <UpdatedAgo lastUpdated={lastUpdated} />}
 
@@ -404,25 +405,21 @@ export function ReservationsPage() {
         </div>
 
         {tablesFailure && (
-          <div className={styles.banner}>
-            <ErrorRetryBanner
-              title={t("alertTitle.tablesLoadFailed")}
-              error={tablesFailure.detail}
-              details={tablesFailure.raw}
-              onRetry={() => void refetchTables()}
-            />
-          </div>
+          <ErrorRetryBanner
+            title={t("alertTitle.tablesLoadFailed")}
+            error={tablesFailure.detail}
+            details={tablesFailure.raw}
+            onRetry={() => void refetchTables()}
+          />
         )}
 
         {errorDescription && (
-          <div className={styles.banner}>
-            <ErrorRetryBanner
-              title={t("reservations.loadFailed")}
-              error={errorDescription.detail}
-              details={errorDescription.raw}
-              onRetry={handleRetry}
-            />
-          </div>
+          <ErrorRetryBanner
+            title={t("reservations.loadFailed")}
+            error={errorDescription.detail}
+            details={errorDescription.raw}
+            onRetry={handleRetry}
+          />
         )}
 
         {showLoading && <ReservationsLoadingRows />}
@@ -516,7 +513,7 @@ export function ReservationsPage() {
             </div>
           </Card>
         )}
-      </div>
+      </PageBody>
 
       {/* The dialog seeds its table from `tables` once, at mount — a URL-open must not race the query. */}
       {(intent.newReservation || showNewReservationDialog) && selectedVenueId && tables && (
@@ -524,7 +521,6 @@ export function ReservationsPage() {
           tables={tables}
           venueId={selectedVenueId}
           defaultDate={selectedDate}
-          reservations={data}
           followServiceDay={!searchParams.has("date")}
           onConfirm={handleCreateReservation}
           onClose={handleCloseNewReservation}

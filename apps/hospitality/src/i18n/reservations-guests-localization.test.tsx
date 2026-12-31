@@ -285,7 +285,7 @@ describe("reservations and guests in fr-CA", () => {
         </ToastProvider>
       </MemoryRouter>
     );
-    expect(screen.getByRole("heading", { name: "Liste d’attente" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Liste d'attente" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Installer" })).toBeInTheDocument();
 
     render(<GuestHistoryStrip guest={GUEST} mode="recognised" onClear={vi.fn()} />);

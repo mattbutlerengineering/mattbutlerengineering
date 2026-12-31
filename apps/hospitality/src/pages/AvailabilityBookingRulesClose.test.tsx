@@ -131,10 +131,10 @@ describe("leaving the booking rules page", () => {
       await waitFor(() => expect(editLink()).toHaveFocus());
     });
 
-    it("keeps from=setup, with focus on row 5's Edit link", async () => {
+    it("returns to the hub from an old from=setup address, with focus on row 5's Edit link", async () => {
       const router = renderAt("/availability/booking-rules?from=setup");
       fireEvent.click(within(drawer()).getByRole("button", { name: "Cancel" }));
-      await waitFor(() => expect(address(router)).toBe("/availability?from=setup"));
+      await waitFor(() => expect(address(router)).toBe("/availability"));
       await waitFor(() => expect(editLink()).toHaveFocus());
       await back(router);
       expect(address(router)).toBe("/setup");
@@ -155,15 +155,6 @@ describe("leaving the booking rules page", () => {
       // No second hub entry was left: one Back leaves Availability.
       await back(router);
       expect(address(router)).toBe("/setup");
-    });
-
-    it("carries the way back to Venue Setup the hub had", async () => {
-      const router = renderAt("/availability?from=setup");
-      await userEvent.setup().click(editLink());
-      await waitFor(() => expect(drawer()).toBeInTheDocument());
-      fireEvent.click(within(drawer()).getByRole("button", { name: "Cancel" }));
-      await waitFor(() => expect(address(router)).toBe("/availability?from=setup"));
-      await waitFor(() => expect(editLink()).toHaveFocus());
     });
   });
 });

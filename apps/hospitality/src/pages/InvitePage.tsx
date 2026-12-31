@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, EmptyState, Input, Stack, Text } from "@mattbutlerengineering/rialto";
@@ -136,6 +136,15 @@ function InvitePageContent() {
     retry: false,
     // Phones keep this page open for days, while the booking may move or be cancelled.
     refetchOnWindowFocus: true,
+  });
+
+  const venueSlug = data?.venue.slug;
+  // Optional extra: a failed menus request just means no menu link.
+  const { data: menus } = useQuery({
+    queryKey: ["publicMenus", venueSlug],
+    queryFn: () => api.menus.listPublic(venueSlug as string),
+    enabled: venueSlug !== undefined,
+    retry: false,
   });
 
   const rsvp = useMutation({
@@ -340,6 +349,17 @@ function InvitePageContent() {
             </Button>
           </Stack>
         </Card>
+
+        <nav className={styles.next} aria-label={data.venue.name}>
+          {menus && menus.length > 0 && (
+            <Link className={styles.nextLink} to={`/menu/${data.venue.slug}`}>
+              {t("publicMenu.viewMenu")}
+            </Link>
+          )}
+          <Link className={styles.nextLink} to={`/book/${data.venue.slug}`}>
+            {t("invite.bookOwn")}
+          </Link>
+        </nav>
       </Stack>
     </main>
   );

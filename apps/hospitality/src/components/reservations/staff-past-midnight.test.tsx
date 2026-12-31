@@ -1,3 +1,4 @@
+import type * as useReservationsModule from "../../hooks/useReservations.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import type { Reservation, Table } from "@mbe/types";
@@ -11,6 +12,10 @@ withTimeZone("America/New_York");
 
 // These suites test the forms themselves; the Fill with chat toggle is for signed-in staff, so they
 // render signed out (the chat has its own suite, NewReservationDialog.chat.test.tsx).
+vi.mock("../../hooks/useReservations.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof useReservationsModule>()),
+  useReservations: () => ({ data: [] }),
+}));
 vi.mock("../../hooks/useGuestUsualTable.js", () => ({ useGuestUsualTable: () => null }));
 vi.mock("@mbe/auth/react", () => ({
   useAuth: () => ({ isAuthenticated: false, accessToken: null, signInSilent: vi.fn() }),

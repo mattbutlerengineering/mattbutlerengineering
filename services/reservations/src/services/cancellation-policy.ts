@@ -15,4 +15,6 @@ export {
   evaluateCancellationFee,
   feeAfterRefunds,
   formatCancellationTerms,
+  unsentRefundFee,
+  keptDepositFee,
 } from "@mbe/cancellation-policy";

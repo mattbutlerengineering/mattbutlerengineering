@@ -111,7 +111,7 @@ export function WallsPanel({
 
   return (
     <section className={styles.panel} aria-labelledby="walls-panel-title">
-      <Heading id="walls-panel-title" className={styles.title}>
+      <Heading level={2} size={6} id="walls-panel-title">
         {t("floorPlan.walls.title")}
       </Heading>
       <Stack gap="sm" direction="row">

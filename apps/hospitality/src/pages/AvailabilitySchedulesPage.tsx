@@ -38,6 +38,7 @@ import {
   editedHoursOf,
   editedTimesOf,
 } from "../components/availability/service-fields/EditedTimesRow.js";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { FixedSeatingTimes } from "../components/availability/service-fields/ServiceOptions.js";
 import { ServicePacingFields } from "../components/availability/ServicePacingFields.js";
@@ -431,33 +432,39 @@ export function AvailabilitySchedulesPage() {
 
   if (!scope.venueId) {
     return (
-      <div className={styles.page}>
+      <>
         <PageHeader title={t("availabilityV2.routes.schedules")} />
-        <Text color="secondary">{t("availabilityV2.common.noVenue")}</Text>
-      </div>
+        <PageBody>
+          <Text color="secondary">{t("availabilityV2.common.noVenue")}</Text>
+        </PageBody>
+      </>
     );
   }
 
   if (blocksPage(configQuery.error, configQuery.data)) {
     return (
-      <div className={styles.page}>
+      <>
         <PageHeader title={t("availabilityV2.routes.schedules")} />
-        <ErrorRetryBanner
-          title={t("availabilityV2.common.loadError")}
-          error={describeV2Refusal(configQuery.error, t)}
-          onRetry={() => void configQuery.refetch()}
-        />
-      </div>
+        <PageBody>
+          <ErrorRetryBanner
+            title={t("availabilityV2.common.loadError")}
+            error={describeV2Refusal(configQuery.error, t)}
+            onRetry={() => void configQuery.refetch()}
+          />
+        </PageBody>
+      </>
     );
   }
 
   if (configQuery.isLoading || !effectiveConfig) {
     return (
-      <div className={styles.page} role="status" aria-label={t("availabilityV2.common.loading")}>
+      <div role="status" aria-label={t("availabilityV2.common.loading")}>
         <PageHeader title={t("availabilityV2.routes.schedules")} />
-        <SkeletonGroup>
-          <Skeleton variant="text" lines={5} />
-        </SkeletonGroup>
+        <PageBody>
+          <SkeletonGroup>
+            <Skeleton variant="text" lines={5} />
+          </SkeletonGroup>
+        </PageBody>
       </div>
     );
   }
@@ -477,7 +484,7 @@ export function AvailabilitySchedulesPage() {
   );
 
   return (
-    <div className={styles.page} data-testid="schedules-v2-page">
+    <div data-testid="schedules-v2-page">
       <PageHeader
         title={t("availabilityV2.routes.schedules")}
         aside={
@@ -487,7 +494,7 @@ export function AvailabilitySchedulesPage() {
               onClick={() => setParams(compareMode ? {} : { view: "compare" }, { replace: true })}
             >
               {compareMode
-                ? t("availabilityV2.schedules.backToSchedules")
+                ? t("availabilityV2.schedules.hideComparison")
                 : t("availabilityV2.schedules.compare")}
             </Button>
             {edits ? (
@@ -513,430 +520,431 @@ export function AvailabilitySchedulesPage() {
         }
         asideBesideTitle
       />
+      <PageBody>
+        <RefreshFailedBanner
+          error={configQuery.error}
+          data={configQuery.data}
+          onRetry={() => void configQuery.refetch()}
+        />
 
-      <RefreshFailedBanner
-        error={configQuery.error}
-        data={configQuery.data}
-        onRetry={() => void configQuery.refetch()}
-      />
+        {!futureOpen && !newAltOpen && saveError}
 
-      {!futureOpen && !newAltOpen && saveError}
-
-      {compareMode ? (
-        <section className={styles.section} data-testid="compare-services-section">
-          <Select
-            label={t("availabilityV2.schedules.service")}
-            value={chosenCompareService}
-            options={activeServices.map((s) => ({ value: s.id, label: s.name }))}
-            onChange={setCompareServiceId}
-          />
-          {allSchedules.length === 0 ? (
-            <EmptyState heading={t("availabilityV2.schedules.compareEmpty")} headingLevel={3} />
-          ) : (
-            <div className={styles.matrixScroll}>
-              <table className={styles.matrix}>
-                <thead>
-                  <tr>
-                    <th scope="col">{t("availabilityV2.schedules.schedule")}</th>
-                    {WEEKDAY_ORDER.map((d) => (
-                      <th key={d} scope="col">
-                        {format.formatCalendarDate(weekdayDate(d), { weekday: "short" })}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {allSchedules.map((sch) => (
-                    <tr key={sch.id}>
-                      <td>
-                        <Text variant="body">{sch.name}</Text>
-                      </td>
-                      {comparison.map((row) => {
-                        const cell = row.bySchedule[sch.id];
-                        return (
-                          <td key={row.weekday}>
-                            {cell ? (
-                              <Text variant="caption">{hoursText(cell)}</Text>
-                            ) : (
-                              <Text variant="caption" color="secondary">
-                                {t("availabilityV2.schedules.closed")}
-                              </Text>
-                            )}
-                          </td>
-                        );
-                      })}
+        {compareMode ? (
+          <section className={styles.section} data-testid="compare-services-section">
+            <Select
+              label={t("availabilityV2.schedules.service")}
+              value={chosenCompareService}
+              options={activeServices.map((s) => ({ value: s.id, label: s.name }))}
+              onChange={setCompareServiceId}
+            />
+            {allSchedules.length === 0 ? (
+              <EmptyState heading={t("availabilityV2.schedules.compareEmpty")} headingLevel={3} />
+            ) : (
+              <div className={styles.matrixScroll}>
+                <table className={styles.matrix}>
+                  <thead>
+                    <tr>
+                      <th scope="col">{t("availabilityV2.schedules.schedule")}</th>
+                      {WEEKDAY_ORDER.map((d) => (
+                        <th key={d} scope="col">
+                          {format.formatCalendarDate(weekdayDate(d), { weekday: "short" })}
+                        </th>
+                      ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      ) : (
-        <>
-          <section className={styles.section}>
-            <div className={styles.card}>
-              <div className={styles.cardMeta}>
-                <Heading level={2} size={5}>
-                  {activeSchedule?.name ?? t("availabilityV2.schedules.defaultHeading")}
-                </Heading>
-                {activeSchedule?.isDefault && (
-                  <Tag>{t("availabilityV2.schedules.defaultHeading")}</Tag>
-                )}
+                  </thead>
+                  <tbody>
+                    {allSchedules.map((sch) => (
+                      <tr key={sch.id}>
+                        <td>
+                          <Text variant="body">{sch.name}</Text>
+                        </td>
+                        {comparison.map((row) => {
+                          const cell = row.bySchedule[sch.id];
+                          return (
+                            <td key={row.weekday}>
+                              {cell ? (
+                                <Text variant="caption">{hoursText(cell)}</Text>
+                              ) : (
+                                <Text variant="caption" color="secondary">
+                                  {t("availabilityV2.schedules.closed")}
+                                </Text>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-              <div className={styles.rowActions}>
-                {activeSchedule && activeSchedule.id !== regularSchedule?.id && (
+            )}
+          </section>
+        ) : (
+          <>
+            <section className={styles.section}>
+              <div className={styles.card}>
+                <div className={styles.cardMeta}>
+                  <Heading level={2} size={5}>
+                    {activeSchedule?.name ?? t("availabilityV2.schedules.defaultHeading")}
+                  </Heading>
+                  {activeSchedule?.isDefault && (
+                    <Tag>{t("availabilityV2.schedules.defaultHeading")}</Tag>
+                  )}
+                </div>
+                <div className={styles.rowActions}>
+                  {activeSchedule && activeSchedule.id !== regularSchedule?.id && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setParams({}, { replace: true })}
+                    >
+                      {t("availabilityV2.schedules.backToSchedules")}
+                    </Button>
+                  )}
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => setParams({}, { replace: true })}
+                    onClick={() => {
+                      setError(null);
+                      setFutureOpen(true);
+                    }}
                   >
-                    {t("availabilityV2.schedules.backToSchedules")}
+                    {t("availabilityV2.schedules.futureChange")}
+                  </Button>
+                </div>
+              </div>
+
+              {!activeSchedule || matrix.length === 0 ? (
+                <EmptyState heading={t("availabilityV2.schedules.emptyVenue")} headingLevel={3} />
+              ) : (
+                <ul className={styles.cardList}>
+                  {matrix.map((row) => (
+                    <li key={row.venueServiceId} className={styles.serviceWeek}>
+                      <Heading level={3} size={6}>
+                        {row.name}
+                      </Heading>
+                      {groupServiceDays(row.days).map((group, _index, groups) => (
+                        <div
+                          key={group.weekdays[0]}
+                          data-testid={`service-day-${row.venueServiceId}-${group.weekdays[0]}`}
+                          className={styles.dayRow}
+                        >
+                          <div className={styles.cardMeta}>
+                            <Text variant="body">{daysText(group.weekdays, "short")}</Text>
+                            <Text variant="caption" color={group.service ? undefined : "secondary"}>
+                              {group.service
+                                ? hoursText(group.service)
+                                : t("availabilityV2.schedules.closed")}
+                            </Text>
+                            {group.service &&
+                            groups.some(
+                              (other) =>
+                                other !== group &&
+                                other.service &&
+                                hoursText(other.service) === hoursText(group.service!)
+                            ) ? (
+                              <Text variant="caption" color="secondary">
+                                {t("availabilityV2.schedules.sameHours")}
+                              </Text>
+                            ) : null}
+                            {group.service?.rules?.bufferMinutes ? (
+                              <Text variant="caption" color="secondary">
+                                {t("availabilityHub.serviceFields.minutes", {
+                                  minutes: group.service.rules.bufferMinutes,
+                                })}
+                              </Text>
+                            ) : null}
+                          </div>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            aria-disabled={savingNow}
+                            aria-label={dayAction(
+                              group.service ? "edit" : "addServiceDay",
+                              row.name,
+                              group.weekdays
+                            )}
+                            onClick={() =>
+                              openCellEditor(activeSchedule.id, row.venueServiceId, row.name, group)
+                            }
+                          >
+                            {t(
+                              group.service
+                                ? "availabilityV2.schedules.edit"
+                                : "availabilityV2.schedules.addServiceDay"
+                            )}
+                          </Button>
+                        </div>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className={styles.section}>
+              <Heading level={2} size={5}>
+                {t("availabilityV2.schedules.alternatesHeading")}
+              </Heading>
+              {alternates.length === 0 ? (
+                <Text color="secondary">{t("availabilityV2.schedules.noAlternates")}</Text>
+              ) : (
+                <ul className={styles.cardList}>
+                  {alternates.map((alt) => {
+                    const refs = scheduleReferences(effectiveConfig.dateExceptions, alt.id);
+                    return (
+                      <li key={alt.id} className={styles.card}>
+                        <div className={styles.cardMeta}>
+                          <Text variant="body">{alt.name}</Text>
+                          {refs.length > 0 && (
+                            <Text variant="caption" color="secondary">
+                              {t("availabilityV2.schedules.deleteBlocked", { count: refs.length })}
+                            </Text>
+                          )}
+                        </div>
+                        <div className={styles.rowActions}>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setParams({ schedule: alt.id }, { replace: true })}
+                          >
+                            {t("availabilityV2.schedules.edit")}
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            aria-disabled={savingNow}
+                            onClick={() => !savingNow && void handleDuplicate(alt)}
+                          >
+                            {t("availabilityV2.schedules.duplicate")}
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() =>
+                              void navigate(
+                                `${availabilityPath({ view: "exceptions" })}?useSchedule=${encodeURIComponent(alt.id)}`
+                              )
+                            }
+                          >
+                            {t("availabilityV2.schedules.applyToDates")}
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={refs.length > 0}
+                            aria-disabled={savingNow}
+                            onClick={() => !savingNow && void handleDeleteAlternate(alt)}
+                          >
+                            {t("availabilityV2.schedules.delete")}
+                          </Button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          </>
+        )}
+
+        {editingCell && (
+          <Drawer
+            open
+            onClose={() => setEditingCell(null)}
+            title={`${editingCell.serviceName} · ${daysText(editingCell.groupDays, "short")}`}
+            footer={
+              <div className={styles.drawerFooter}>
+                {editingCell.running && (
+                  <Button
+                    variant="secondary"
+                    disabled={editingCell.weekdays.length === 0}
+                    onClick={() => setEditedDays(null)}
+                  >
+                    {t("availabilityV2.schedules.removeServiceDay")}
                   </Button>
                 )}
+                <Button variant="secondary" onClick={() => setEditingCell(null)}>
+                  {t("availabilityV2.common.cancel")}
+                </Button>
                 <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setError(null);
-                    setFutureOpen(true);
-                  }}
+                  variant="primary"
+                  disabled={
+                    editingCell.weekdays.length === 0 ||
+                    editedHoursOf(editingCell.times) === null ||
+                    getServiceRulesDraftError(editingCell.partyRange, editingCell.durationRules) !==
+                      null
+                  }
+                  onClick={applyCellEdit}
                 >
-                  {t("availabilityV2.schedules.futureChange")}
+                  {t("availabilityV2.common.confirm")}
                 </Button>
               </div>
-            </div>
-
-            {!activeSchedule || matrix.length === 0 ? (
-              <EmptyState heading={t("availabilityV2.schedules.emptyVenue")} headingLevel={3} />
-            ) : (
-              <ul className={styles.cardList}>
-                {matrix.map((row) => (
-                  <li key={row.venueServiceId} className={styles.serviceWeek}>
-                    <Heading level={3} size={6}>
-                      {row.name}
-                    </Heading>
-                    {groupServiceDays(row.days).map((group, _index, groups) => (
-                      <div
-                        key={group.weekdays[0]}
-                        data-testid={`service-day-${row.venueServiceId}-${group.weekdays[0]}`}
-                        className={styles.dayRow}
-                      >
-                        <div className={styles.cardMeta}>
-                          <Text variant="body">{daysText(group.weekdays, "short")}</Text>
-                          <Text variant="caption" color={group.service ? undefined : "secondary"}>
-                            {group.service
-                              ? hoursText(group.service)
-                              : t("availabilityV2.schedules.closed")}
-                          </Text>
-                          {group.service &&
-                          groups.some(
-                            (other) =>
-                              other !== group &&
-                              other.service &&
-                              hoursText(other.service) === hoursText(group.service!)
-                          ) ? (
-                            <Text variant="caption" color="secondary">
-                              {t("availabilityV2.schedules.sameHours")}
-                            </Text>
-                          ) : null}
-                          {group.service?.rules?.bufferMinutes ? (
-                            <Text variant="caption" color="secondary">
-                              {t("availabilityHub.serviceFields.minutes", {
-                                minutes: group.service.rules.bufferMinutes,
-                              })}
-                            </Text>
-                          ) : null}
-                        </div>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          aria-disabled={savingNow}
-                          aria-label={dayAction(
-                            group.service ? "edit" : "addServiceDay",
-                            row.name,
-                            group.weekdays
-                          )}
-                          onClick={() =>
-                            openCellEditor(activeSchedule.id, row.venueServiceId, row.name, group)
-                          }
-                        >
-                          {t(
-                            group.service
-                              ? "availabilityV2.schedules.edit"
-                              : "availabilityV2.schedules.addServiceDay"
-                          )}
-                        </Button>
-                      </div>
+            }
+          >
+            <Stack gap="md">
+              {editingCell.groupDays.length > 1 && (
+                <div
+                  role="group"
+                  aria-label={t("availabilityV2.schedules.days")}
+                  aria-describedby="cell-days-hint"
+                >
+                  <div className={styles.weekdayChips}>
+                    {editingCell.groupDays.map((weekday) => (
+                      <Checkbox
+                        key={weekday}
+                        label={weekdayName(weekday, "long")}
+                        checked={editingCell.weekdays.includes(weekday)}
+                        onCheckedChange={(checked) =>
+                          setEditingCell({
+                            ...editingCell,
+                            weekdays: editingCell.groupDays.filter((d) =>
+                              d === weekday ? checked : editingCell.weekdays.includes(d)
+                            ),
+                          })
+                        }
+                      />
                     ))}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <section className={styles.section}>
-            <Heading level={2} size={5}>
-              {t("availabilityV2.schedules.alternatesHeading")}
-            </Heading>
-            {alternates.length === 0 ? (
-              <Text color="secondary">{t("availabilityV2.schedules.noAlternates")}</Text>
-            ) : (
-              <ul className={styles.cardList}>
-                {alternates.map((alt) => {
-                  const refs = scheduleReferences(effectiveConfig.dateExceptions, alt.id);
-                  return (
-                    <li key={alt.id} className={styles.card}>
-                      <div className={styles.cardMeta}>
-                        <Text variant="body">{alt.name}</Text>
-                        {refs.length > 0 && (
-                          <Text variant="caption" color="secondary">
-                            {t("availabilityV2.schedules.deleteBlocked", { count: refs.length })}
-                          </Text>
-                        )}
-                      </div>
-                      <div className={styles.rowActions}>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => setParams({ schedule: alt.id }, { replace: true })}
-                        >
-                          {t("availabilityV2.schedules.edit")}
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          aria-disabled={savingNow}
-                          onClick={() => !savingNow && void handleDuplicate(alt)}
-                        >
-                          {t("availabilityV2.schedules.duplicate")}
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() =>
-                            void navigate(
-                              `${availabilityPath({ view: "exceptions" })}?useSchedule=${encodeURIComponent(alt.id)}`
-                            )
-                          }
-                        >
-                          {t("availabilityV2.schedules.applyToDates")}
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          disabled={refs.length > 0}
-                          aria-disabled={savingNow}
-                          onClick={() => !savingNow && void handleDeleteAlternate(alt)}
-                        >
-                          {t("availabilityV2.schedules.delete")}
-                        </Button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-        </>
-      )}
-
-      {editingCell && (
-        <Drawer
-          open
-          onClose={() => setEditingCell(null)}
-          title={`${editingCell.serviceName} · ${daysText(editingCell.groupDays, "short")}`}
-          footer={
-            <div className={styles.drawerFooter}>
-              {editingCell.running && (
-                <Button
-                  variant="secondary"
-                  disabled={editingCell.weekdays.length === 0}
-                  onClick={() => setEditedDays(null)}
-                >
-                  {t("availabilityV2.schedules.removeServiceDay")}
-                </Button>
-              )}
-              <Button variant="secondary" onClick={() => setEditingCell(null)}>
-                {t("availabilityV2.common.cancel")}
-              </Button>
-              <Button
-                variant="primary"
-                disabled={
-                  editingCell.weekdays.length === 0 ||
-                  editedHoursOf(editingCell.times) === null ||
-                  getServiceRulesDraftError(editingCell.partyRange, editingCell.durationRules) !==
-                    null
-                }
-                onClick={applyCellEdit}
-              >
-                {t("availabilityV2.common.confirm")}
-              </Button>
-            </div>
-          }
-        >
-          <Stack gap="md">
-            {editingCell.groupDays.length > 1 && (
-              <div
-                role="group"
-                aria-label={t("availabilityV2.schedules.days")}
-                aria-describedby="cell-days-hint"
-              >
-                <div className={styles.weekdayChips}>
-                  {editingCell.groupDays.map((weekday) => (
-                    <Checkbox
-                      key={weekday}
-                      label={weekdayName(weekday, "long")}
-                      checked={editingCell.weekdays.includes(weekday)}
-                      onCheckedChange={(checked) =>
-                        setEditingCell({
-                          ...editingCell,
-                          weekdays: editingCell.groupDays.filter((d) =>
-                            d === weekday ? checked : editingCell.weekdays.includes(d)
-                          ),
-                        })
-                      }
-                    />
-                  ))}
+                  </div>
+                  <Text id="cell-days-hint" variant="caption" color="secondary">
+                    {editingCell.weekdays.length === 0
+                      ? t("availabilityV2.schedules.daysNone")
+                      : editingCell.running && t("availabilityV2.schedules.daysHint")}
+                  </Text>
                 </div>
-                <Text id="cell-days-hint" variant="caption" color="secondary">
-                  {editingCell.weekdays.length === 0
-                    ? t("availabilityV2.schedules.daysNone")
-                    : editingCell.running && t("availabilityV2.schedules.daysHint")}
-                </Text>
-              </div>
-            )}
-            <EditedTimesRow
-              times={editingCell.times}
-              onChange={(times) => setEditingCell({ ...editingCell, times })}
-              idScope="cell-hours"
-            />
-            {editingCell.fixedSeating ? (
-              <FixedSeatingTimes fixed={editingCell.fixedSeating.fixed} />
-            ) : (
-              <div className={styles.formGrid}>
-                <Input
-                  label={t("availabilityV2.schedules.interval")}
-                  value={editingCell.interval}
-                  inputMode="numeric"
-                  onChange={(e) => setEditingCell({ ...editingCell, interval: e.target.value })}
+              )}
+              <EditedTimesRow
+                times={editingCell.times}
+                onChange={(times) => setEditingCell({ ...editingCell, times })}
+                idScope="cell-hours"
+              />
+              {editingCell.fixedSeating ? (
+                <FixedSeatingTimes fixed={editingCell.fixedSeating.fixed} />
+              ) : (
+                <div className={styles.formGrid}>
+                  <Input
+                    label={t("availabilityV2.schedules.interval")}
+                    value={editingCell.interval}
+                    inputMode="numeric"
+                    onChange={(e) => setEditingCell({ ...editingCell, interval: e.target.value })}
+                  />
+                </div>
+              )}
+              <div className={styles.rowActions}>
+                <Checkbox
+                  label={t("availabilityV2.schedules.online")}
+                  checked={editingCell.online}
+                  onCheckedChange={(online) => setEditingCell({ ...editingCell, online })}
+                />
+                <Checkbox
+                  label={t("availabilityV2.schedules.phone")}
+                  checked={editingCell.phone}
+                  onCheckedChange={(phone) => setEditingCell({ ...editingCell, phone })}
                 />
               </div>
-            )}
-            <div className={styles.rowActions}>
-              <Checkbox
-                label={t("availabilityV2.schedules.online")}
-                checked={editingCell.online}
-                onCheckedChange={(online) => setEditingCell({ ...editingCell, online })}
+              <ServicePacingFields
+                idScope={`v2-${editingCell.venueServiceId}-${editingCell.groupDays[0]}`}
+                pacing={
+                  editingCell.pacingCovers
+                    ? { covers: editingCell.pacingCovers, windowMinutes: editingCell.pacingWindow }
+                    : undefined
+                }
+                onChange={(next) =>
+                  setEditingCell({
+                    ...editingCell,
+                    pacingCovers: next?.covers ?? "",
+                    pacingWindow: next?.windowMinutes ?? 30,
+                  })
+                }
+                buffer={editingCell.buffer}
+                onBufferChange={(buffer) => setEditingCell({ ...editingCell, buffer })}
               />
-              <Checkbox
-                label={t("availabilityV2.schedules.phone")}
-                checked={editingCell.phone}
-                onCheckedChange={(phone) => setEditingCell({ ...editingCell, phone })}
+              <ServicePartyAndDurationFields
+                idScope={`v2-${editingCell.venueServiceId}-${editingCell.groupDays[0]}`}
+                partyRange={editingCell.partyRange}
+                onPartyRangeChange={(partyRange) => setEditingCell({ ...editingCell, partyRange })}
+                durationRules={editingCell.durationRules}
+                onDurationRulesChange={(durationRules) =>
+                  setEditingCell({ ...editingCell, durationRules })
+                }
               />
-            </div>
-            <ServicePacingFields
-              idScope={`v2-${editingCell.venueServiceId}-${editingCell.groupDays[0]}`}
-              pacing={
-                editingCell.pacingCovers
-                  ? { covers: editingCell.pacingCovers, windowMinutes: editingCell.pacingWindow }
-                  : undefined
-              }
-              onChange={(next) =>
-                setEditingCell({
-                  ...editingCell,
-                  pacingCovers: next?.covers ?? "",
-                  pacingWindow: next?.windowMinutes ?? 30,
-                })
-              }
-              buffer={editingCell.buffer}
-              onBufferChange={(buffer) => setEditingCell({ ...editingCell, buffer })}
-            />
-            <ServicePartyAndDurationFields
-              idScope={`v2-${editingCell.venueServiceId}-${editingCell.groupDays[0]}`}
-              partyRange={editingCell.partyRange}
-              onPartyRangeChange={(partyRange) => setEditingCell({ ...editingCell, partyRange })}
-              durationRules={editingCell.durationRules}
-              onDurationRulesChange={(durationRules) =>
-                setEditingCell({ ...editingCell, durationRules })
-              }
-            />
-          </Stack>
-        </Drawer>
-      )}
+            </Stack>
+          </Drawer>
+        )}
 
-      {futureOpen && (
-        <Drawer
-          open
-          onClose={closeForms}
-          title={t("availabilityV2.schedules.futureTitle")}
-          footer={
-            <div className={styles.drawerFooter}>
-              <Button variant="secondary" aria-disabled={savingNow} onClick={closeForms}>
-                {t("availabilityV2.common.cancel")}
-              </Button>
-              <Button
-                variant="primary"
-                disabled={!futureName.trim() || !futureStart}
-                aria-disabled={savingNow}
-                onClick={() => !savingNow && void handleFutureTransition()}
-              >
-                {t("availabilityV2.schedules.futureConfirm")}
-              </Button>
-            </div>
-          }
-        >
-          <Stack gap="md">
-            {saveError}
-            <Text variant="caption" color="secondary">
-              {t("availabilityV2.schedules.futureHint")}
-            </Text>
-            <Input
-              label={t("availabilityV2.schedules.futureName")}
-              value={futureName}
-              onChange={(e) => setFutureName(e.target.value)}
-            />
-            <Input
-              label={t("availabilityV2.schedules.futureStart")}
-              type="date"
-              value={futureStart}
-              onChange={(e) => setFutureStart(e.target.value)}
-            />
-          </Stack>
-        </Drawer>
-      )}
+        {futureOpen && (
+          <Drawer
+            open
+            onClose={closeForms}
+            title={t("availabilityV2.schedules.futureTitle")}
+            footer={
+              <div className={styles.drawerFooter}>
+                <Button variant="secondary" aria-disabled={savingNow} onClick={closeForms}>
+                  {t("availabilityV2.common.cancel")}
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={!futureName.trim() || !futureStart}
+                  aria-disabled={savingNow}
+                  onClick={() => !savingNow && void handleFutureTransition()}
+                >
+                  {t("availabilityV2.schedules.futureConfirm")}
+                </Button>
+              </div>
+            }
+          >
+            <Stack gap="md">
+              {saveError}
+              <Text variant="caption" color="secondary">
+                {t("availabilityV2.schedules.futureHint")}
+              </Text>
+              <Input
+                label={t("availabilityV2.schedules.futureName")}
+                value={futureName}
+                onChange={(e) => setFutureName(e.target.value)}
+              />
+              <Input
+                label={t("availabilityV2.schedules.futureStart")}
+                type="date"
+                value={futureStart}
+                onChange={(e) => setFutureStart(e.target.value)}
+              />
+            </Stack>
+          </Drawer>
+        )}
 
-      {newAltOpen && (
-        <Drawer
-          open
-          onClose={closeForms}
-          title={t("availabilityV2.schedules.newAlternate")}
-          footer={
-            <div className={styles.drawerFooter}>
-              <Button variant="secondary" aria-disabled={savingNow} onClick={closeForms}>
-                {t("availabilityV2.common.cancel")}
-              </Button>
-              <Button
-                variant="primary"
-                disabled={!newAltName.trim()}
-                aria-disabled={savingNow}
-                onClick={() => !savingNow && void handleCreateAlternate()}
-              >
-                {t("availabilityV2.schedules.save")}
-              </Button>
-            </div>
-          }
-        >
-          <Stack gap="md">
-            {saveError}
-            <Input
-              label={t("availabilityV2.schedules.futureName")}
-              value={newAltName}
-              onChange={(e) => setNewAltName(e.target.value)}
-            />
-          </Stack>
-        </Drawer>
-      )}
+        {newAltOpen && (
+          <Drawer
+            open
+            onClose={closeForms}
+            title={t("availabilityV2.schedules.newAlternate")}
+            footer={
+              <div className={styles.drawerFooter}>
+                <Button variant="secondary" aria-disabled={savingNow} onClick={closeForms}>
+                  {t("availabilityV2.common.cancel")}
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={!newAltName.trim()}
+                  aria-disabled={savingNow}
+                  onClick={() => !savingNow && void handleCreateAlternate()}
+                >
+                  {t("availabilityV2.schedules.save")}
+                </Button>
+              </div>
+            }
+          >
+            <Stack gap="md">
+              {saveError}
+              <Input
+                label={t("availabilityV2.schedules.futureName")}
+                value={newAltName}
+                onChange={(e) => setNewAltName(e.target.value)}
+              />
+            </Stack>
+          </Drawer>
+        )}
+      </PageBody>
     </div>
   );
 }

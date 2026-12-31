@@ -1,7 +1,7 @@
 import { useCallback } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { useAvailabilityScope } from "../../hooks/useAvailabilityScope.js";
-import { availabilityPath, readAvailabilityAddress } from "./availability-address.js";
+import { availabilityPath } from "./availability-address.js";
 import { AvailabilityHistoryPage } from "./AvailabilityHistoryPage.js";
 
 /**
@@ -12,12 +12,9 @@ import { AvailabilityHistoryPage } from "./AvailabilityHistoryPage.js";
 export function AvailabilityHistoryRoute() {
   const { venueId, isManager, rolePending } = useAvailabilityScope();
   const navigate = useNavigate();
-  const location = useLocation();
-  const { from } = readAvailabilityAddress(location);
   const openDay = useCallback(
-    (date: string) =>
-      void navigate(availabilityPath({ view: "calendar", date, ...(from && { from }) })),
-    [navigate, from]
+    (date: string) => void navigate(availabilityPath({ view: "calendar", date })),
+    [navigate]
   );
   const viewAllActivity = useCallback(
     () => void navigate("/activity?category=availability"),

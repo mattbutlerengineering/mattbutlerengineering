@@ -9,8 +9,19 @@
  * dialog and the cancel mutation consume, so a single evaluation drives both.
  */
 import { useAuth } from "@mbe/auth/react";
-import { evaluateCancellationFee, feeAfterRefunds, quoteDeposit } from "@mbe/cancellation-policy";
-import type { CancellationPolicy, CancellationFeeResult } from "@mbe/cancellation-policy";
+import {
+  evaluateCancellationFee,
+  feeAfterRefunds,
+  quoteDeposit,
+  unsentRefundFee,
+  keptDepositFee,
+} from "@mbe/cancellation-policy";
+import type {
+  CancellationPolicy,
+  CancellationFeeResult,
+  UnsentRefundDeposit,
+  KeptDeposit,
+} from "@mbe/cancellation-policy";
 import { defaultT } from "../i18n/default-t.js";
 import { localeRuntime } from "../i18n/runtime.js";
 import { formatCurrencyFromCents } from "../utils/format.js";
@@ -94,6 +105,26 @@ export function evaluateCancellationQuote(
   const fee = feeAfterRefunds(evaluated, policy.depositAmountCents, alreadyRefundedCents);
   const label = buildFeeLabel(fee, currency, undefined, alreadyRefundedCents > 0);
   return { fee, label, currency };
+}
+
+/** The quote for a late fee already decided: its refund is still being retried (#15387). */
+export function unsentRefundQuote(
+  deposit: UnsentRefundDeposit | null | undefined,
+  currency = "usd"
+): CancellationQuote | null {
+  const fee = deposit ? unsentRefundFee(deposit) : null;
+  return fee && { fee, label: buildFeeLabel(fee, currency), currency };
+}
+
+/** The quote for a deposit already kept: cancelling returns nothing of it (#15399). */
+export function keptDepositQuote(
+  deposit: KeptDeposit | null | undefined,
+  currency = "usd"
+): CancellationQuote | null {
+  const fee = deposit ? keptDepositFee(deposit) : null;
+  if (!fee) return null;
+  const kept = formatCurrencyFromCents(fee.feeAmountCents, currency, localeRuntime.i18n.language);
+  return { fee, label: defaultT("timeline.cancel.fee.kept", { kept }), currency };
 }
 
 /**

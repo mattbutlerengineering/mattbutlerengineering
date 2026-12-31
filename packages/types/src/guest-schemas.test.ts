@@ -29,6 +29,7 @@ const recordedLapsing = {
   communicationPreference: "sms_only",
   avgFrequencyDays: 14,
   daysSinceLastVisit: 40,
+  canReceiveWinBack: true,
   daysOverdue: 12,
 };
 

@@ -1,3 +1,4 @@
+import type * as CancellationQuoteModule from "../hooks/useCancellationQuote.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
@@ -33,7 +34,8 @@ vi.mock("../hooks/useSSESync.js", () => ({
 vi.mock("../hooks/useTimelineData.js", () => ({ useTimelineData: vi.fn() }));
 vi.mock("../hooks/useLiveAvailability.js", () => ({ useLiveAvailability: vi.fn() }));
 vi.mock("../hooks/useStaffTonight.js", () => ({ useStaffTonight: vi.fn() }));
-vi.mock("../hooks/useCancellationQuote.js", () => ({
+vi.mock("../hooks/useCancellationQuote.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof CancellationQuoteModule>()),
   useCancellationQuote: vi
     .fn()
     .mockReturnValue({ quote: null, isLoading: false, isUnknown: false }),
@@ -529,6 +531,7 @@ vi.mock("@mattbutlerengineering/rialto", async () => {
       </div>
     ),
     Stack: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+    Heading: ({ children }: { children: React.ReactNode }) => <h2>{children}</h2>,
     Text: ({ children, className }: { children: React.ReactNode; className?: string }) => (
       <span className={className}>{children}</span>
     ),
@@ -1271,6 +1274,69 @@ describe("TimelinePage", () => {
         } as ReturnType<typeof useDepositByReservation>);
       }
     );
+
+    it("quotes the refund still being retried, as the assistant does (#15387)", async () => {
+      vi.mocked(useDepositByReservation).mockReturnValue({
+        data: {
+          status: "partial_refunded",
+          amountCents: 5_000,
+          currency: "usd",
+          refundAmountCents: 2_000,
+        },
+        isLoading: false,
+        error: null,
+      } as ReturnType<typeof useDepositByReservation>);
+      const cancelReservation = vi.fn().mockResolvedValue(undefined);
+      vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ cancelReservation }));
+      renderPage();
+      fireEvent.click(await screen.findByTestId("res-r1"));
+      fireEvent.click(await screen.findByText("Cancel Reservation"));
+      fireEvent.click(await screen.findByTestId("cancel-confirm"));
+      await waitFor(() => {
+        expect(cancelReservation).toHaveBeenCalledWith(
+          "r1",
+          expect.objectContaining({
+            quote: expect.objectContaining({
+              label: "Late cancellation fee: $30.00 — refund $20.00",
+            }),
+          })
+        );
+      });
+      vi.mocked(useDepositByReservation).mockReturnValue({
+        data: null,
+        isLoading: false,
+        error: null,
+      } as ReturnType<typeof useDepositByReservation>);
+    });
+
+    it("names the deposit already kept in the staff cancel dialog (#15399)", async () => {
+      vi.mocked(useDepositByReservation).mockReturnValue({
+        data: { status: "forfeited", amountCents: 5_000, currency: "usd" },
+        isLoading: false,
+        error: null,
+      } as ReturnType<typeof useDepositByReservation>);
+      const cancelReservation = vi.fn().mockResolvedValue(undefined);
+      vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ cancelReservation }));
+      renderPage();
+      fireEvent.click(await screen.findByTestId("res-r1"));
+      fireEvent.click(await screen.findByText("Cancel Reservation"));
+      fireEvent.click(await screen.findByTestId("cancel-confirm"));
+      await waitFor(() => {
+        expect(cancelReservation).toHaveBeenCalledWith(
+          "r1",
+          expect.objectContaining({
+            quote: expect.objectContaining({
+              label: "The $50.00 deposit was already kept and won't be returned",
+            }),
+          })
+        );
+      });
+      vi.mocked(useDepositByReservation).mockReturnValue({
+        data: null,
+        isLoading: false,
+        error: null,
+      } as ReturnType<typeof useDepositByReservation>);
+    });
 
     it("says nothing about money when the booking holds no deposit (#15003)", async () => {
       const cancelReservation = vi.fn().mockResolvedValue(undefined);
@@ -3473,8 +3539,9 @@ describe("TimelinePage", () => {
       expect(tabletBlock).not.toBeNull();
       expect(tabletBlock?.[1]).toMatch(/\.sidebar\s*\{[^}]*display:\s*none/);
       // The phone block keeps its compact header rules; the sidebar rule no longer lives there.
-      const phoneBlock = css.match(/@media \(max-width: 768px\) \{([\s\S]*?)\n\}/);
-      expect(phoneBlock?.[1] ?? "").not.toMatch(/\.sidebar/);
+      const phoneBlock = css.match(/@media \(max-width: 767px\) \{([\s\S]*?)\n\}/);
+      expect(phoneBlock).not.toBeNull();
+      expect(phoneBlock?.[1]).not.toMatch(/\.sidebar/);
     });
 
     it("wraps the date row and the stats row across the tablet band, so 768 px never scrolls sideways (#11238)", () => {

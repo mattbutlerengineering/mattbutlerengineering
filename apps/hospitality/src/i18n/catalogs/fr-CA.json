@@ -1379,7 +1379,8 @@
         "none": "Aucuns frais d'annulation — remboursement complet de {{refund}}",
         "noneRemaining": "Aucuns frais d'annulation — remboursement du solde de {{refund}}",
         "late": "Frais d'annulation tardive : {{fee}} — remboursement de {{refund}}",
-        "noshow": "Frais de non-présentation : {{fee}} retenus — remboursement de {{refund}}"
+        "noshow": "Frais de non-présentation : {{fee}} retenus — remboursement de {{refund}}",
+        "kept": "Le dépôt de {{kept}} a déjà été retenu et ne sera pas remboursé"
       }
     },
     "noShowDialog": {
@@ -1928,7 +1929,7 @@
     }
   },
   "waitlist": {
-    "title": "Liste d’attente",
+    "title": "Liste d'attente",
     "description": "Clients en attente d’une table",
     "closed": {
       "message": "Liste d’attente fermée ce soir.",
@@ -2518,6 +2519,7 @@
         "refunded": "Libéré",
         "partial_refunded": "Partiellement remboursé",
         "partial_refundedWithAmount": "Partiellement remboursé ({{refunded}} remis)",
+        "partial_refundedUnsent": "Partiellement remboursé (remboursement de {{refunded}} en route)",
         "upgradeFeeCharged": "Seuls les frais de surclassement de {{charged}} ont été facturés",
         "forfeited": "Retenu selon la politique",
         "uncollectable": "Retenue expirée"
@@ -2765,6 +2767,7 @@
     "firstNameRequired": "Entrez votre prénom.",
     "imIn": "Je viens",
     "cantMakeIt": "Je ne peux pas venir",
+    "bookOwn": "Réserver votre propre table",
     "replied": "Merci, {{name}}. Votre réponse figure sur la liste.",
     "full": "Il ne reste plus de places pour cette invitation.",
     "gone": "Cette invitation n'est plus disponible. Actualisez la page pour en savoir plus.",
@@ -4327,6 +4330,19 @@
       "pacingMinutesDefault": "Intervalle de service",
       "pacingMinutesHint": "Laissez vide pour utiliser votre intervalle de service."
     },
+    "contactRules": {
+      "title": "Coordonnées des clients",
+      "description": "Ce que les clients doivent fournir pour réserver en ligne, et comment ils vous joignent.",
+      "requireEmail": "Exiger une adresse courriel",
+      "requirePhone": "Exiger un numéro de téléphone",
+      "either": "Les clients fournissent l’un ou l’autre.",
+      "phone": "Votre numéro de téléphone",
+      "phoneHint": "Les clients le voient quand leur groupe est trop grand pour réserver en ligne, et avec leur réservation.",
+      "phoneTooLong": "Utilisez au plus 40 caractères.",
+      "save": "Enregistrer les coordonnées",
+      "saved": "Coordonnées enregistrées",
+      "saveError": "Impossible d’enregistrer les coordonnées"
+    },
     "depositPolicy": {
       "title": "Dépôts et protection contre les absences",
       "description": "Exigez une retenue sur carte pour réduire les absences et les annulations tardives.",
@@ -4464,7 +4480,6 @@
   "availabilityWalk": {
     "title": "Parcourir une demande porte par porte",
     "description": "Rejouez une demande de réservation porte par porte et voyez quel réglage a décidé chaque étape.",
-    "back": "Retour à Expliquer cette journée",
     "timeLabel": "Heure",
     "channelLabel": "Réservée par",
     "channel": {
@@ -4794,12 +4809,6 @@
       "open": "Fermer ou suspendre",
       "close": "Fermer l'établissement ou une partie",
       "pause": "Suspendre les réservations en ligne"
-    },
-    "hours": {
-      "back": "Retour à Disponibilité"
-    },
-    "seasonal": {
-      "back": "Retour à Disponibilité"
     },
     "closuresPage": {
       "title": "Fermetures et pauses",
@@ -5260,8 +5269,13 @@
     "saved": "Paramètres enregistrés",
     "loadError": "Impossible de charger les paramètres.",
     "sections": {
-      "personal": "Préférences personnelles",
-      "venue": "Paramètres de l'établissement"
+      "label": "Sections des paramètres",
+      "you": "Vous",
+      "venue": "Établissement",
+      "booking": "Réservation",
+      "messages": "Messages",
+      "assistant": "Assistant",
+      "team": "Équipe"
     },
     "theme": {
       "label": "Thème",
@@ -5273,13 +5287,9 @@
       "title": "Apparence",
       "description": "Contrôlez l'apparence de l'application."
     },
-    "venue": {
-      "title": "Établissement",
-      "description": "Gérez les jours et les heures où votre établissement accepte les réservations."
-    },
-    "help": {
-      "title": "Aide",
-      "description": "Consultez ce que signifient les mots de votre tableau de bord."
+    "practice": {
+      "title": "Soirée d’entraînement",
+      "description": "Vivez un vendredi simulé. Rien de ce que vous y faites ne touche aux vraies réservations."
     },
     "team": {
       "title": "Équipe",
@@ -5529,8 +5539,7 @@
       "levels": {
         "observe": "Observer",
         "propose": "Proposer",
-        "confirm": "Confirmer",
-        "autonomous": "Autonome"
+        "confirm": "Confirmer"
       },
       "tasks": {
         "reservations": {
@@ -6056,7 +6065,6 @@
   "terminology": {
     "title": "Terminologie",
     "description": "Ce que signifie chaque mot du tableau de bord, pour que toute votre équipe parle le même langage.",
-    "back": "Retour aux paramètres",
     "groups": {
       "availability": "Disponibilité",
       "venueSetup": "Votre établissement",
@@ -6628,6 +6636,7 @@
       "interval": "Intervalle (min)",
       "online": "En ligne",
       "phone": "Téléphone",
+      "hideComparison": "Masquer la comparaison",
       "backToSchedules": "Retour aux horaires",
       "compareEmpty": "Sélectionnez un service à comparer.",
       "emptyVenue": "Aucun horaire hebdomadaire configuré."
@@ -6964,6 +6973,8 @@
       "availability": "Disponibilité"
     },
     "filters": {
+      "toggle": "Filtres",
+      "toggleSet": "Filtres · {{set}}",
       "venueLabel": "Établissement",
       "allVenues": "Tous les établissements du groupe",
       "actorLabel": "Auteur",

@@ -1185,7 +1185,7 @@
   },
   "timeline": {
     "page": {
-      "title": "Cronograma",
+      "title": "Cronología",
       "description": "Vista de reservaciones en tiempo real",
       "previousDay": "Día anterior",
       "nextDay": "Día siguiente",
@@ -1379,7 +1379,8 @@
         "none": "Sin cargo por cancelación — reembolso total de {{refund}}",
         "noneRemaining": "Sin cargo por cancelación — reembolso de los {{refund}} restantes",
         "late": "Cargo por cancelación tardía: {{fee}} — reembolso de {{refund}}",
-        "noshow": "Cargo por inasistencia: {{fee}} retenido — reembolso de {{refund}}"
+        "noshow": "Cargo por inasistencia: {{fee}} retenido — reembolso de {{refund}}",
+        "kept": "El depósito de {{kept}} ya se retuvo y no se devolverá"
       }
     },
     "noShowDialog": {
@@ -2518,6 +2519,7 @@
         "refunded": "Liberado",
         "partial_refunded": "Reembolsado parcialmente",
         "partial_refundedWithAmount": "Reembolsado parcialmente ({{refunded}} devueltos)",
+        "partial_refundedUnsent": "Reembolsado parcialmente (reembolso de {{refunded}} en camino)",
         "upgradeFeeCharged": "Solo se cobró la tarifa de mejora de mesa de {{charged}}",
         "forfeited": "Retenido por política",
         "uncollectable": "Retención vencida"
@@ -2765,6 +2767,7 @@
     "firstNameRequired": "Escribe tu nombre.",
     "imIn": "Me apunto",
     "cantMakeIt": "No puedo ir",
+    "bookOwn": "Reserva tu propia mesa",
     "replied": "Gracias, {{name}}. Tu respuesta ya está en la lista.",
     "full": "Esta invitación ya no tiene lugares disponibles.",
     "gone": "Esta invitación ya no está disponible. Actualiza la página para ver los detalles.",
@@ -4327,6 +4330,19 @@
       "pacingMinutesDefault": "Intervalo de asientos",
       "pacingMinutesHint": "Déjalo vacío para usar tu intervalo de asientos."
     },
+    "contactRules": {
+      "title": "Datos de contacto de los clientes",
+      "description": "Qué deben dar los clientes para reservar en línea y cómo te contactan.",
+      "requireEmail": "Pedir un correo electrónico",
+      "requirePhone": "Pedir un número de teléfono",
+      "either": "Los clientes dan cualquiera de los dos.",
+      "phone": "Tu número de teléfono",
+      "phoneHint": "Los clientes lo ven cuando su grupo es demasiado grande para reservar en línea y junto a su reserva.",
+      "phoneTooLong": "Usa 40 caracteres como máximo.",
+      "save": "Guardar datos de contacto",
+      "saved": "Datos de contacto guardados",
+      "saveError": "No se pudieron guardar los datos de contacto"
+    },
     "depositPolicy": {
       "title": "Depósitos y protección contra ausencias",
       "description": "Solicita una retención con tarjeta para reducir ausencias y cancelaciones tardías.",
@@ -4464,7 +4480,6 @@
   "availabilityWalk": {
     "title": "Recorrer una solicitud por las puertas",
     "description": "Repite una solicitud de reservación puerta por puerta y ve qué ajuste decidió cada paso.",
-    "back": "Volver a Explicar este día",
     "timeLabel": "Hora",
     "channelLabel": "Reservada por",
     "channel": {
@@ -4794,12 +4809,6 @@
       "open": "Cerrar o pausar",
       "close": "Cerrar el local o una parte",
       "pause": "Pausar reservas en línea"
-    },
-    "hours": {
-      "back": "Volver a Disponibilidad"
-    },
-    "seasonal": {
-      "back": "Volver a Disponibilidad"
     },
     "closuresPage": {
       "title": "Cierres y pausas",
@@ -5260,8 +5269,13 @@
     "saved": "Configuración guardada",
     "loadError": "No se pudo cargar la configuración.",
     "sections": {
-      "personal": "Preferencias personales",
-      "venue": "Ajustes del local"
+      "label": "Secciones de configuración",
+      "you": "Tú",
+      "venue": "Local",
+      "booking": "Reservas",
+      "messages": "Mensajes",
+      "assistant": "Asistente",
+      "team": "Equipo"
     },
     "theme": {
       "label": "Tema",
@@ -5273,13 +5287,9 @@
       "title": "Apariencia",
       "description": "Controla el aspecto de la aplicación."
     },
-    "venue": {
-      "title": "Local",
-      "description": "Administra los días y horarios en que tu local acepta reservas."
-    },
-    "help": {
-      "title": "Ayuda",
-      "description": "Consulta qué significan las palabras de tu panel."
+    "practice": {
+      "title": "Noche de práctica",
+      "description": "Vive un viernes simulado. Nada de lo que hagas ahí toca las reservas reales."
     },
     "team": {
       "title": "Equipo",
@@ -5529,8 +5539,7 @@
       "levels": {
         "observe": "Observar",
         "propose": "Proponer",
-        "confirm": "Confirmar",
-        "autonomous": "Autónomo"
+        "confirm": "Confirmar"
       },
       "tasks": {
         "reservations": {
@@ -6056,7 +6065,6 @@
   "terminology": {
     "title": "Terminología",
     "description": "Qué significa cada palabra del panel, para que todo tu equipo hable el mismo idioma.",
-    "back": "Volver a configuración",
     "groups": {
       "availability": "Disponibilidad",
       "venueSetup": "Tu local",
@@ -6628,6 +6636,7 @@
       "interval": "Intervalo (min)",
       "online": "En línea",
       "phone": "Teléfono",
+      "hideComparison": "Ocultar comparación",
       "backToSchedules": "Volver a horarios",
       "compareEmpty": "Selecciona un servicio para comparar horarios.",
       "emptyVenue": "Aún no hay un horario semanal configurado."
@@ -6964,6 +6973,8 @@
       "availability": "Disponibilidad"
     },
     "filters": {
+      "toggle": "Filtros",
+      "toggleSet": "Filtros · {{set}}",
       "venueLabel": "Local",
       "allVenues": "Todos los locales del grupo",
       "actorLabel": "Responsable",

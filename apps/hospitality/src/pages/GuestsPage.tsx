@@ -5,13 +5,11 @@ import type { TFunction } from "i18next";
 import {
   Alert,
   Button,
-  Card,
   Dialog,
   Input,
   Skeleton,
   SkeletonGroup,
   Stack,
-  Stat,
   Tabs,
   Text,
 } from "@mattbutlerengineering/rialto";
@@ -25,7 +23,9 @@ import {
   type GuestSegment,
 } from "@mbe/types";
 import { useVenue } from "../contexts/VenueContext.js";
+import { PageBody } from "../components/PageBody";
 import { PageHeader } from "../components/PageHeader";
+import { KpiStat } from "../components/KpiStat";
 import { NoVenueState } from "../components/NoVenueState";
 import { useGuestDirectory, type UseGuestDirectoryResult } from "../hooks/useGuestDirectory.js";
 import { useReservations } from "../hooks/useReservations.js";
@@ -33,6 +33,7 @@ import { useRecoveryCases } from "../hooks/useRecoveryCases.js";
 import { useFormState } from "../hooks/use-form-state.js";
 import { GuestTable } from "../components/crm/GuestTable.js";
 import { GuestDrawer } from "../components/crm/GuestDrawer.js";
+import { RECENT_VISITS_LIMIT } from "../components/crm/recent-visits.js";
 import { GuestExportButton } from "../components/crm/GuestExportButton.js";
 import { RegularsClubPanel } from "../components/crm/RegularsClubPanel.js";
 import { RecoveryInbox } from "../components/recovery/RecoveryInbox.js";
@@ -40,17 +41,6 @@ import { isWaiting } from "../components/recovery/evidence-words.js";
 import { GuestNotes } from "../components/recovery/GuestNotes.js";
 import { SearchOrchestrator } from "../components/crm/SearchOrchestrator.js";
 import styles from "./GuestsPage.module.css";
-
-/* ── Constants ─────────────────────────────── */
-
-const SEGMENT_ACCENT_COLORS = [
-  "var(--rialto-accent)",
-  "var(--rialto-success)",
-  "var(--rialto-warning)",
-  "var(--rialto-text-secondary)",
-  "var(--rialto-error)",
-  "var(--rialto-accent)",
-] as const;
 
 /* ── Schema ─────────────────────────────────── */
 
@@ -284,7 +274,7 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
   const { data: guestReservations = [], isLoading: historyLoading } = useReservations({
     guestId: selectedGuestId ?? undefined,
     venueId: selectedVenueId ?? undefined,
-    limit: 10,
+    limit: RECENT_VISITS_LIMIT,
     enabled: !!selectedGuestId,
   });
 
@@ -305,10 +295,12 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
 
   if (!selectedVenueId && !isLoading) {
     return (
-      <div className={styles.container}>
+      <>
         <PageHeader title={t("guests.title")} description={t("guests.description")} />
-        <NoVenueState message={t("guests.selectVenue")} />
-      </div>
+        <PageBody>
+          <NoVenueState message={t("guests.selectVenue")} />
+        </PageBody>
+      </>
     );
   }
 
@@ -332,17 +324,12 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
           {/* Segments Overview */}
           {(segments ?? []).length > 0 && (
             <div className={styles.segmentsGrid}>
-              {(segments ?? []).map((segment: GuestSegment, index: number) => (
-                <Card
+              {(segments ?? []).map((segment: GuestSegment) => (
+                <KpiStat
                   key={segment.name}
-                  className={styles.segmentCard}
-                  style={{
-                    borderInlineStartColor:
-                      SEGMENT_ACCENT_COLORS[index % SEGMENT_ACCENT_COLORS.length],
-                  }}
-                >
-                  <Stat label={segmentName(segment.name, t)} value={segment.count} />
-                </Card>
+                  label={segmentName(segment.name, t)}
+                  value={segment.count}
+                />
               ))}
             </div>
           )}
@@ -399,7 +386,7 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
     );
 
   return (
-    <div className={styles.container}>
+    <>
       <GuestIntentSync onSelect={selectGuest} />
       <PageHeader
         title={t("guests.title")}
@@ -413,31 +400,34 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
           </>
         }
       />
-      <Tabs
-        aria-label={t("guests.title")}
-        value={tab}
-        onTabChange={openTab}
-        tabs={[
-          { id: "guests", label: t("guests.title"), content: directoryPanel },
-          {
-            id: "recovery",
-            label: waiting > 0 ? t("recovery.tabWaiting", { count: waiting }) : t("recovery.title"),
-            content: selectedVenueId && (
-              <>
-                <RecoveryInbox venueId={selectedVenueId} />
-                <GuestNotes key={selectedVenueId} venueId={selectedVenueId} />
-              </>
-            ),
-          },
-        ]}
-      />
-      {/* Hidden, not unmounted, off its tab: a half-typed invite and its error stay (#15369). */}
-      <div
-        className={styles.regularsClub}
-        hidden={tab !== "guests" || (isLoading && guests.length === 0)}
-      >
-        <RegularsClubPanel key={selectedVenueId} />
-      </div>
+      <PageBody>
+        <Tabs
+          aria-label={t("guests.title")}
+          value={tab}
+          onTabChange={openTab}
+          tabs={[
+            { id: "guests", label: t("guests.title"), content: directoryPanel },
+            {
+              id: "recovery",
+              label:
+                waiting > 0 ? t("recovery.tabWaiting", { count: waiting }) : t("recovery.title"),
+              content: selectedVenueId && (
+                <>
+                  <RecoveryInbox venueId={selectedVenueId} />
+                  <GuestNotes key={selectedVenueId} venueId={selectedVenueId} />
+                </>
+              ),
+            },
+          ]}
+        />
+        {/* Hidden, not unmounted, off its tab: a half-typed invite and its error stay (#15369). */}
+        <div
+          className={styles.regularsClub}
+          hidden={tab !== "guests" || (isLoading && guests.length === 0)}
+        >
+          <RegularsClubPanel key={selectedVenueId} />
+        </div>
+      </PageBody>
 
       <GuestDrawer
         guest={selectedGuest}
@@ -460,6 +450,6 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
           onSubmit={handleAddGuest}
         />
       )}
-    </div>
+    </>
   );
 }

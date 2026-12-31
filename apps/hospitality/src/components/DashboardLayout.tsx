@@ -67,7 +67,7 @@ import { FeedbackControl } from "./FeedbackControl.js";
 import { LocalePicker } from "./LocalePicker/index.js";
 import { SignedInUser } from "./SignedInUser.js";
 import { SystemHealthBadge } from "./SystemHealthBadge.js";
-import { availabilityPath } from "./availability/availability-address.js";
+import { availabilityPath, readExplainAddress } from "./availability/availability-address.js";
 import { OnlinePausedPill } from "./availability/OnlinePausedPill.js";
 import { ChatScopePopover } from "./chat/ChatScopePopover.js";
 import { hospitalityToolSkeleton } from "./chat/chatToolSkeleton.js";
@@ -112,6 +112,7 @@ export const ROUTE_LABEL_KEYS = {
   chat: "layout.routes.chat",
   // The children of `availability`. A key with a slash names a segment under that parent, where
   // the segment alone does not say what the page is; `*` stands for an id.
+  "help/availability": "availabilityHub.guide.title",
   "availability/hours": "availabilityHub.routes.regularHours",
   "availability/schedules": "availabilityV2.routes.schedules",
   "availability/exceptions": "availabilityV2.routes.exceptions",
@@ -560,6 +561,9 @@ function DashboardLayoutInner() {
     const sectionLabel = sectionLabelForSegment(sections, segments[0]!);
     if (sectionLabel) items.push({ label: sectionLabel });
 
+    const { date, partySize } = readExplainAddress(location);
+    const explained = { partySize, ...(date ? { date } : {}) };
+
     // Build intermediate + final crumbs
     let accumulated = "";
     for (let i = 0; i < segments.length; i++) {
@@ -574,9 +578,21 @@ function DashboardLayoutInner() {
       if (isLast || NON_ROUTE_CRUMB_SEGMENTS.has(segments[i]!)) {
         items.push({ label });
       } else {
-        const target = accumulated;
+        // The walk replays one day and party, so its way back returns to them.
+        const target =
+          accumulated === availabilityPath({ view: "explain" })
+            ? availabilityPath({ view: "explain", ...explained })
+            : accumulated;
         items.push({ label, onClick: () => navigate(target) });
       }
+    }
+
+    // The guide explains the hub, and "/help" has no page of its own, so its way back is the hub.
+    if (segments.join("/") === "help/availability") {
+      items.splice(-2, 1, {
+        label: t("layout.routes.availability"),
+        onClick: () => navigate(availabilityPath({ view: "hub" })),
+      });
     }
 
     // The hub is the section and, as its own page, Overview: one crumb per route level.
@@ -587,7 +603,7 @@ function DashboardLayoutInner() {
     }
 
     return items;
-  }, [location.pathname, navigate, t, recordLabel, sections]);
+  }, [location, navigate, t, recordLabel, sections]);
 
   // Render-time gate: decide before painting any dashboard chrome, instead of
   // in a post-commit effect (#3889). All hooks above must still run

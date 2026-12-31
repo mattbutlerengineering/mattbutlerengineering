@@ -78,6 +78,7 @@ async function mockManageFlow(page: Page, raceLost: boolean): Promise<ChangeMock
             name: "E2E Test Bistro",
             slug: "e2e-test-bistro",
             ianaTimezone: "America/New_York",
+            maxPartySizeChange: 1,
           },
         },
       }),
@@ -169,6 +170,31 @@ test.describe("Guest change booking", () => {
     expect(mocks.patchBodies[0]).toMatchObject({ holdId: HOLD_ID });
     expect(mocks.patchSessionIds).toEqual([SESSION_ID]);
     expect(mocks.holdReleases).toHaveLength(0);
+  });
+
+  test("on a phone the next step is pinned only while it can be used (#15400)", async ({
+    directEntryPage,
+  }) => {
+    await directEntryPage.setViewportSize({ width: 390, height: 600 });
+    await mockManageFlow(directEntryPage, false);
+    await directEntryPage.goto(`reservations/manage?token=${MANAGE_TOKEN}`);
+    await directEntryPage.getByRole("button", { name: "Change booking" }).click();
+    const dialog = directEntryPage.getByRole("dialog", { name: "Change your booking" });
+    const findTimes = dialog.getByRole("button", { name: "Find Available Times" });
+    await expect(findTimes).toBeInViewport({ ratio: 1 });
+
+    // Past the venue's cap it is disabled, and a disabled button lets a tap through to whatever it
+    // covers, so it goes back to its own place below the party sizes.
+    const lastSize = dialog
+      .getByRole("group", { name: /party size/i })
+      .getByRole("button")
+      .last();
+    await lastSize.click();
+    await expect(findTimes).toBeDisabled();
+    await dialog.getByRole("button", { name: "Next month" }).scrollIntoViewIfNeeded();
+    const button = await findTimes.boundingBox();
+    const size = await lastSize.boundingBox();
+    expect(button!.y).toBeGreaterThan(size!.y + size!.height);
   });
 
   test("race lost: the original booking stays and the hold is released on close", async ({

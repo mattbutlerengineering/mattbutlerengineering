@@ -291,6 +291,11 @@ function ProposalPageContent() {
                 {data.venue.address ? (
                   <VenueLocation venueName={data.venue.name} address={data.venue.address} />
                 ) : null}
+                {data.venue.phone ? (
+                  <a className={styles.call} href={`tel:${data.venue.phone}`}>
+                    {t("manageReservation.call", { venue: data.venue.name })}
+                  </a>
+                ) : null}
               </Stack>
             </Card>
 

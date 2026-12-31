@@ -20,7 +20,7 @@ Mounted at `/availability` ([routes](../../../apps/hospitality/src/main.tsx)), b
 - **Hub**: `/availability` (Today line, Close/Pause, date check, 5 rows in winning order).
 - **Editors**: `/schedules` (Manager), `/exceptions`, `/blocks` (Host read-only).
 - **Views**: `/calendar`, `/booking-rules`, `/history`, `/explain`, `/explain/walk`, `/floor-plans` (Manager).
-- **Redirects**: `/hours`, `/seasonal*` → `/schedules` (`compare` → `?view=compare`); `/special-dates` → `/exceptions`; `/closures` → `/blocks`; `/map` → `/availability`; `?tab=`, `?action=addSchedule`, `?closeSection=` preserve `from=setup`.
+- **Redirects**: `/hours`, `/seasonal*` → `/schedules` (`compare` → `?view=compare`); `/special-dates` → `/exceptions`; `/closures` → `/blocks`; `/map` → `/availability`; `?tab=`, `?action=addSchedule` and `?closeSection=` go to the page that took over the job. An old `from=setup` is ignored.
 - **API**: reads require venue membership; writes (`putConfigV2`, `previewAvailabilityV2`, holiday `set`/`clear`) require Manager ([config](../../../services/reservations/src/routes/availability-config.ts), [holidays](../../../services/reservations/src/routes/holiday-decisions.ts)).
 
 ## Invariants & Tests

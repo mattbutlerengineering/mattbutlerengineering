@@ -1,7 +1,3 @@
-.panel {
-  margin-block-start: var(--rialto-space-lg);
-}
-
 .form {
   display: grid;
   grid-template-columns: 1fr 1fr auto;

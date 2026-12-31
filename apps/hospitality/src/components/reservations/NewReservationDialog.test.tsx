@@ -40,6 +40,12 @@ vi.mock("../../hooks/useStaffTonight.js", () => ({
   useStaffTonight: () => ({ serviceDate: null, rules: [], waitlistClosed: false }),
 }));
 
+// The dialog reads the bookings of whichever date it is set to.
+const bookingsByDate = vi.hoisted(() => new Map<string, unknown[]>());
+vi.mock("../../hooks/useReservations.js", () => ({
+  useReservations: ({ date }: { date: string }) => ({ data: bookingsByDate.get(date) ?? [] }),
+}));
+
 const idleLookup: UseGuestLookupResult = {
   rows: [],
   hasMore: false,
@@ -120,6 +126,7 @@ describe("NewReservationDialog", () => {
     mockUseGuestLookup.mockReset();
     mockUseGuestLookup.mockReturnValue(idleLookup);
     usualTable.current = null;
+    bookingsByDate.clear();
   });
 
   function fillRequiredFields() {
@@ -717,23 +724,20 @@ describe("NewReservationDialog", () => {
       );
     });
 
-    it("excludes tables conflicting with existing reservations at the selected time", () => {
-      render(
-        <NewReservationDialog
-          {...defaultProps}
-          reservations={[
-            {
-              id: "r-booked",
-              date: "2026-04-10",
-              startTime: new Date("2026-04-10T18:30:00").toISOString(),
-              endTime: new Date("2026-04-10T20:00:00").toISOString(),
-              partySize: 2,
-              status: "CONFIRMED",
-              tableId: "table-1",
-            } as never,
-          ]}
-        />
-      );
+    it("excludes tables booked at the selected time on the date in the dialog", () => {
+      bookingsByDate.set("2026-04-17", [
+        {
+          id: "r-booked",
+          date: "2026-04-17",
+          startTime: new Date("2026-04-17T18:30:00").toISOString(),
+          endTime: new Date("2026-04-17T20:00:00").toISOString(),
+          partySize: 2,
+          status: "CONFIRMED",
+          tableId: "table-1",
+        },
+      ]);
+      render(<NewReservationDialog {...defaultProps} />);
+      fireEvent.change(screen.getByLabelText(/^date/i), { target: { value: "2026-04-17" } });
       fireEvent.change(screen.getByLabelText(/start time/i), { target: { value: "18:30" } });
 
       const strip = screen.getByTestId("suggested-tables");

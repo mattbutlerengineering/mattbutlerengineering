@@ -23,7 +23,12 @@ import { registerEndpoint } from "@mbe/service-bootstrap";
 import { validateDateString } from "@mbe/database";
 import type { CancellationFeeResult } from "@mbe/cancellation-policy";
 import type { Deposit } from "../generated/prisma/index.js";
-import { evaluateCancellationFee, feeAfterRefunds } from "../services/cancellation-policy.js";
+import {
+  evaluateCancellationFee,
+  feeAfterRefunds,
+  unsentRefundFee,
+  keptDepositFee,
+} from "../services/cancellation-policy.js";
 import { partyCame } from "../services/party-came.js";
 import {
   DuplicateGuestAgentConfirmNonceError,
@@ -136,20 +141,10 @@ function quoteCancellation(
   came: boolean,
   startTime: Date
 ): CancellationFeeResult {
-  // A late fee whose refund never went out: cancelling again sends the saved amount. A visit that
-  // paid its upgrade fee has the same status, and nothing left to send.
-  if (
-    deposit?.status === "partial_refunded" &&
-    !deposit.upgradeFeeChargedCents &&
-    deposit.refundAmountCents !== null
-  ) {
-    return {
-      feeType: "late",
-      feeAmountCents: deposit.amountCents - deposit.refundAmountCents,
-      refundAmountCents: deposit.refundAmountCents,
-      depositAction: "refund_partial",
-    };
-  }
+  const unsent = deposit && unsentRefundFee(deposit);
+  if (unsent) return unsent;
+  const kept = deposit && keptDepositFee(deposit);
+  if (kept) return kept;
   const isLive = deposit?.status === "held" || deposit?.status === "applied";
   if (!isLive || came) return evaluateCancellationFee(null, startTime, new Date());
   const fee = evaluateCancellationFee(
