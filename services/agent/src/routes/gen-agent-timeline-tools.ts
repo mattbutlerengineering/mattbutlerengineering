@@ -20,7 +20,7 @@ import { runWrite, type WriteSteps } from "./gen-write-outcome.js";
  */
 
 /** The timeline's cancel reasons (`CancelReservationDialog`). */
-const CANCEL_REASONS = ["guest_cancelled", "no_show", "restaurant_cancelled", "other"] as const;
+const CANCEL_REASONS = ["guest_cancelled", "restaurant_cancelled", "other"] as const;
 /** Bookings still waiting for their party. */
 const SEATABLE_STATUSES: ReadonlySet<string> = new Set(["PENDING", "CONFIRMED"]);
 /** The reservations API's page-size ceiling; a venue's tables fit in one page. */

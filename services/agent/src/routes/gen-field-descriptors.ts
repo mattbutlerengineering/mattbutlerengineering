@@ -26,7 +26,6 @@ export interface ProposalContext {
 
 const CANCEL_REASON_OPTIONS = {
   guest_cancelled: "Guest cancelled",
-  no_show: "No-show",
   restaurant_cancelled: "Restaurant cancelled",
   other: "Other",
 } as const;

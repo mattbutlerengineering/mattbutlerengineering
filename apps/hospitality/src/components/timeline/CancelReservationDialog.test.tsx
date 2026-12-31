@@ -171,7 +171,7 @@ describe("CancelReservationDialog", () => {
 
     const listbox = screen.getByRole("listbox");
     expect(within(listbox).getByText("Guest Cancelled")).toBeDefined();
-    expect(within(listbox).getByText("No Show")).toBeDefined();
+    expect(within(listbox).queryByText("No Show")).toBeNull();
     expect(within(listbox).getByText("Restaurant Cancelled")).toBeDefined();
     expect(within(listbox).getByText("Other")).toBeDefined();
   });
@@ -188,10 +188,10 @@ describe("CancelReservationDialog", () => {
     const trigger = screen.getByRole("combobox", { name: /reason/i });
     fireEvent.click(trigger);
 
-    const option = screen.getByRole("option", { name: "No Show" });
+    const option = screen.getByRole("option", { name: "Restaurant Cancelled" });
     fireEvent.click(option);
 
-    expect(trigger).toHaveTextContent("No Show");
+    expect(trigger).toHaveTextContent("Restaurant Cancelled");
   });
 
   it("should allow entering a note", () => {
@@ -216,16 +216,16 @@ describe("CancelReservationDialog", () => {
     // Select reason
     const trigger = screen.getByRole("combobox", { name: /reason/i });
     fireEvent.click(trigger);
-    const option = screen.getByRole("option", { name: "No Show" });
+    const option = screen.getByRole("option", { name: "Restaurant Cancelled" });
     fireEvent.click(option);
 
     const textarea = screen.getByLabelText(/note/i);
-    fireEvent.change(textarea, { target: { value: "Guest never arrived" } });
+    fireEvent.change(textarea, { target: { value: "Private buyout" } });
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel Reservation" }));
 
     await waitFor(() => {
-      expect(onConfirm).toHaveBeenCalledWith("no_show", "Guest never arrived");
+      expect(onConfirm).toHaveBeenCalledWith("restaurant_cancelled", "Private buyout");
     });
   });
 
@@ -422,9 +422,9 @@ describe("CancelReservationDialog", () => {
       const onConfirm = vi.fn().mockRejectedValue(failure);
       render(<CancelReservationDialog {...defaultProps} onConfirm={onConfirm} />);
       fireEvent.click(screen.getByRole("combobox", { name: /reason/i }));
-      fireEvent.click(screen.getByRole("option", { name: "No Show" }));
+      fireEvent.click(screen.getByRole("option", { name: "Restaurant Cancelled" }));
       fireEvent.change(screen.getByLabelText(/note/i), {
-        target: { value: "Guest never arrived" },
+        target: { value: "Private buyout" },
       });
 
       fireEvent.click(screen.getByRole("button", { name: "Cancel Reservation" }));
@@ -433,10 +433,10 @@ describe("CancelReservationDialog", () => {
       expect(screen.getByRole("button", { name: "Cancel Reservation" })).not.toBeDisabled();
       expect(screen.queryByText("Cancelling…")).toBeNull();
       expect(screen.getByRole("button", { name: "Keep Reservation" })).not.toBeDisabled();
-      expect(screen.getByRole("combobox", { name: /reason/i })).toHaveTextContent("No Show");
-      expect((screen.getByLabelText(/note/i) as HTMLTextAreaElement).value).toBe(
-        "Guest never arrived"
+      expect(screen.getByRole("combobox", { name: /reason/i })).toHaveTextContent(
+        "Restaurant Cancelled"
       );
+      expect((screen.getByLabelText(/note/i) as HTMLTextAreaElement).value).toBe("Private buyout");
     });
 
     it("leaves focus on Cancel Reservation after the failure, so pressing again is the retry", async () => {
