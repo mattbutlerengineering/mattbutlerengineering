@@ -5,7 +5,7 @@
 }
 
 .mbe-shell-failure {
-  padding: 2rem;
+  padding: var(--rialto-space-xl, 2rem);
   text-align: center;
-  font-family: system-ui, sans-serif;
+  font-family: var(--rialto-font-sans, system-ui, sans-serif);
 }

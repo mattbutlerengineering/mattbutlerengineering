@@ -28,8 +28,8 @@
 .matrix td {
   padding: var(--rialto-space-sm);
   border-bottom: 1px solid var(--rialto-border);
-  border-right: 1px solid var(--rialto-border);
-  text-align: left;
+  border-inline-end: 1px solid var(--rialto-border);
+  text-align: start;
   vertical-align: top;
 }
 

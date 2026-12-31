@@ -24,7 +24,7 @@
   height: 0.5rem;
   border-radius: var(--rialto-radius-round);
   background: var(--rialto-warning);
-  animation: offline-banner-pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  animation: offline-banner-pulse 1.5s var(--rialto-ease-smooth) infinite;
 }
 
 @keyframes offline-banner-pulse {

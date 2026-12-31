@@ -11,7 +11,7 @@
   cursor: pointer;
   transition: box-shadow var(--rialto-duration-standard) ease;
   border-top: none;
-  border-right: none;
+  border-inline-end: none;
   border-bottom: none;
   /* The on-surface text token, never a status tint (#10036): tinted text on its own tinted
      background read 2.1-4.2:1. The status signal lives in the border and the background. */

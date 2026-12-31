@@ -12,7 +12,7 @@
   position: absolute;
   inset-block-start: var(--rialto-space-sm);
   inset-inline-end: var(--rialto-space-sm);
-  z-index: 1;
+  z-index: var(--rialto-z-local);
 }
 
 /* Viewport toolbar — always visible when content exists */
@@ -38,7 +38,7 @@
 /* Viewport frame constrains width and centers content */
 .viewportFrame {
   margin-inline: auto;
-  transition: max-inline-size 300ms var(--rialto-ease-smooth);
+  transition: max-inline-size var(--rialto-duration-slow) var(--rialto-ease-smooth);
   inline-size: 100%;
 }
 

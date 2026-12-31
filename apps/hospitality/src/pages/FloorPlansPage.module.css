@@ -100,7 +100,7 @@
   gap: var(--rialto-space-sm);
   position: absolute;
   top: var(--rialto-space-sm);
-  right: var(--rialto-space-sm);
+  inset-inline-end: var(--rialto-space-sm);
   opacity: 0;
   transition: opacity var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
