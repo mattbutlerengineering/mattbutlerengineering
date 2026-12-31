@@ -47,7 +47,7 @@
 .stationName {
   font-family: var(--rialto-font-display);
   font-size: var(--rialto-text-sm);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   letter-spacing: var(--rialto-tracking-tight);
   color: var(--rialto-text-primary);
   text-transform: uppercase;
@@ -87,7 +87,7 @@
   margin-inline-start: var(--rialto-space-lg);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .panel {
     padding: var(--rialto-space-md);
   }

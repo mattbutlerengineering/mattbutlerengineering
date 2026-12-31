@@ -6,9 +6,9 @@ const read = (file: string) => readFileSync(resolve(__dirname, file), "utf8");
 
 // The ACMM trend chart sat directly under the stat cards, borders touching (#14212).
 describe("ACMM trend chart spacing", () => {
-  it("opens the same 1.5rem gap Queue Efficiency uses", () => {
+  it("opens the same large spacing gap Queue Efficiency uses", () => {
     const rule = /\.acmmTrend \{([^}]*)\}/.exec(read("AiHealthPage.module.css"))?.[1];
-    expect(rule).toContain("margin-block-start: 1.5rem");
+    expect(rule).toContain("margin-block-start: var(--rialto-space-lg)");
   });
 
   it("wraps the ACMM trend chart in that class", () => {
