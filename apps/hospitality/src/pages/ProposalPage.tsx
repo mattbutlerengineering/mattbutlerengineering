@@ -481,6 +481,11 @@ function ProposalOutcome({
               />
             ) : null}
           </dl>
+          {data.depositCents > 0 && data.cancellation ? (
+            <Text variant="caption" color="secondary">
+              {depositTerms(data.depositCents, data.cancellation, money, t)}
+            </Text>
+          ) : null}
         </Stack>
       </Card>
     );

@@ -1,4 +1,5 @@
 import { UnrecoverableError } from "bullmq";
+import { describeCancellationPolicy } from "@mbe/cancellation-policy";
 import { resolveGuestNoticeLocale } from "@mbe/types";
 import type { Prisma } from "../generated/prisma/index.js";
 import type { BigTableEmailPayload, JOB_TYPES } from "../jobs/job-types.js";
@@ -15,6 +16,11 @@ import { InvalidRecipientError } from "../notifications/provider-rejected-error.
 import { toVenueLocalTime } from "../notifications/venue-time.js";
 import { bigTableJobId, queueEventThankYou } from "./big-table-jobs.js";
 import { venueAddressLine } from "./night-of-venue.js";
+import {
+  acceptedTermsOf,
+  readAcceptedTerms,
+  type AcceptedEventTerms,
+} from "./accepted-event-terms.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 
@@ -144,8 +150,29 @@ async function compose({
       startTime: start?.time ?? null,
       venueAddress: venueAddressLine(venue.settings),
       deposit: money(proposal.depositCents, venue.currencyCode, proposal.request.locale),
+      depositTerms: depositTermsOf(
+        readAcceptedTerms(proposal.acceptedTerms) ?? acceptedTermsOf(venue),
+        proposal.depositCents,
+        (cents) => money(cents, venue.currencyCode, proposal.request.locale)
+      ),
     });
   });
+}
+
+/** The same free-or-window reading the proposal page gives (`ProposalPage.depositTerms`). */
+function depositTermsOf(
+  terms: AcceptedEventTerms,
+  depositCents: number,
+  format: (cents: number) => string | null
+): { freeHours: number; lateFee: string } | null {
+  const d = describeCancellationPolicy({
+    depositAmountCents: depositCents,
+    freeCancellationHours: terms.freeCancellationHours,
+    lateCancellationFeePercent: terms.lateCancellationFeePercent,
+    noShowFeePercent: 100,
+  });
+  if (d.kind === "no-fees" || d.freeHours === 0 || d.lateFeeAmountCents === 0) return null;
+  return { freeHours: d.freeHours, lateFee: format(d.lateFeeAmountCents) ?? "" };
 }
 
 export function createBigTableEmailJobs(mailer: BigTableMailer): BigTableEmailJobs {

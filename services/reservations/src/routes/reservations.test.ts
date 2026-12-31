@@ -108,7 +108,12 @@ vi.mock("../services/database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
   return createMockDatabaseService({
     // No table history: nobody has sat down and left.
-    prisma: { tableEvent: { findMany: vi.fn(async () => []) } },
+    prisma: {
+      tableEvent: { findMany: vi.fn(async () => []) },
+      // An ordinary booking: no event, so no accepted terms.
+      reservation: { findUnique: vi.fn(async () => ({ eventId: null })) },
+      eventProposal: { findFirst: vi.fn(async () => null) },
+    },
   });
 });
 
