@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { ActivityDetail, ActivityItem } from "@mbe/types";
+import { ActivityQuerySchema, type ActivityDetail, type ActivityItem } from "@mbe/types";
 import esMX from "../i18n/catalogs/es-MX.json";
 import { localeRuntime } from "../i18n/runtime.js";
 import { activitySearchCodes, activitySummary } from "./activity-summary.js";
@@ -112,6 +112,19 @@ describe("activitySearchCodes", () => {
     expect(codes("no-show")).toEqual(["reservation:no_show"]);
     expect(codes("authorized")).toEqual(["deposit:held"]);
     expect(codes("have arrived")).toEqual(["signal:arrived"]);
+  });
+
+  it("names the actor shown on an entry with no name (#15472)", () => {
+    expect(codes("staff")).toEqual(["actor:staff"]);
+    expect(codes("system")).toEqual(["actor:system"]);
+    expect(codes("guest")).toContain("actor:guest");
+  });
+
+  it("keeps a one-letter search inside what the API accepts", () => {
+    for (const letter of "aeiost") {
+      const shown = activitySearchCodes(letter, localeRuntime.i18n.t);
+      expect(ActivityQuerySchema.safeParse({ shown }).success).toBe(true);
+    }
   });
 
   it("names nothing for a table or a person", () => {
