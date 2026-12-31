@@ -4,7 +4,7 @@ import { pickBookingDate } from "./booking-date.js";
 import { localDay } from "./local-day.js";
 
 /**
- * Multi-Venue All venues (#13705): the `/group` portfolio, drilling into one venue's
+ * All venues (#13705): the `/group` portfolio, drilling into one venue's
  * host stand, and the sister-venue overflow handoff in the Booking Widget. Each journey runs at
  * desktop width and on a 375px phone, where nothing may scroll sideways.
  */

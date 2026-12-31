@@ -89,7 +89,7 @@ test.describe("Gate walkthrough", () => {
     await mockedPage.goto(WALK);
 
     await expect(
-      mockedPage.getByRole("heading", { level: 1, name: "Walk a request through the gates" })
+      mockedPage.getByRole("heading", { level: 1, name: "Walk a request" })
     ).toBeVisible();
     await expect(
       mockedPage.getByText(
