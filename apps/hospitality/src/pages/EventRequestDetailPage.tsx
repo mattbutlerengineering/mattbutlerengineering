@@ -281,7 +281,7 @@ export function EventRequestDetailPage() {
   const { focusAfter } = useFocusAfter();
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
   const { data, isLoading, error, refetch } = useEventRequest({ venueId: selectedVenueId, id });
-  useRecordCrumb(data?.guestName ?? null);
+  useRecordCrumb(blocksPage(error, data) ? null : (data?.guestName ?? null));
   const proposalsQuery = useEventProposals({ venueId: selectedVenueId, requestId: id });
 
   const failure = error ? describeApiError(error) : null;
