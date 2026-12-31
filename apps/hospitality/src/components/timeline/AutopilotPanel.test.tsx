@@ -123,7 +123,7 @@ describe("AutopilotPanel", () => {
     setup([reseat, offer], reseat.id);
     fireEvent.click(screen.getByRole("button", { name: /Autopilot/ }));
     const busy = screen.getByRole("button", { name: "Approve the suggestion for Ana" });
-    expect(busy.hasAttribute("disabled")).toBe(true);
+    expect(busy.getAttribute("aria-disabled")).toBe("true");
     expect(busy.getAttribute("aria-busy")).toBe("true");
     // Another move can still not be double-applied: the whole row set waits for the one in flight.
     expect(

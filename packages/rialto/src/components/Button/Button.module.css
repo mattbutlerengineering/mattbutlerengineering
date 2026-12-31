@@ -130,13 +130,19 @@
   box-shadow: none;
 }
 
+/* A focusable disabled Button still shows where focus is. */
+.button[aria-disabled="true"]:focus-visible {
+  outline: var(--rialto-focus-ring-width) solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}
+
 /* aria-disabled Buttons look disabled but must still receive the press
    (e.g. a refused Save focuses its problem field) — #10019. */
 .button:disabled {
   pointer-events: none;
 }
 
-.isLoading {
+.button.isLoading {
   cursor: wait;
   opacity: 0.9;
 }
