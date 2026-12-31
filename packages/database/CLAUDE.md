@@ -21,7 +21,7 @@ import { PrismaClient } from "@prisma/client";
 const db = createDatabase<PrismaClient>(PrismaClient);
 ```
 
-`createDatabase` accepts a PrismaClient constructor and an optional `DATABASE_URL`. It creates a `pg.Pool` with `PRISMA_CONNECTION_LIMIT` (default 3: three services share the pooler's connection limit, so leave headroom for rolling deploys and migration jobs, #9963), `idleTimeoutMillis: 10_000` and `connectionTimeoutMillis: 5_000` (a checkout fails instead of waiting forever), wraps the Prisma client with query monitoring, and returns:
+`createDatabase` accepts a PrismaClient constructor and an optional `DATABASE_URL`. It creates a `pg.Pool` with `PRISMA_CONNECTION_LIMIT` (default 3: three services share the pooler's connection limit, so leave headroom for rolling deploys and migration jobs, #9963), `idleTimeoutMillis: 10_000` and `connectionTimeoutMillis: 5_000` (a checkout fails instead of waiting forever; a transaction waits as long, #15437), wraps the Prisma client with query monitoring, and returns:
 
 | Export              | Type                   | Purpose                                  |
 | ------------------- | ---------------------- | ---------------------------------------- |
