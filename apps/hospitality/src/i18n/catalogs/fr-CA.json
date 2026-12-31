@@ -1377,6 +1377,7 @@
       "cancelling": "Annulation…",
       "fee": {
         "none": "Aucuns frais d'annulation — remboursement complet de {{refund}}",
+        "noneRemaining": "Aucuns frais d'annulation — remboursement du solde de {{refund}}",
         "late": "Frais d'annulation tardive : {{fee}} — remboursement de {{refund}}",
         "noshow": "Frais de non-présentation : {{fee}} retenus — remboursement de {{refund}}"
       }

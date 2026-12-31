@@ -11,4 +11,8 @@
  * remains in services/deposit.ts.
  */
 export type { CancellationPolicy } from "@mbe/cancellation-policy";
-export { evaluateCancellationFee, formatCancellationTerms } from "@mbe/cancellation-policy";
+export {
+  evaluateCancellationFee,
+  feeAfterRefunds,
+  formatCancellationTerms,
+} from "@mbe/cancellation-policy";

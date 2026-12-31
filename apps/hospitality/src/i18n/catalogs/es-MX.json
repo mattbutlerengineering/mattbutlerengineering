@@ -1377,6 +1377,7 @@
       "cancelling": "Cancelando…",
       "fee": {
         "none": "Sin cargo por cancelación — reembolso total de {{refund}}",
+        "noneRemaining": "Sin cargo por cancelación — reembolso de los {{refund}} restantes",
         "late": "Cargo por cancelación tardía: {{fee}} — reembolso de {{refund}}",
         "noshow": "Cargo por inasistencia: {{fee}} retenido — reembolso de {{refund}}"
       }

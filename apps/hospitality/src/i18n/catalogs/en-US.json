@@ -1345,6 +1345,7 @@
       "cancelling": "Cancelling…",
       "fee": {
         "none": "No cancellation fee — full refund of {{refund}}",
+        "noneRemaining": "No cancellation fee — refund of the remaining {{refund}}",
         "late": "Late cancellation fee: {{fee}} — refund {{refund}}",
         "noshow": "No-show fee: {{fee}} forfeited — refund {{refund}}"
       }
