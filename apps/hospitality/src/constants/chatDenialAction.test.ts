@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { describeChatDenial } from "./chatDenialAction.js";
+import { chatNavigationPath } from "./chatNavigationPath.js";
 
 describe("describeChatDenial (#13632)", () => {
   const t = (key: string) => `t:${key}`;
@@ -36,6 +37,15 @@ describe("describeChatDenial (#13632)", () => {
       },
       allowHandoff: true,
     });
+  });
+
+  it("sends a refused recovery reply to the Recovery Desk tab (#15369)", () => {
+    const { primaryAction } = describeChatDenial(
+      { toolName: "send_recovery_reply", reason: "denied" },
+      t
+    );
+    expect(primaryAction?.label).toBe("t:chat.denial.openRecovery");
+    expect(chatNavigationPath(primaryAction!.target!)).toBe("/guests?tab=recovery");
   });
 
   it("still offers manager handoff for unknown tool names", () => {

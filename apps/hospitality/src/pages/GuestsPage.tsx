@@ -395,8 +395,6 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
             </Stack>
           )}
         </div>
-
-        <RegularsClubPanel />
       </>
     );
 
@@ -433,6 +431,13 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
           },
         ]}
       />
+      {/* Hidden, not unmounted, off its tab: a half-typed invite and its error stay (#15369). */}
+      <div
+        className={styles.regularsClub}
+        hidden={tab !== "guests" || (isLoading && guests.length === 0)}
+      >
+        <RegularsClubPanel key={selectedVenueId} />
+      </div>
 
       <GuestDrawer
         guest={selectedGuest}

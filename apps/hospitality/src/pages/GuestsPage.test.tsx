@@ -81,7 +81,11 @@ vi.mock("../components/crm/GuestExportButton.js", () => ({
 }));
 
 vi.mock("../components/crm/RegularsClubPanel.js", () => ({
-  RegularsClubPanel: () => <div data-testid="regulars-club" />,
+  RegularsClubPanel: () => (
+    <div data-testid="regulars-club">
+      <input aria-label="Invite name" />
+    </div>
+  ),
 }));
 
 vi.mock("../components/recovery/RecoveryInbox.js", () => ({
@@ -455,6 +459,33 @@ describe("GuestsPage", () => {
     const panel = within(screen.getByRole("tabpanel"));
     expect(panel.getByTestId("recovery-inbox")).toBeInTheDocument();
     expect(panel.queryByText("John Doe")).toBeNull();
+  });
+
+  it("keeps a half-typed Regulars Club invite while the Recovery Desk is open (#15369)", () => {
+    renderPage({ guests: [makeGuest()] });
+    fireEvent.change(screen.getByLabelText("Invite name"), { target: { value: "Ana" } });
+
+    fireEvent.click(screen.getByRole("tab", { name: /Recovery Desk/ }));
+    expect(screen.getByTestId("regulars-club")).not.toBeVisible();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Guests" }));
+    expect(screen.getByLabelText("Invite name")).toBeVisible();
+    expect(screen.getByLabelText("Invite name")).toHaveValue("Ana");
+  });
+
+  it("starts the Regulars Club afresh for another venue, so a late error stays with its own (#15369)", () => {
+    const { rerender } = renderPage({ guests: [makeGuest()] });
+    fireEvent.change(screen.getByLabelText("Invite name"), { target: { value: "Ana" } });
+
+    vi.mocked(useVenue).mockReturnValue(makeVenueContext({ selectedVenueId: "v2" }));
+    rerender(<GuestsPage _useGuestDirectory={() => makeDirectoryResult()} />);
+
+    expect(screen.getByLabelText("Invite name")).toHaveValue("");
+  });
+
+  it("holds the Regulars Club back until the directory has loaded", () => {
+    renderPage({ isLoading: true, guests: [] });
+    expect(screen.getByTestId("regulars-club")).not.toBeVisible();
   });
 
   it("opens the Recovery Desk from a link without waiting for the directory", () => {

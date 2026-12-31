@@ -3052,6 +3052,7 @@
     "denial": {
       "openTimeline": "Abrir línea de tiempo",
       "openGuests": "Abrir clientes",
+      "openRecovery": "Abrir mesa de recuperación",
       "openWaitlist": "Abrir lista de espera",
       "openMenus": "Abrir menús",
       "openSettings": "Abrir configuración",
