@@ -42,6 +42,13 @@ test.describe("Booking Widget — mobile target sizes (#4981)", () => {
     const findTimes = directEntryPage.getByRole("button", { name: "Find Available Times" });
     await expect(findTimes).toBeInViewport({ ratio: 1 });
 
+    // Pinned, it still shows where the keyboard is.
+    const shadow = () => findTimes.evaluate((el) => getComputedStyle(el).boxShadow);
+    const atRest = await shadow();
+    await directEntryPage.keyboard.press("Tab");
+    await findTimes.focus();
+    await expect.poll(shadow).not.toBe(atRest);
+
     // Reached by keyboard, a control scrolls clear of the pinned button.
     const partySizes = directEntryPage.getByRole("group", { name: /party size/i });
     const last = partySizes.getByRole("button").last();

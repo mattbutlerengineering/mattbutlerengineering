@@ -116,8 +116,9 @@ button.ctaButton {
 /* On a phone the calendar and party sizes fill the first screen, so the next step stays pinned
    under them until its own place scrolls in (#15400). */
 @media (max-width: 639px) {
-  /* Only while it can be used: a disabled button lets a tap through to what it covers. */
-  button.ctaButton:enabled {
+  /* Only while it can be used: a disabled button lets a tap through to what it covers.
+     :where adds no specificity, so Button's own focus and hover shadows still win. */
+  button.ctaButton:where(:enabled) {
     position: sticky;
     inset-block-end: var(--concierge-clearance, var(--rialto-space-xs));
     z-index: var(--rialto-z-local);
