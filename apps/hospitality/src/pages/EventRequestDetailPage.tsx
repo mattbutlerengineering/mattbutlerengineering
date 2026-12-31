@@ -23,6 +23,7 @@ import type {
 import { useRecordCrumb } from "../components/availability/record-crumb.js";
 import { ProposalBuilder } from "../components/events/ProposalBuilder.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { useVenue } from "../contexts/VenueContext.js";
 import {
@@ -295,7 +296,7 @@ export function EventRequestDetailPage() {
   );
   if (blocksPage(error, data)) {
     return (
-      <div className={styles.page}>
+      <PageBody>
         {isNotFound(error) ? (
           <Text variant="body" color="secondary">
             {t("events.detail.notFound")}
@@ -303,17 +304,17 @@ export function EventRequestDetailPage() {
         ) : (
           loadBanner
         )}
-      </div>
+      </PageBody>
     );
   }
 
   if (isLoading || !data) {
     return (
-      <div className={styles.page}>
+      <PageBody>
         <SkeletonGroup>
           <Skeleton variant="card" width="100%" height={160} />
         </SkeletonGroup>
-      </div>
+      </PageBody>
     );
   }
 
@@ -388,7 +389,7 @@ function EventRequestDetailContent({
   };
 
   return (
-    <div className={styles.page}>
+    <>
       <PageHeader
         title={data.guestName}
         aside={
@@ -411,82 +412,84 @@ function EventRequestDetailContent({
           </>
         }
       />
-      {loadBanner}
-      <Fields request={data} />
-      {proposalsError ? (
-        <ErrorRetryBanner
-          title={t("events.detail.proposalsLoadFailed")}
-          error={describeApiError(proposalsError, t).detail}
-          onRetry={onRetryProposals}
-        />
-      ) : null}
-      {selectedVenueId ? (
-        <ProposalsSection
-          proposals={proposals}
-          requestId={data.id}
-          venueId={selectedVenueId}
-          sentLinks={sentLinks}
-          showLinkInput={!building}
-          onLinkMinted={(proposalId, link) =>
-            setSentLinks((prev) => ({ ...prev, [proposalId]: link }))
+      <PageBody>
+        {loadBanner}
+        <Fields request={data} />
+        {proposalsError ? (
+          <ErrorRetryBanner
+            title={t("events.detail.proposalsLoadFailed")}
+            error={describeApiError(proposalsError, t).detail}
+            onRetry={onRetryProposals}
+          />
+        ) : null}
+        {selectedVenueId ? (
+          <ProposalsSection
+            proposals={proposals}
+            requestId={data.id}
+            venueId={selectedVenueId}
+            sentLinks={sentLinks}
+            showLinkInput={!building}
+            onLinkMinted={(proposalId, link) =>
+              setSentLinks((prev) => ({ ...prev, [proposalId]: link }))
+            }
+          />
+        ) : null}
+        {building && !terminal && selectedVenueId ? (
+          <ProposalBuilder
+            key={data.id}
+            request={data}
+            venueId={selectedVenueId}
+            initialProposal={latestProposal}
+            onProposalSaved={handleProposalSaved}
+            onProposalSent={handleProposalSent}
+          />
+        ) : null}
+        <Dialog
+          open={confirmDecline}
+          onClose={() => {
+            if (!declineMutation.isPending) {
+              setConfirmDecline(false);
+              setDeclineError(null);
+            }
+          }}
+          title={t("events.detail.declineDialogTitle")}
+          footer={
+            <Stack direction="row" gap="sm" justify="end">
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setConfirmDecline(false);
+                  setDeclineError(null);
+                }}
+                disabled={declineMutation.isPending}
+              >
+                {t("events.detail.declineCancel")}
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => void handleConfirmDecline()}
+                disabled={declineMutation.isPending}
+              >
+                {declineMutation.isPending
+                  ? t("events.detail.declining")
+                  : t("events.detail.declineConfirm")}
+              </Button>
+            </Stack>
           }
-        />
-      ) : null}
-      {building && !terminal && selectedVenueId ? (
-        <ProposalBuilder
-          key={data.id}
-          request={data}
-          venueId={selectedVenueId}
-          initialProposal={latestProposal}
-          onProposalSaved={handleProposalSaved}
-          onProposalSent={handleProposalSent}
-        />
-      ) : null}
-      <Dialog
-        open={confirmDecline}
-        onClose={() => {
-          if (!declineMutation.isPending) {
-            setConfirmDecline(false);
-            setDeclineError(null);
-          }
-        }}
-        title={t("events.detail.declineDialogTitle")}
-        footer={
-          <Stack direction="row" gap="sm" justify="end">
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setConfirmDecline(false);
-                setDeclineError(null);
-              }}
-              disabled={declineMutation.isPending}
-            >
-              {t("events.detail.declineCancel")}
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => void handleConfirmDecline()}
-              disabled={declineMutation.isPending}
-            >
-              {declineMutation.isPending
-                ? t("events.detail.declining")
-                : t("events.detail.declineConfirm")}
-            </Button>
+        >
+          <Stack gap="sm">
+            {declineError ? (
+              <Alert variant="error" title={t("alertTitle.saveFailed")}>
+                {declineError}
+              </Alert>
+            ) : null}
+            <Text variant="body">
+              {t("events.detail.declineDialogDescription", { guest: data.guestName })}
+            </Text>
           </Stack>
-        }
-      >
-        <Stack gap="sm">
-          {declineError ? (
-            <Alert variant="error" title={t("alertTitle.saveFailed")}>
-              {declineError}
-            </Alert>
-          ) : null}
-          <Text variant="body">
-            {t("events.detail.declineDialogDescription", { guest: data.guestName })}
-          </Text>
-        </Stack>
-      </Dialog>
-    </div>
+        </Dialog>
+      </PageBody>
+    </>
   );
 }
 

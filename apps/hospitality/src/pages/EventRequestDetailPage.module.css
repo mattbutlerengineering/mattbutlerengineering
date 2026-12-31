@@ -1,10 +1,4 @@
 /* One event request: a definition list that stacks label over value at 375px. */
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--rialto-space-md);
-}
-
 .fields {
   display: grid;
   grid-template-columns: 1fr;

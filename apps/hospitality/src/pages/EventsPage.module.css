@@ -1,5 +1,4 @@
 /* Event requests inbox: pipeline bar, filter, one linked card per request, then paging. Stacks from 375px up. */
-.page,
 .body {
   display: flex;
   flex-direction: column;

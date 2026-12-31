@@ -3,7 +3,6 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: var(--rialto-space-md);
-  margin-block-end: var(--rialto-space-md);
 }
 
 @media (max-width: 639px) {

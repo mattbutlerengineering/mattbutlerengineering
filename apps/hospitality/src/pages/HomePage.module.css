@@ -3,7 +3,6 @@
 .actionsRow {
   display: flex;
   gap: var(--rialto-space-sm);
-  margin-block-end: var(--rialto-space-xl);
   flex-wrap: wrap;
 }
 
@@ -81,7 +80,6 @@
     minmax(max(min(16rem, 100%), calc((100% - var(--rialto-space-lg)) / 2 - 1px)), 1fr)
   );
   gap: var(--rialto-space-lg);
-  margin-block-start: var(--rialto-space-lg);
 }
 
 .fullWidth {
@@ -184,7 +182,6 @@
     minmax(max(6.5rem, calc((100% - 3 * var(--rialto-space-md)) / 4 - 1px)), 1fr)
   );
   gap: var(--rialto-space-md);
-  margin-block-end: var(--rialto-space-xl);
 }
 
 .skeletonStat {

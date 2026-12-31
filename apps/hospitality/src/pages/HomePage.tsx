@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useAuth } from "@mbe/auth/react";
 import { Button, NeonSign, Skeleton, SkeletonGroup, useToast } from "@mattbutlerengineering/rialto";
+import { PageBody } from "../components/PageBody";
 import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { describeApiError } from "../lib/describe-api-error.js";
@@ -258,7 +259,7 @@ export function HomePage() {
   }, [refetch]);
 
   return (
-    <div>
+    <>
       <PageHeader
         title={t("home.title")}
         description={user?.name ? t("home.welcomeNamed", { name: user.name }) : t("home.welcome")}
@@ -272,7 +273,7 @@ export function HomePage() {
         }
       />
 
-      <div data-testid="primary-content">
+      <PageBody data-testid="primary-content">
         {loadFailure && (
           <ErrorRetryBanner
             title={t("home.loadFailed")}
@@ -365,7 +366,7 @@ export function HomePage() {
             )}
           </div>
         </div>
-      </div>
-    </div>
+      </PageBody>
+    </>
   );
 }

@@ -21,6 +21,7 @@ import { takeHubReturnRow } from "../components/availability/hub-return-focus.js
 import { shownOnlinePause } from "../components/availability/close-draft.js";
 import { TodayLine } from "../components/availability/TodayLine.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { useAvailabilityHub } from "../hooks/useAvailabilityHub.js";
 import { useAvailabilityScope, type AvailabilityScope } from "../hooks/useAvailabilityScope.js";
@@ -83,7 +84,7 @@ function AvailabilityHub() {
     <HubCloseMenu openClose={scope.openClose} openPause={scope.openPause} paused={paused} />
   );
   return (
-    <div className={styles.page}>
+    <>
       <PageHeader
         title={t("availability.title")}
         description={
@@ -92,15 +93,17 @@ function AvailabilityHub() {
         aside={<div className={styles.headerAside}>{closeMenu}</div>}
         asideBesideTitle
       />
-      {showStrip && <SetupProgressStrip readiness={readiness} />}
-      {venueId ? (
-        <HubBody scope={scope} />
-      ) : (
-        <Text variant="body" color="secondary">
-          {t("availability.noVenue")}
-        </Text>
-      )}
-    </div>
+      <PageBody>
+        {showStrip && <SetupProgressStrip readiness={readiness} />}
+        {venueId ? (
+          <HubBody scope={scope} />
+        ) : (
+          <Text variant="body" color="secondary">
+            {t("availability.noVenue")}
+          </Text>
+        )}
+      </PageBody>
+    </>
   );
 }
 

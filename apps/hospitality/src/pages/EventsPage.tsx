@@ -28,6 +28,7 @@ import type {
   EventRequestSummary,
 } from "@mbe/types/schemas";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { isValidGuestEmail } from "../components/booking-widget/guest-email.js";
 import { useVenue } from "../contexts/VenueContext.js";
@@ -406,7 +407,7 @@ export function EventsPage() {
   const failure = error ? describeApiError(error) : null;
 
   return (
-    <div className={styles.page}>
+    <>
       <PageHeader
         title={t("events.title")}
         description={t("events.description")}
@@ -418,75 +419,79 @@ export function EventsPage() {
           ) : undefined
         }
       />
-      {pipeline ? <PipelineSummaryBar pipeline={pipeline} /> : null}
-      <div className={styles.filter}>
-        <Select
-          label={t("events.filter.label")}
-          options={options}
-          value={status ?? ALL}
-          onChange={(value) => {
-            setStatus(value === ALL ? undefined : (value as EventRequestStatus));
-            setPage(1);
-          }}
-        />
-      </div>
-      {failure ? (
-        <ErrorRetryBanner
-          title={t("events.loadFailed")}
-          error={failure.detail}
-          details={failure.raw}
-          onRetry={() => void refetch()}
-        />
-      ) : null}
-      {isLoading && !data ? (
-        <SkeletonGroup>
-          <Skeleton variant="card" width="100%" height={88} />
-        </SkeletonGroup>
-      ) : data && data.data.length === 0 ? (
-        <EmptyState
-          heading={t(status ? "events.empty.filteredHeading" : "events.empty.heading")}
-          description={t(status ? "events.empty.filteredDescription" : "events.empty.description")}
-        />
-      ) : (
-        data && (
-          <div className={styles.body}>
-            <ul className={styles.list}>
-              {data.data.map((request) => (
-                <RequestCard key={request.id} request={request} />
-              ))}
-            </ul>
-            {totalPages > 1 && (
-              <nav className={styles.pager} aria-label={t("events.pager.label")}>
-                <Button
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((current) => current - 1)}
-                >
-                  {t("events.pager.previous")}
-                </Button>
-                <Text variant="caption" color="secondary">
-                  {t("events.pager.position", { page: data.meta.page, total: totalPages })}
-                </Text>
-                <Button
-                  variant="secondary"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((current) => current + 1)}
-                >
-                  {t("events.pager.next")}
-                </Button>
-              </nav>
+      <PageBody>
+        {pipeline ? <PipelineSummaryBar pipeline={pipeline} /> : null}
+        <div className={styles.filter}>
+          <Select
+            label={t("events.filter.label")}
+            options={options}
+            value={status ?? ALL}
+            onChange={(value) => {
+              setStatus(value === ALL ? undefined : (value as EventRequestStatus));
+              setPage(1);
+            }}
+          />
+        </div>
+        {failure ? (
+          <ErrorRetryBanner
+            title={t("events.loadFailed")}
+            error={failure.detail}
+            details={failure.raw}
+            onRetry={() => void refetch()}
+          />
+        ) : null}
+        {isLoading && !data ? (
+          <SkeletonGroup>
+            <Skeleton variant="card" width="100%" height={88} />
+          </SkeletonGroup>
+        ) : data && data.data.length === 0 ? (
+          <EmptyState
+            heading={t(status ? "events.empty.filteredHeading" : "events.empty.heading")}
+            description={t(
+              status ? "events.empty.filteredDescription" : "events.empty.description"
             )}
-          </div>
-        )
-      )}
-      {selectedVenueId ? (
-        <NewEventInquiryDialog
-          open={inquiryOpen}
-          venueId={selectedVenueId}
-          onClose={() => setInquiryOpen(false)}
-        />
-      ) : null}
-    </div>
+          />
+        ) : (
+          data && (
+            <div className={styles.body}>
+              <ul className={styles.list}>
+                {data.data.map((request) => (
+                  <RequestCard key={request.id} request={request} />
+                ))}
+              </ul>
+              {totalPages > 1 && (
+                <nav className={styles.pager} aria-label={t("events.pager.label")}>
+                  <Button
+                    variant="secondary"
+                    disabled={page <= 1}
+                    onClick={() => setPage((current) => current - 1)}
+                  >
+                    {t("events.pager.previous")}
+                  </Button>
+                  <Text variant="caption" color="secondary">
+                    {t("events.pager.position", { page: data.meta.page, total: totalPages })}
+                  </Text>
+                  <Button
+                    variant="secondary"
+                    disabled={page >= totalPages}
+                    onClick={() => setPage((current) => current + 1)}
+                  >
+                    {t("events.pager.next")}
+                  </Button>
+                </nav>
+              )}
+            </div>
+          )
+        )}
+        {selectedVenueId ? (
+          <NewEventInquiryDialog
+            open={inquiryOpen}
+            venueId={selectedVenueId}
+            onClose={() => setInquiryOpen(false)}
+          />
+        ) : null}
+      </PageBody>
+    </>
   );
 }
 

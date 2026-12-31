@@ -10,6 +10,7 @@ import {
   type GuideExample,
   type OfferedTime,
 } from "../components/availability-guide/availability-guide-examples.js";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { formatLocalTime } from "../utils/format.js";
 import styles from "./AvailabilityGuidePage.module.css";
@@ -73,17 +74,20 @@ const TROUBLESHOOTING = [
 export function AvailabilityGuidePage() {
   const { t } = useTranslation();
   return (
-    <div className={styles.page}>
+    <>
       <PageHeader
+        width="reading"
         title={t("availabilityHub.guide.title")}
         description={t("availabilityHub.guide.description")}
       />
-      <Overview />
-      <WhenOpen />
-      <WhereGuestsSit />
-      <Examples />
-      <Troubleshooting />
-    </div>
+      <PageBody width="reading">
+        <Overview />
+        <WhenOpen />
+        <WhereGuestsSit />
+        <Examples />
+        <Troubleshooting />
+      </PageBody>
+    </>
   );
 }
 

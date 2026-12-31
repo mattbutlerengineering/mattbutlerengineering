@@ -14,6 +14,7 @@ import {
   StatusLED,
   Text,
 } from "@mattbutlerengineering/rialto";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { useVenue } from "../contexts/VenueContext.js";
@@ -334,14 +335,14 @@ export function ActivityPage() {
     ) : undefined;
 
   return (
-    <div>
+    <>
       <PageHeader
         title={t("activity.title")}
         description={t("activity.description", { scope: scopeTitle })}
         aside={headerAside}
       />
 
-      <div data-testid="primary-content">
+      <PageBody data-testid="primary-content">
         <div className={styles.filterToggle}>
           <Button
             variant="secondary"
@@ -499,11 +500,7 @@ export function ActivityPage() {
         )}
 
         {groupedByDay.map((group) => (
-          <section
-            key={group.dayKey}
-            className={styles.dayGroup}
-            aria-labelledby={`activity-day-${group.dayKey}`}
-          >
+          <section key={group.dayKey} aria-labelledby={`activity-day-${group.dayKey}`}>
             <Heading
               level={2}
               size={5}
@@ -577,7 +574,7 @@ export function ActivityPage() {
             </Button>
           </div>
         )}
-      </div>
-    </div>
+      </PageBody>
+    </>
   );
 }
