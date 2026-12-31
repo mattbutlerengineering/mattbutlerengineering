@@ -57,6 +57,19 @@ function operatingHoursError(operatingHours: unknown): string | null {
   return `Invalid operatingHours at ${issue?.path.join(".") ?? ""}: ${issue?.message ?? "invalid"}`;
 }
 
+// Ajv coerces digit strings and single-element arrays before the handler sees them.
+const checkBookingLengthType: preHandlerAsyncHookHandler = async (request, reply) => {
+  const body = request.body as UpdateVenueRequest | undefined;
+  for (const settings of [body?.settings, body?.settingsPatch]) {
+    const minutes = settings?.defaultReservationDuration;
+    if (minutes != null && typeof minutes !== "number") {
+      return reply
+        .code(400)
+        .send(createProblemDetails(400, "Bad Request", "Booking length must be a number."));
+    }
+  }
+};
+
 const GROUP_NAME_COLLATOR = new Intl.Collator("en-US");
 
 async function loadCallerVenueRoles(
@@ -674,7 +687,7 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
       // `x-ratelimit-limit: 100`, `POST /api/v1/venues` carried no rate-limit
       // headers at all. Leaving `config.rateLimit` off restores the service-wide
       // limiter; the per-identity cap is enforced by the preHandler below.
-      preValidation: requireAuth,
+      preValidation: [requireAuth, checkBookingLengthType],
       preHandler: [
         enforceVenueCreateLimit,
         requireVenueCreateAccess(fastify.hasAnyVenueMembership, fastify.hasManagingVenueMembership),
@@ -794,7 +807,7 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/:id",
     {
-      preValidation: requireAuth,
+      preValidation: [requireAuth, checkBookingLengthType],
       schema: {
         summary: "Update a venue",
         operationId: "updateVenue",
