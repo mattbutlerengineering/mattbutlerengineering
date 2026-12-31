@@ -249,6 +249,8 @@ export interface ProposalData {
   pricePerHeadCents: number | null;
   minimumSpendCents: number | null;
   depositCents: number;
+  /** What the venue keeps when the guest cancels; absent from a server that predates it. */
+  cancellation?: { freeHours: number | null; lateFeePercent: number };
   arrangement: { tableIds: string[] };
   floorPlan: { id: string; name: string; layoutJson: unknown } | null;
   tables: Array<{
@@ -277,6 +279,9 @@ const proposalDataSchema: z.ZodSchema<ProposalData> = z.object({
   pricePerHeadCents: z.number().nullable(),
   minimumSpendCents: z.number().nullable(),
   depositCents: z.number(),
+  cancellation: z
+    .object({ freeHours: z.number().nullable(), lateFeePercent: z.number() })
+    .optional(),
   arrangement: z.object({ tableIds: z.array(z.string()) }),
   floorPlan: z.object({ id: z.string(), name: z.string(), layoutJson: z.unknown() }).nullable(),
   tables: z.array(

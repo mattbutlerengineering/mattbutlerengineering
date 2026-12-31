@@ -392,7 +392,7 @@ describe("App", () => {
   });
 
   it("hands the global nav its link labels from the active locale's catalog", () => {
-    renderAt({ phase: "ready" });
+    renderAt({ phase: "signed-out", afterSignOut: false });
     expect(JSON.parse(screen.getByTestId("global-nav").dataset["labels"] ?? "{}")).toEqual({
       marketing: "Home",
       hospitality: "Hospitality",

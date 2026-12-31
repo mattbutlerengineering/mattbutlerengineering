@@ -87,7 +87,7 @@ describe("DashboardSidebar", () => {
         progress: 100,
       });
       const built: readonly NavItem[] = [readiness("operational"), readiness("setup")]
-        .flatMap((venue) => buildNavSections(venue, true, undefined, { events: { newCount: 1 } }))
+        .flatMap((venue) => buildNavSections(venue, undefined, { events: { newCount: 1 } }))
         .flatMap((section) => section.items);
       const items = [...new Map(built.map((item) => [item.id, item])).values()].filter(
         (item) => !item.resource

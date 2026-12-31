@@ -198,20 +198,6 @@ export function TerminologySticker(): ReactElement {
   );
 }
 
-/** A master key whose bow holds a person: the people who may sign in. */
-export function UsersSticker(): ReactElement {
-  return (
-    <>
-      <rect className={tone("deep")} x="34" y="27" width="4" height="7" rx="1" />
-      <rect className={tone("deep")} x="40" y="27" width="4" height="5" rx="1" />
-      <rect className={tone("orange")} x="23" y="21" width="21" height="6" rx="3" />
-      <circle className={tone("own")} cx="14" cy="24" r="10" />
-      <circle cx="14" cy="21" r="3" />
-      <path d="M8.500 31a5.500 5.500 0 0 1 11 0z" />
-    </>
-  );
-}
-
 /** A live pulse log card: a heartbeat trace across stacked entries for venue-group activity. */
 export function ActivitySticker(): ReactElement {
   return (

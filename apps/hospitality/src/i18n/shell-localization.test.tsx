@@ -79,7 +79,7 @@ describe("shell and pre-auth screens in es-MX", () => {
     render(
       <MemoryRouter>
         <DashboardSidebar
-          sections={buildNavSections(readiness, false)}
+          sections={buildNavSections(readiness)}
           activePath="/timeline"
           onAction={vi.fn()}
         />

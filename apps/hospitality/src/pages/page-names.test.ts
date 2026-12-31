@@ -38,7 +38,6 @@ const PAGES: Readonly<Record<string, Names>> = {
   profile: top("profile", "profile", "profile.title"),
   settings: top("settings", "settings", "settings.title"),
   terminology: top("terminology", "terminology", "terminology.title"),
-  admin: top("users", "admin", "admin.title"),
   // Inside Availability, its own rail lists the hub as Overview.
   availability: top("availability", "availability", "availability.title"),
   "booking-rules": rail("availabilityHub.routes.bookingRules", "availability.bookingRules.title"),
@@ -98,7 +97,6 @@ const PAGE_FILES: Readonly<Record<string, string>> = {
   profile: "ProfilePage",
   settings: "SettingsPage",
   terminology: "TerminologyPage",
-  admin: "AdminPage",
   availability: "AvailabilityHubPage",
   "booking-rules": "../components/availability/BookingRulesPage",
   history: "../components/availability/AvailabilityHistoryPage",
@@ -163,7 +161,6 @@ describe("ADR-088 one name per destination", () => {
     const crumbs = ROUTE_LABEL_KEYS as Readonly<Record<string, string>>;
     const nav = buildNavSections(
       { status: "operational", completedSteps: [] } as never,
-      true,
       ((key: string) => key) as never,
       { events: { newCount: 0 } }
     ).flatMap((section) => section.items);

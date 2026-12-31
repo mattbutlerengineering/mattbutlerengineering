@@ -57,7 +57,6 @@ const STATIC_PATHS = new Set([
   "/chat",
   "/profile",
   "/settings",
-  "/admin",
   "/setup",
   "/setup/hours",
 ]);

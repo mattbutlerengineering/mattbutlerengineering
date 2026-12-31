@@ -610,7 +610,6 @@
     "backToMain": "Main menu",
     "sections": {
       "account": "Account",
-      "admin": "Admin",
       "getStarted": "Get Started",
       "manage": "Manage",
       "tonight": "Tonight",
@@ -620,7 +619,6 @@
       "profile": "Profile",
       "settings": "Settings",
       "terminology": "Terminology",
-      "users": "Users",
       "tonightsService": "Tonight's Service",
       "night": "The night in numbers",
       "timeline": "Timeline",
@@ -660,7 +658,6 @@
       "settings": "Settings",
       "terminology": "Terminology",
       "help": "Help",
-      "admin": "Users",
       "dashboard": "Dashboard",
       "group": "All venues",
       "hours": "Availability",
@@ -2691,6 +2688,11 @@
     "quoteTitle": "Your quote",
     "dueToday": "Deposit due today",
     "dueTodayNote": "Charged when you accept, to hold your tables.",
+    "depositTerms": {
+      "free": "Cancel the whole event before it starts and you get the deposit back in full. If you don't come, the venue may keep it.",
+      "window_one": "Cancel the whole event at least {{count}} hour before it starts and you get the deposit back in full. Cancel later and the venue may keep {{lateFee}}. If you don't come, it may keep the whole deposit.",
+      "window_other": "Cancel the whole event at least {{count}} hours before it starts and you get the deposit back in full. Cancel later and the venue may keep {{lateFee}}. If you don't come, it may keep the whole deposit."
+    },
     "acceptAndPay": "Accept & pay {{amount}}",
     "acceptNoDeposit": "Accept proposal",
     "tablesAndMore_one": "{{names}} and {{count}} more",
@@ -5466,49 +5468,6 @@
       }
     }
   },
-  "admin": {
-    "title": "Users",
-    "loading": "Loading users...",
-    "management": "User management",
-    "description": "Manage users and system settings",
-    "loadError": "Couldn't load users.",
-    "shown_one": "{{count}} user shown",
-    "shown_other": "{{count}} users shown",
-    "filter": {
-      "all": "All",
-      "verified": "Verified",
-      "unverified": "Unverified"
-    },
-    "detail": {
-      "userId": "User ID",
-      "created": "Created",
-      "updated": "Updated",
-      "theme": "Theme"
-    },
-    "stats": {
-      "total": "Total Users",
-      "verified": "Verified",
-      "newThisMonth": "New This Month"
-    },
-    "search": {
-      "label": "Search by name or email",
-      "placeholder": "Search by name or email..."
-    },
-    "col": {
-      "user": "User",
-      "email": "Email",
-      "status": "Status",
-      "joined": "Joined"
-    },
-    "row": {
-      "collapse": "Collapse details for {{name}}",
-      "expand": "Expand details for {{name}}"
-    },
-    "empty": {
-      "filtered": "No users match your filters",
-      "none": "No users found"
-    }
-  },
   "widgetDemo": {
     "title": "Booking Widget",
     "loading": "Loading your direct booking kit…",
@@ -5732,7 +5691,8 @@
       "concept": "Concept"
     },
     "hero": {
-      "start": "Start the night"
+      "start": "Start the night",
+      "open": "Open a venue"
     },
     "scenes": {
       "hero": {

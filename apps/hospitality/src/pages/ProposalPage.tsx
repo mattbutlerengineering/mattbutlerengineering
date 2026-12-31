@@ -2,6 +2,8 @@ import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
+import { describeCancellationPolicy } from "@mbe/cancellation-policy";
 import {
   Alert,
   Button,
@@ -42,6 +44,30 @@ class ProposalLoadError extends Error {
     super(type);
     this.name = "ProposalLoadError";
   }
+}
+
+/**
+ * What a guest who cancels gets back. "May" because this is the most the venue keeps: a cancel its
+ * staff record refunds in full. Only the event's last table to go returns the deposit, hence "whole".
+ */
+function depositTerms(
+  depositAmountCents: number,
+  { freeHours, lateFeePercent }: NonNullable<ProposalData["cancellation"]>,
+  money: (cents: number) => string,
+  t: TFunction
+): string {
+  const policy = describeCancellationPolicy({
+    depositAmountCents,
+    freeCancellationHours: freeHours,
+    lateCancellationFeePercent: lateFeePercent,
+    noShowFeePercent: 100,
+  });
+  return policy.kind === "no-fees" || policy.freeHours === 0 || policy.lateFeeAmountCents === 0
+    ? t("proposalPage.depositTerms.free")
+    : t("proposalPage.depositTerms.window", {
+        count: policy.freeHours,
+        lateFee: money(policy.lateFeeAmountCents),
+      });
 }
 
 const NO_OP = () => undefined;
@@ -334,6 +360,11 @@ function ProposalPageContent() {
                           <Text variant="caption" color="secondary">
                             {t("proposalPage.dueTodayNote")}
                           </Text>
+                          {data.cancellation ? (
+                            <Text variant="caption" color="secondary">
+                              {depositTerms(data.depositCents, data.cancellation, money, t)}
+                            </Text>
+                          ) : null}
                         </div>
                       </>
                     ) : null}
