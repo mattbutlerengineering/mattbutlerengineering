@@ -2689,9 +2689,9 @@
     "dueToday": "Deposit due today",
     "dueTodayNote": "Charged when you accept, to hold your tables.",
     "depositTerms": {
-      "free": "Cancel before the event and you get the deposit back in full. If you don't come, the venue keeps it.",
-      "window_one": "Cancel at least {{count}} hour before the event and you get the deposit back in full. Cancel later and the venue keeps {{lateFee}}. If you don't come, it keeps the whole deposit.",
-      "window_other": "Cancel at least {{count}} hours before the event and you get the deposit back in full. Cancel later and the venue keeps {{lateFee}}. If you don't come, it keeps the whole deposit."
+      "free": "Cancel the whole event before it starts and you get the deposit back in full. If you don't come, the venue may keep it.",
+      "window_one": "Cancel the whole event at least {{count}} hour before it starts and you get the deposit back in full. Cancel later and the venue may keep {{lateFee}}. If you don't come, it may keep the whole deposit.",
+      "window_other": "Cancel the whole event at least {{count}} hours before it starts and you get the deposit back in full. Cancel later and the venue may keep {{lateFee}}. If you don't come, it may keep the whole deposit."
     },
     "acceptAndPay": "Accept & pay {{amount}}",
     "acceptNoDeposit": "Accept proposal",

@@ -2743,10 +2743,10 @@
     "dueToday": "Depósito a pagar hoy",
     "dueTodayNote": "Se cobra al aceptar, para apartar tus mesas.",
     "depositTerms": {
-      "free": "Si cancelas antes del evento, se te devuelve todo el depósito. Si no vienes, el establecimiento se queda con él.",
-      "window_one": "Si cancelas al menos {{count}} hora antes del evento, se te devuelve todo el depósito. Si cancelas después, el establecimiento se queda con {{lateFee}}. Si no vienes, se queda con todo el depósito.",
-      "window_many": "Si cancelas al menos {{count}} de horas antes del evento, se te devuelve todo el depósito. Si cancelas después, el establecimiento se queda con {{lateFee}}. Si no vienes, se queda con todo el depósito.",
-      "window_other": "Si cancelas al menos {{count}} horas antes del evento, se te devuelve todo el depósito. Si cancelas después, el establecimiento se queda con {{lateFee}}. Si no vienes, se queda con todo el depósito."
+      "free": "Si cancelas todo el evento antes de que empiece, se te devuelve todo el depósito. Si no vienes, el establecimiento puede quedarse con él.",
+      "window_one": "Si cancelas todo el evento al menos {{count}} hora antes de que empiece, se te devuelve todo el depósito. Si cancelas después, el establecimiento puede quedarse con {{lateFee}}. Si no vienes, puede quedarse con todo el depósito.",
+      "window_many": "Si cancelas todo el evento al menos {{count}} de horas antes de que empiece, se te devuelve todo el depósito. Si cancelas después, el establecimiento puede quedarse con {{lateFee}}. Si no vienes, puede quedarse con todo el depósito.",
+      "window_other": "Si cancelas todo el evento al menos {{count}} horas antes de que empiece, se te devuelve todo el depósito. Si cancelas después, el establecimiento puede quedarse con {{lateFee}}. Si no vienes, puede quedarse con todo el depósito."
     },
     "acceptAndPay": "Aceptar y pagar {{amount}}",
     "acceptNoDeposit": "Aceptar propuesta",

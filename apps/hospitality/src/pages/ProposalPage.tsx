@@ -47,8 +47,8 @@ class ProposalLoadError extends Error {
 }
 
 /**
- * What a guest who cancels gets back, by the policy the server refunds with. A no-show gets nothing:
- * an event's deposit is charged when they accept, and only a cancellation refunds it.
+ * What a guest who cancels gets back. "May" because this is the most the venue keeps: a cancel its
+ * staff record refunds in full. Only the event's last table to go returns the deposit, hence "whole".
  */
 function depositTerms(
   depositAmountCents: number,

@@ -2743,10 +2743,10 @@
     "dueToday": "Dépôt à payer aujourd'hui",
     "dueTodayNote": "Débité à l'acceptation, pour retenir vos tables.",
     "depositTerms": {
-      "free": "Si vous annulez avant l'événement, le dépôt vous est remboursé en entier. Si vous ne venez pas, l'établissement le garde.",
-      "window_one": "Si vous annulez au moins {{count}} heure avant l'événement, le dépôt vous est remboursé en entier. Si vous annulez plus tard, l'établissement garde {{lateFee}}. Si vous ne venez pas, il garde tout le dépôt.",
-      "window_many": "Si vous annulez au moins {{count}} d'heures avant l'événement, le dépôt vous est remboursé en entier. Si vous annulez plus tard, l'établissement garde {{lateFee}}. Si vous ne venez pas, il garde tout le dépôt.",
-      "window_other": "Si vous annulez au moins {{count}} heures avant l'événement, le dépôt vous est remboursé en entier. Si vous annulez plus tard, l'établissement garde {{lateFee}}. Si vous ne venez pas, il garde tout le dépôt."
+      "free": "Si vous annulez tout l'événement avant son début, le dépôt vous est remboursé en entier. Si vous ne venez pas, l'établissement peut le garder.",
+      "window_one": "Si vous annulez tout l'événement au moins {{count}} heure avant son début, le dépôt vous est remboursé en entier. Si vous annulez plus tard, l'établissement peut garder {{lateFee}}. Si vous ne venez pas, il peut garder tout le dépôt.",
+      "window_many": "Si vous annulez tout l'événement au moins {{count}} d'heures avant son début, le dépôt vous est remboursé en entier. Si vous annulez plus tard, l'établissement peut garder {{lateFee}}. Si vous ne venez pas, il peut garder tout le dépôt.",
+      "window_other": "Si vous annulez tout l'événement au moins {{count}} heures avant son début, le dépôt vous est remboursé en entier. Si vous annulez plus tard, l'établissement peut garder {{lateFee}}. Si vous ne venez pas, il peut garder tout le dépôt."
     },
     "acceptAndPay": "Accepter et payer {{amount}}",
     "acceptNoDeposit": "Accepter la proposition",

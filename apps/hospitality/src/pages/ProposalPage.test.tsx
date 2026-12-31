@@ -134,11 +134,19 @@ describe("ProposalPage", () => {
   it.each([
     [
       { freeHours: 48, lateFeePercent: 50 },
-      "Cancel at least 48 hours before the event and you get the deposit back in full. Cancel later and the venue keeps $250.00. If you don't come, it keeps the whole deposit.",
+      "Cancel the whole event at least 48 hours before it starts and you get the deposit back in full. Cancel later and the venue may keep $250.00. If you don't come, it may keep the whole deposit.",
     ],
     [
       { freeHours: null, lateFeePercent: 0 },
-      "Cancel before the event and you get the deposit back in full. If you don't come, the venue keeps it.",
+      "Cancel the whole event before it starts and you get the deposit back in full. If you don't come, the venue may keep it.",
+    ],
+    [
+      { freeHours: 24, lateFeePercent: 0 },
+      "Cancel the whole event before it starts and you get the deposit back in full. If you don't come, the venue may keep it.",
+    ],
+    [
+      { freeHours: 1, lateFeePercent: 100 },
+      "Cancel the whole event at least 1 hour before it starts and you get the deposit back in full. Cancel later and the venue may keep $500.00. If you don't come, it may keep the whole deposit.",
     ],
   ])(
     "says whether the deposit comes back before the guest pays it (#15402): %o",
