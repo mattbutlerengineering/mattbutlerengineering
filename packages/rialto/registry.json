@@ -1017,7 +1017,7 @@
           "name": "isLoading",
           "type": "boolean | undefined",
           "required": false,
-          "description": "When true, shows a spinner and disables the button"
+          "description": "When true, shows a spinner and ignores activation. The button stays focusable (`aria-disabled`)."
         },
         {
           "name": "loadingText",
