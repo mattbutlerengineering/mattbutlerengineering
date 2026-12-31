@@ -89,7 +89,8 @@ function PublicBookingCheckoutContent({
   const [confirmed, setConfirmed] = useState<{
     reservation: Reservation;
     manageToken?: string;
-    paymentIntentId: string;
+    /** Absent when the booking was finished after a reload. */
+    paymentIntentId?: string;
     hold: ReservationHold;
   } | null>(null);
   const confirmingRef = useRef<string | null>(null);
@@ -284,6 +285,34 @@ function PublicBookingCheckoutContent({
     },
     [api, venue, hold, guestDetails, i18n.language, t]
   );
+
+  // The deposit request found a deposit, so the card may have been authorised before a reload.
+  // Confirm refuses with a 402 unless it was, and the payment step's message then stands (#15455).
+  const handleDepositExists = useCallback(async () => {
+    if (!venue || !hold || confirmingRef.current === hold.id) return;
+    confirmingRef.current = hold.id;
+    setFinalizing(true);
+    const body = guestDetails ? confirmBody(guestDetails, i18n.language) : {};
+    try {
+      const { reservation, manageToken } = await api.holds.confirmForVenue(
+        venue.slug,
+        hold.id,
+        body
+      );
+      if (!mountedRef.current) return;
+      clearStoredCheckout(hold.id);
+      setConfirmed({ reservation, manageToken, hold });
+    } catch (err) {
+      // Any other refusal leaves the "a deposit already exists" message standing.
+      if (mountedRef.current && err instanceof ApiClientError && err.statusCode === 410) {
+        clearStoredCheckout(hold.id);
+        setExpired(true);
+      }
+    } finally {
+      confirmingRef.current = null;
+      if (mountedRef.current) setFinalizing(false);
+    }
+  }, [api, venue, hold, guestDetails, i18n.language, setConfirmed, setExpired, setFinalizing]);
 
   const handleCancel = useCallback(() => {
     if (venue && hold) {
@@ -482,6 +511,7 @@ function PublicBookingCheckoutContent({
                   guestToken={guestToken ?? undefined}
                   stripePublishableKey={stripePublishableKey}
                   onSuccess={handleDepositSuccess}
+                  onDepositExists={handleDepositExists}
                   onHoldExtended={handleHoldExtended}
                   existingClientSecret={
                     existingIntent?.holdId === hold.id ? existingIntent.clientSecret : null

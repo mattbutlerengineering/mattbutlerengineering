@@ -179,6 +179,28 @@ describe("PaymentStep", () => {
     expect(loadStripe).toHaveBeenCalledWith("pk_test_key", { locale: "en" });
   });
 
+  it.each([
+    [409, 1, /already a deposit/i],
+    [422, 0, /doesn't need a deposit/i],
+  ])(
+    "after a %i from the deposit request, reports an existing deposit %i times (#15455)",
+    async (status, calls, sentence) => {
+      const onDepositExists = vi.fn();
+      mockApi.publicVenue.depositIntent.mockRejectedValueOnce(
+        new ApiClientError(
+          { type: "about:blank", title: "Refused", status, detail: "Refused." },
+          "POST",
+          "/public/v1/venues/test-venue/deposits/intent"
+        )
+      );
+
+      render(<PaymentStep {...defaultProps} onDepositExists={onDepositExists} />);
+
+      await screen.findByText(sentence);
+      expect(onDepositExists).toHaveBeenCalledTimes(calls);
+    }
+  );
+
   describe("in the language the guest picked (#14800)", () => {
     afterEach(async () => {
       await act(async () => {
