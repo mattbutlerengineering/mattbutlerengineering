@@ -19,7 +19,7 @@
 .code {
   font-family: var(--rialto-font-mono);
   overflow-wrap: anywhere;
-  padding-inline: 0.15em;
+  padding-inline: var(--rialto-space-2xs);
   border-radius: var(--rialto-radius-sharp);
   background: var(--rialto-surface-recessed);
 }

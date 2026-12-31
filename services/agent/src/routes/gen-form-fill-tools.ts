@@ -139,6 +139,7 @@ const FORM_FIELDS = {
     daysAhead: optionalCount(0, 730),
     noticeHours: optionalCount(0, 720),
     largestParty: optionalCount(1, 100),
+    bookingLength: optionalCount(15, 480),
     pacingCovers: optionalCount(1, 1000),
     pacingMinutes: optionalCount(5, 240),
   },
@@ -179,7 +180,7 @@ const FORM_FIELD_HELP: Record<FormName, string> = {
   seasonalHours:
     "name (the schedule's name), startsOn, endsOn (YYYY-MM-DD), service (the service's name; a new name adds a service), opens, lastSeating, closes (24-hour HH:mm), days (comma list of mon,tue,wed,thu,fri,sat,sun).",
   bookingRules:
-    "daysAhead (0-730 days a guest can book ahead), noticeHours (0-720 hours of notice), largestParty (1-100, the largest party that can book online), pacingCovers (1-1000, most covers that may start in one window), pacingMinutes (5-240, the pacing window; needs pacingCovers). An empty string clears a rule.",
+    "daysAhead (0-730 days a guest can book ahead), noticeHours (0-720 hours of notice), largestParty (1-100, the largest party that can book online), bookingLength (15-480 minutes a party of 3 to 4 holds its table; other sizes scale around it), pacingCovers (1-1000, most covers that may start in one window), pacingMinutes (5-240, the pacing window; needs pacingCovers). An empty string clears a rule.",
 };
 
 /** The forms whose staff member is picking a guest and a time: they get the lookup tools. */

@@ -64,7 +64,7 @@ describe("ObservabilityPage", () => {
 
   it("steps the display title down on a phone so the word fits", () => {
     const css = readFileSync(join(__dirname, "ObservabilityPage.module.css"), "utf8");
-    const narrow = css.match(/@media \(max-width:\s*480px\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
+    const narrow = css.match(/@media \(max-width:\s*639px\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
     // h1.heading beats Heading's .size1 (one class) whichever bundle order wins.
     expect(narrow).toMatch(/h1\.heading\s*\{[^}]*font-size:\s*var\(--rialto-text-3xl\)/);
   });

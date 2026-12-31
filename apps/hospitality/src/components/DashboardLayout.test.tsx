@@ -21,6 +21,7 @@ import { PageHeader } from "./PageHeader.js";
 import { ChatPage } from "../pages/ChatPage.js";
 import React from "react";
 
+import { PHONE_QUERY, TABLET_QUERY } from "../breakpoints.js";
 vi.mock("./LocalePicker/index.js", () => ({
   LocalePicker: () => <div data-testid="locale-picker" />,
 }));
@@ -315,6 +316,26 @@ describe("DashboardLayout", () => {
       </QueryClientProvider>
     );
   };
+
+  /* #15506: the whole trail wrapped to three lines beside the bar's controls on a phone. */
+  it.each([
+    ["a phone", true, ["Availability", "Booking rules"]],
+    ["a wider screen", false, ["Home", "Manage", "Availability", "Booking rules"]],
+  ])("shows the breadcrumb that fits %s", (_, isPhone, labels) => {
+    const matchMedia = vi.spyOn(window, "matchMedia").mockImplementation(
+      (query) =>
+        ({
+          matches: isPhone && (query === PHONE_QUERY || query === TABLET_QUERY),
+          media: query,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        }) as unknown as MediaQueryList
+    );
+    renderLayout("/availability/booking-rules");
+    const crumbs = within(screen.getByTestId("breadcrumb")).getAllByRole("listitem");
+    expect(crumbs.map((crumb) => crumb.textContent)).toEqual(labels);
+    matchMedia.mockRestore();
+  });
 
   describe("who is signed in (#15201)", () => {
     it("shows the name in the side nav, with the only Sign Out there beside it", async () => {

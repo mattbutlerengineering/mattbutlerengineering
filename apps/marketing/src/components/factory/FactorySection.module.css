@@ -24,8 +24,9 @@
   position: relative;
   width: 100%;
   height: clamp(190px, 23vw, 300px);
-  margin-bottom: 0.875rem;
+  margin-bottom: var(--rialto-space-sm);
   /* Let the arc run to the labels, then dissolve into them. */
+  /* stylelint-disable-next-line color-no-hex -- alpha mask stop, not a painted color */
   mask-image: linear-gradient(to bottom, #000 90%, transparent 100%);
 }
 
@@ -106,10 +107,10 @@
 .stageItem::before {
   content: "";
   position: absolute;
-  top: -0.875rem;
-  left: 50%;
+  top: calc(-1 * var(--rialto-space-sm));
+  inset-inline-start: 50%;
   width: 1px;
-  height: 0.875rem;
+  height: var(--rialto-space-sm);
   background: linear-gradient(to bottom, transparent, var(--rialto-border-strong));
 }
 
@@ -193,7 +194,7 @@
   border-color: var(--rialto-border-strong);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .stageGrid {
     grid-template-columns: repeat(3, 1fr);
     gap: var(--rialto-space-sm);
@@ -204,7 +205,7 @@
   }
 }
 
-@media (max-width: 560px) {
+@media (max-width: 639px) {
   .stageGrid {
     /* minmax(0, 1fr): plain 1fr tracks bottom out at min-content, and the
        stage labels' longest unbreakable token (~135px) forces both tracks

@@ -76,8 +76,8 @@
 
 .categoryCard {
   transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
+    transform var(--rialto-duration-standard) var(--rialto-ease-precision),
+    box-shadow var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .categoryCard:hover {
@@ -112,7 +112,7 @@
   background: var(--rialto-surface-recessed);
   border-radius: var(--rialto-radius-round);
   font-size: var(--rialto-text-xs);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-secondary);
 }
 
@@ -142,9 +142,9 @@
 
 .code {
   font-family: var(--rialto-font-mono, monospace);
-  font-size: 0.9em;
+  font-size: var(--rialto-text-sm);
   background: var(--rialto-surface-recessed);
-  padding: 0.1em 0.4em;
+  padding: 1px var(--rialto-space-2xs);
   border-radius: var(--rialto-radius-sharp);
   color: var(--rialto-accent);
 }
@@ -206,7 +206,7 @@
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .stats {
     flex-direction: column;
     gap: var(--rialto-space-md);

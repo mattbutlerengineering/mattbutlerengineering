@@ -154,6 +154,7 @@
       "daysAhead": "Days ahead",
       "noticeHours": "Minimum notice",
       "largestParty": "Largest party online",
+      "bookingLength": "Booking length",
       "pacingCovers": "Pacing cap",
       "pacingMinutes": "Pacing window",
       "service": "Service",
@@ -395,13 +396,10 @@
       "intro": "We've filled in our recommended values. Keep them or change them.",
       "durationLabel": "Default Reservation Duration (minutes)",
       "defaultPlaceholder": "Default: {{value}}",
-      "durationHint": "If left blank, defaults to {{value}} minutes",
+      "durationHint": "For a party of 3 or 4. Smaller parties get less time, larger ones more. If left blank, defaults to {{value}} minutes",
       "maxPartyHint": "If left blank, defaults to {{value}} guests",
       "advanceHint": "If left blank, guests can book any date ahead",
       "advanceNoLimit": "No limit",
-      "errors": {
-        "durationInvalid": "Duration must be a positive number"
-      },
       "reset": "Reset to recommended"
     },
     "floorPlan": {
@@ -4233,10 +4231,13 @@
       "largestParty": "Largest party online",
       "partyDefault": "{{count}}",
       "largestPartyHint": "Larger parties are shown your phone number instead.",
+      "bookingLength": "Booking length (minutes)",
+      "bookingLengthHint": "For a party of 3 or 4. One or two guests get 15 minutes less, larger parties get more. A service's own lengths come first.",
       "invalid": {
         "daysAhead": "Use a whole number of days from 0 to 730.",
         "noticeHours": "Use a whole number of hours from 0 to 720.",
         "largestParty": "Use a whole number from 1 to 100.",
+        "bookingLength": "Use a whole number of minutes from 15 to 480.",
         "pacingCovers": "Use a whole number of covers from 1 to 1000.",
         "pacingMinutes": "Use a whole number of minutes from 5 to 240.",
         "pacingNeedsCap": "Set a cap to use a window."

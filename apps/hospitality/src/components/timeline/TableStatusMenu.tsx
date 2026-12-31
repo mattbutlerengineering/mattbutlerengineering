@@ -12,6 +12,8 @@ export interface TableStatusMenuProps {
   status: TableStatus;
   /** A change is in flight: gold treatment, trigger disabled, menu shut. */
   pending?: boolean;
+  /** Open below (default) or above the trigger — use `top` on the last row so a scrolling grid never clips it. */
+  side?: "bottom" | "top";
   /** Fires once, on item select — never on trigger activation. */
   onChange: (next: TableStatus) => void;
 }
@@ -43,6 +45,7 @@ export function TableStatusMenu({
   tableName,
   status,
   pending = false,
+  side = "bottom",
   onChange,
 }: TableStatusMenuProps) {
   const { t, i18n } = useTranslation();
@@ -51,6 +54,7 @@ export function TableStatusMenu({
 
   return (
     <DropdownMenu
+      side={side}
       trigger={
         <Button
           variant="ghost"

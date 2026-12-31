@@ -127,7 +127,7 @@
   border-color: var(--rialto-border-strong);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .projectGrid {
     grid-template-columns: 1fr;
   }

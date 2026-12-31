@@ -58,7 +58,7 @@
   font-size: var(--rialto-text-sm);
   color: var(--rialto-text-tertiary);
   text-decoration: none;
-  transition: color 0.15s ease;
+  transition: color var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .footerLink:hover {

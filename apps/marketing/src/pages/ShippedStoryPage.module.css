@@ -31,12 +31,13 @@
   overflow-wrap: break-word;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 639px) {
   h1.heading {
     font-size: var(--rialto-text-3xl);
   }
 }
 
+/* stylelint-disable-next-line media-feature-name-value-allowed-list -- narrow-phone floor: 375px visual baseline keeps text-3xl */
 @media (max-width: 360px) {
   /* Size 2 is text-3xl (~48px, Bricolage). "Decomposition" is one word and
      paints ~313px wide — past the 256px content box a 320px viewport leaves
@@ -69,12 +70,12 @@
   flex-direction: column;
   gap: var(--rialto-space-sm);
   margin: var(--rialto-space-md) 0 0;
-  padding-left: var(--rialto-space-lg);
+  padding-inline-start: var(--rialto-space-lg);
 }
 
 ul.list {
   list-style: none;
-  padding-left: 0;
+  padding-inline-start: 0;
 }
 
 .link {

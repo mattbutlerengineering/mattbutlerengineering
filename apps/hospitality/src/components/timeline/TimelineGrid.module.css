@@ -5,14 +5,24 @@
   --timeline-now-strip-height: 28px;
 
   position: relative;
+  display: flex;
+  flex-direction: column;
+  max-block-size: 100%;
 }
 
 .gridWrapper {
   position: relative;
+  flex: 0 1 auto;
+  min-block-size: 0;
+  max-block-size: max(16rem, calc(100dvh - 14rem));
   overflow: auto;
   border: 1px solid var(--rialto-border);
   border-radius: var(--rialto-radius-soft);
   background: var(--rialto-surface);
+}
+
+.gridCanvas {
+  position: relative;
 }
 
 /* `overflow-x: auto` forces `overflow-y: auto`, so the last row's menu would be clipped and scrolled
@@ -171,9 +181,9 @@
 }
 
 .currentTimeDot {
-  position: absolute;
-  inset-block-start: -4px;
-  inset-inline-start: -4px;
+  position: sticky;
+  inset-block-start: 0;
+  margin-inline-start: calc(-1 * var(--rialto-space-2xs));
   inline-size: 10px;
   block-size: 10px;
   background: var(--rialto-accent);
@@ -184,13 +194,17 @@
    gold text was drawn through the hour heading and read 2.8:1; centred in the hour band, the chip
    covered the heading beside it ('7 PM' at 19:10); below the header it covered the guest name of
    a first-row booking. In the strip it meets neither. The now-line hands it
-   --timeline-header-height inline; the frame hands it --timeline-now-strip-height. */
+   --timeline-header-height inline; the frame hands it --timeline-now-strip-height.
+   Sticky vertically (no inset-inline-start) so it stays in the header strip while scrolling down
+   and moves sideways with the now-line (#15503). */
 .currentTimeLabel {
-  position: absolute;
+  position: sticky;
+  display: inline-block;
+  inline-size: max-content;
   inset-block-start: calc(
     var(--timeline-header-height) - var(--timeline-now-strip-height) + var(--rialto-space-2xs)
   );
-  inset-inline-start: var(--rialto-space-2xs);
+  margin-inline-start: var(--rialto-space-2xs);
   padding-block: var(--rialto-space-2xs);
   padding-inline: var(--rialto-space-xs);
   border-radius: var(--rialto-radius-default);
@@ -222,6 +236,7 @@
 
 @media (max-width: 767px) {
   .gridWrapper {
+    max-block-size: max(16rem, calc(100dvh - 16rem));
     font-size: var(--rialto-text-xs);
   }
 

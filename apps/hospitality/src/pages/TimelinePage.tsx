@@ -56,6 +56,7 @@ import { useGuestSignalBadges } from "../hooks/useGuestSignalBadges.js";
 import { useTimelineData } from "../hooks/useTimelineData.js";
 import { useTableCombinations } from "../hooks/useTableCombinations.js";
 import { useApproveAutopilotMove } from "../hooks/useApproveAutopilotMove.js";
+import { useStayMinutes } from "../hooks/useStayMinutes.js";
 import { useTonightAutopilot } from "../hooks/useTonightAutopilot.js";
 import {
   useCancellationQuote,
@@ -217,6 +218,7 @@ function LiveTimelinePage() {
   } = useTimelineData({ venueId: selectedVenueId ?? undefined, date: selectedDate });
   const { data: availabilityConfig } = useAvailabilityConfig({ venueId: selectedVenueId ?? null });
   const { data: combinations } = useTableCombinations({ venueId: selectedVenueId });
+  const stayMinutes = useStayMinutes();
 
   // Derived from the id so the panel is never stale after a refetch.
   const selectedReservation = useMemo(
@@ -999,6 +1001,7 @@ function LiveTimelinePage() {
           venueId={selectedVenueId}
           reservations={reservations}
           pausedTableIds={pausedTableIds}
+          stayMinutes={stayMinutes}
           onConfirm={handleWalkIn}
           onClose={handleWalkInClose}
         />

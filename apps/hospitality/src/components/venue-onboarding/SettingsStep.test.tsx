@@ -20,7 +20,7 @@ describe("validateSettings", () => {
       maxPartySize: "",
       advanceBookingDays: "",
     });
-    expect(errors.defaultReservationDuration).toBe("Duration must be a positive number");
+    expect(errors.defaultReservationDuration).toBe("Use a whole number of minutes from 15 to 480.");
   });
 
   it("refuses what Booking rules refuses: a party of 0 or 2.5, a fraction or 731 days", () => {
