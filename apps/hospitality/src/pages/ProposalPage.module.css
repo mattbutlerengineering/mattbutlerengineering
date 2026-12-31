@@ -62,10 +62,7 @@
   text-align: end;
 }
 
-/*
- * Phone and tablet: details, then the decision, then the drawn arrangement.
- * Wide: details and arrangement on the left, the quote held in view beside them.
- */
+/* One column: details, then the decision, then the drawn arrangement. */
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
