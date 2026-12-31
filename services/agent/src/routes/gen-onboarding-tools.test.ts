@@ -39,6 +39,14 @@ describe("proposeOnboardingPatch", () => {
     expect(result.ok).toBe(true);
   });
 
+  it.each(["1", "14", "15", "90.5", "480", "481"])("checks booking length %s", (minutes) => {
+    const result = proposeOnboardingPatch({
+      step: "settings",
+      data: { defaultReservationDuration: minutes },
+    });
+    expect(result.ok).toBe(minutes === "15" || minutes === "480");
+  });
+
   it("rejects an invented time zone", () => {
     const result = proposeOnboardingPatch({
       step: "locationTime",

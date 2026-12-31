@@ -1040,6 +1040,22 @@ describe("Venue Routes", () => {
     });
 
     describe("POST /v1/venues", () => {
+      it("rejects a text booking length before coercion", async () => {
+        const response = await app.inject({
+          method: "POST",
+          url: "/api/v1/venues",
+          headers: { "x-auth-bypass": "true" },
+          payload: {
+            name: "Chez Panisse",
+            slug: "chez-panisse",
+            ianaTimezone: "America/Los_Angeles",
+            settings: { defaultReservationDuration: "90" },
+          },
+        });
+        expect(response.statusCode).toBe(400);
+        expect(venueService.create).not.toHaveBeenCalled();
+      });
+
       it("creates a new venue with valid auth", async () => {
         vi.mocked(jwtVerify).mockResolvedValueOnce({
           payload: mockJWTPayload,
@@ -2265,6 +2281,34 @@ describe("Venue Routes — settings.tonightNote is owner-only (#8652)", () => {
       expect(res.statusCode).toBe(403);
     }
     expect(venueService.update).not.toHaveBeenCalled();
+  });
+
+  it.each(["settings", "settingsPatch"])("rejects invalid booking lengths in %s", async (key) => {
+    buildAppAs("owner");
+    for (const defaultReservationDuration of ["90", [90], 14, 481, 90.5]) {
+      const res = await app.inject({
+        method: "PATCH",
+        url: NOTE_URL,
+        headers: { authorization: "Bearer t" },
+        payload: { [key]: { defaultReservationDuration } },
+      });
+      expect(res.statusCode).toBe(400);
+    }
+    expect(venueService.update).not.toHaveBeenCalled();
+  });
+
+  it("accepts the booking length boundaries and lets a patch clear it", async () => {
+    vi.mocked(venueService.update).mockResolvedValue(mockVenue);
+    buildAppAs("owner");
+    for (const defaultReservationDuration of [15, 480, null]) {
+      const res = await app.inject({
+        method: "PATCH",
+        url: NOTE_URL,
+        headers: { authorization: "Bearer t" },
+        payload: { settingsPatch: { defaultReservationDuration } },
+      });
+      expect(res.statusCode).toBe(200);
+    }
   });
 
   it("rejects payloads providing both settings and settingsPatch with 400", async () => {
