@@ -57,7 +57,7 @@ vi.mock("../components/booking-widget/PaymentStep.js", () => ({
       intentType: "payment",
       amountCents: number
     ) => void;
-    onDepositExists?: () => void;
+    onDepositExists?: () => Promise<unknown>;
     finalizing?: boolean;
     guestToken?: string;
     holdId: string;
@@ -98,7 +98,15 @@ vi.mock("../components/booking-widget/PaymentStep.js", () => ({
         Complete payment
       </button>
       {onDepositExists && (
-        <button type="button" onClick={onDepositExists}>
+        <button
+          type="button"
+          onClick={(event) => {
+            const button = event.currentTarget;
+            void onDepositExists().then((refusal) => {
+              button.dataset.refusal = String(refusal);
+            });
+          }}
+        >
           Deposit exists
         </button>
       )}
@@ -365,6 +373,43 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
     expect(window.sessionStorage.getItem("mbe:checkout-session:hold_1")).toBeNull();
   });
 
+  it("shows the amount authorised before the reload, then that the booking is confirmed (#15467)", async () => {
+    // Deposits off with a stored amount: the server charged the table's fee alone.
+    mockGetPublicConfig.mockResolvedValue({
+      ...venueConfigFixture,
+      deposit: { ...venueConfigFixture.deposit, enabled: false },
+    });
+    mockGetForVenue.mockResolvedValue({ ...holdFixture, upgradeFeeCents: 1500 });
+    mockConfirmForVenue.mockResolvedValueOnce({ reservation: { id: "res_1" }, manageToken: null });
+    const url = "/book/the-oak-table/checkout?holdId=hold_1";
+    const first = renderPage(`${url}#session=sess_secret`);
+    fireEvent.click(await screen.findByRole("button", { name: "Open intent" }));
+    first.unmount();
+
+    const second = renderPage(url);
+    expect((await screen.findByTestId("payment-amount")).textContent).toBe("1500");
+    fireEvent.click(screen.getByRole("button", { name: "Deposit exists" }));
+    expect((await screen.findByTestId("confirmation-deposit")).textContent).toBe("1500:usd");
+    second.unmount();
+
+    renderPage(url);
+    expect(screen.getByText("Your booking is confirmed")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["is missing", null],
+    ["is not an amount", "undefined"],
+  ])("shows no amount after a reload when the stored one %s (#15467)", async (_case, stored) => {
+    window.sessionStorage.setItem("mbe:checkout-session:hold_1", "sess_from_storage");
+    if (stored) window.sessionStorage.setItem("mbe:checkout-amount:hold_1", stored);
+    mockConfirmForVenue.mockResolvedValueOnce({ reservation: { id: "res_1" }, manageToken: null });
+    renderPage("/book/the-oak-table/checkout?holdId=hold_1");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Deposit exists" }));
+
+    expect((await screen.findByTestId("confirmation-deposit")).textContent).toBe("none:none");
+  });
+
   it("stays on the payment step when the existing deposit was never authorised", async () => {
     window.sessionStorage.setItem("mbe:checkout-session:hold_1", "sess_from_storage");
     mockConfirmForVenue.mockRejectedValueOnce(
@@ -381,6 +426,28 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
     await waitFor(() => expect(mockConfirmForVenue).toHaveBeenCalledTimes(1));
     expect(screen.getByTestId("payment-step")).toBeInTheDocument();
     expect(screen.queryByTestId("confirmation-view")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Deposit exists" })).toHaveAttribute(
+        "data-refusal",
+        "undefined"
+      )
+    );
+  });
+
+  it("hands back why the server refused to confirm an existing deposit (#15460)", async () => {
+    window.sessionStorage.setItem("mbe:checkout-session:hold_1", "sess_from_storage");
+    const refusal = new ApiClientError(
+      { type: "about:blank", title: "Conflict", status: 409, detail: "Closed that night." },
+      "POST",
+      "/public/v1/venues/the-oak-table/holds/hold_1/confirm"
+    );
+    mockConfirmForVenue.mockRejectedValueOnce(refusal);
+    renderPage("/book/the-oak-table/checkout?holdId=hold_1");
+
+    const button = await screen.findByRole("button", { name: "Deposit exists" });
+    fireEvent.click(button);
+
+    await waitFor(() => expect(button).toHaveAttribute("data-refusal", String(refusal)));
   });
 
   // Cancel releases the hold, so it must be locked while the confirm is in flight.

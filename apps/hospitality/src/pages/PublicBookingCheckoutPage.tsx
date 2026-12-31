@@ -35,6 +35,8 @@ import { homeUrl, manageReservationUrl } from "../lib/host-brand.js";
 import {
   clearStoredCheckout,
   markCheckoutConfirmed,
+  readCheckoutAmount,
+  storeCheckoutAmount,
   wasCheckoutConfirmed,
   readCheckoutFragment,
   readStoredCheckout,
@@ -95,6 +97,8 @@ function PublicBookingCheckoutContent({
     manageToken?: string;
     /** Absent when the booking was finished after a reload. */
     paymentIntentId?: string;
+    /** Set after a reload: what was authorised before it, or null when that is not known. */
+    resumedAmountCents?: number | null;
     hold: ReservationHold;
   } | null>(null);
   const confirmingRef = useRef<string | null>(null);
@@ -204,10 +208,18 @@ function PublicBookingCheckoutContent({
     };
   }, [venueConfig]);
 
+  // After a reload the server does not say the amount again while the deposit stands.
+  const resumedCents = confirmed
+    ? confirmed.resumedAmountCents
+    : hold && (readCheckoutAmount(hold.id) ?? undefined);
   const chargedCents =
-    existingIntent && existingIntent.holdId === activeHold?.id ? existingIntent.amountCents : null;
+    existingIntent && existingIntent.holdId === activeHold?.id
+      ? existingIntent.amountCents
+      : (resumedCents ?? null);
   const effectivePaymentConfig = useMemo(() => {
     if (!activeHold || !venue || !venueConfig) return null;
+    // The local quote can differ from what was authorised, so an unknown amount is not shown (#15467).
+    if (resumedCents === null) return null;
     const quoted = effectiveDepositPolicy({
       depositConfig,
       venueSlug: venue.slug,
@@ -218,7 +230,15 @@ function PublicBookingCheckoutContent({
       currency: venueConfig.currencyCode,
     });
     return withChargedAmount(quoted, activeHold.partySize, chargedCents);
-  }, [depositConfig, activeHold, venue, venueConfig, stripePublishableKey, chargedCents]);
+  }, [
+    depositConfig,
+    activeHold,
+    venue,
+    venueConfig,
+    stripePublishableKey,
+    chargedCents,
+    resumedCents,
+  ]);
 
   const cancellationPolicySummary = useDepositCancellationTerms(
     effectivePaymentConfig,
@@ -237,6 +257,7 @@ function PublicBookingCheckoutContent({
     amountCents: number
   ) => {
     setExistingIntent({ holdId: createdHoldId, clientSecret, intentType, amountCents });
+    storeCheckoutAmount(createdHoldId, amountCents);
   };
 
   const handleHoldExtended = (expiresAt: string) => {
@@ -296,8 +317,9 @@ function PublicBookingCheckoutContent({
 
   // The deposit request found a deposit, so the card may have been authorised before a reload.
   // Confirm refuses with a 402 unless it was, and the payment step's message then stands (#15455).
-  const handleDepositExists = useCallback(async () => {
-    if (!venue || !hold || confirmingRef.current === hold.id) return;
+  // Any other refusal is handed back for the payment step to show (#15460).
+  const handleDepositExists = useCallback(async (): Promise<unknown> => {
+    if (!venue || !hold || confirmingRef.current === hold.id) return undefined;
     confirmingRef.current = hold.id;
     setFinalizing(true);
     const body = guestDetails ? confirmBody(guestDetails, i18n.language) : {};
@@ -307,15 +329,21 @@ function PublicBookingCheckoutContent({
         hold.id,
         body
       );
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) return undefined;
+      const resumedAmountCents = readCheckoutAmount(hold.id);
       clearStoredCheckout(hold.id);
-      setConfirmed({ reservation, manageToken, hold });
+      markCheckoutConfirmed(hold.id);
+      setConfirmed({ reservation, manageToken, hold, resumedAmountCents });
+      return undefined;
     } catch (err) {
-      // Any other refusal leaves the "a deposit already exists" message standing.
-      if (mountedRef.current && err instanceof ApiClientError && err.statusCode === 410) {
+      if (!mountedRef.current) return undefined;
+      if (err instanceof ApiClientError && err.statusCode === 402) return undefined;
+      if (err instanceof ApiClientError && err.statusCode === 410) {
         clearStoredCheckout(hold.id);
         setExpired(true);
+        return undefined;
       }
+      return err;
     } finally {
       confirmingRef.current = null;
       if (mountedRef.current) setFinalizing(false);

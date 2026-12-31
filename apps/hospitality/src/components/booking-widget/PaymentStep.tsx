@@ -80,8 +80,11 @@ export interface PaymentStepProps {
   finalizing?: boolean;
   /** Why confirming after payment failed, shown beside the payment form. */
   finalizeError?: string | null;
-  /** The hold already has a deposit, perhaps authorised before a reload (#15455). */
-  onDepositExists?: () => void;
+  /**
+   * The hold already has a deposit, perhaps authorised before a reload (#15455). Resolves with the
+   * error when the booking was refused for another reason than the deposit (#15460).
+   */
+  onDepositExists?: () => Promise<unknown>;
 }
 
 interface PaymentFormProps {
@@ -339,8 +342,12 @@ export function PaymentStep({
           inFlightRef.current = null;
         }
         if (cancelled) return;
-        if (err instanceof ApiClientError && err.statusCode === 409) onDepositExistsRef.current?.();
         setFetchState({ key: requestKey, failure: { source: "deposit", error: err } });
+        if (!(err instanceof ApiClientError) || err.statusCode !== 409) return;
+        void onDepositExistsRef.current?.().then((refusal) => {
+          if (cancelled || !refusal) return;
+          setFetchState({ key: requestKey, failure: { source: "confirm", error: refusal } });
+        });
       });
 
     return () => {

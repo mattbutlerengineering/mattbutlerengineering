@@ -352,9 +352,9 @@
       "limit": "3 kB"
     },
     {
-      "name": "PublicBookingCheckoutPage lazy chunk (#13694; 2.56 kB brotlied measured)",
+      "name": "PublicBookingCheckoutPage lazy chunk (#13694; raised to 4 kB for finishing, wording and pricing a checkout after a reload, #15455 #15457 #15460 #15467, 3.56 kB brotlied measured)",
       "path": "dist/assets/PublicBookingCheckoutPage-*.js",
-      "limit": "3.5 kB"
+      "limit": "4 kB"
     },
     {
       "name": "PreServiceNudges shared chunk (crossed the 5 kB raw floor with the dismiss and re-enable error alerts, #13767; 1.89 kB gzip, 5.3 kB raw)",
