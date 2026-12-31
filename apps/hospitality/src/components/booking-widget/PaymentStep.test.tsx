@@ -185,7 +185,7 @@ describe("PaymentStep", () => {
   ])(
     "after a %i from the deposit request, reports an existing deposit %i times (#15455)",
     async (status, calls, sentence) => {
-      const onDepositExists = vi.fn();
+      const onDepositExists = vi.fn(async () => undefined);
       mockApi.publicVenue.depositIntent.mockRejectedValueOnce(
         new ApiClientError(
           { type: "about:blank", title: "Refused", status, detail: "Refused." },
@@ -200,6 +200,26 @@ describe("PaymentStep", () => {
       expect(onDepositExists).toHaveBeenCalledTimes(calls);
     }
   );
+
+  // A refusal here must not lock the guest in or outlive a retry (#15460).
+  it("gives the reason a resumed booking was refused, then the retry's own answer", async () => {
+    const refuse = (status: number, detail: string) =>
+      new ApiClientError({ type: "about:blank", title: "Refused", status, detail }, "POST", "/x");
+    mockApi.publicVenue.depositIntent
+      .mockRejectedValueOnce(refuse(409, "Refused."))
+      .mockRejectedValueOnce(refuse(422, "Refused."));
+    const onDepositExists = vi.fn(async () => refuse(422, "The venue is closed that night."));
+    render(<PaymentStep {...defaultProps} onCancel={vi.fn()} onDepositExists={onDepositExists} />);
+
+    expect(await screen.findByText("The venue is closed that night.")).toBeInTheDocument();
+    expect(screen.queryByText(/already a deposit/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /cancel/i })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: /authorize/i }));
+
+    expect(await screen.findByText(/doesn't need a deposit/i)).toBeInTheDocument();
+    expect(screen.queryByText("The venue is closed that night.")).not.toBeInTheDocument();
+  });
 
   describe("in the language the guest picked (#14800)", () => {
     afterEach(async () => {

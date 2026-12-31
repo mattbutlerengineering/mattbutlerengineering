@@ -48,7 +48,7 @@ vi.mock("../components/booking-widget/PaymentStep.js", () => ({
     onDepositExists,
     finalizing,
   }: {
-    onDepositExists?: () => void;
+    onDepositExists?: () => Promise<unknown>;
     finalizing?: boolean;
     guestToken?: string;
     holdId: string;
@@ -82,7 +82,15 @@ vi.mock("../components/booking-widget/PaymentStep.js", () => ({
         Complete payment
       </button>
       {onDepositExists && (
-        <button type="button" onClick={onDepositExists}>
+        <button
+          type="button"
+          onClick={(event) => {
+            const button = event.currentTarget;
+            void onDepositExists().then((refusal) => {
+              button.dataset.refusal = String(refusal);
+            });
+          }}
+        >
           Deposit exists
         </button>
       )}
@@ -348,6 +356,28 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
     await waitFor(() => expect(mockConfirmForVenue).toHaveBeenCalledTimes(1));
     expect(screen.getByTestId("payment-step")).toBeInTheDocument();
     expect(screen.queryByTestId("confirmation-view")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Deposit exists" })).toHaveAttribute(
+        "data-refusal",
+        "undefined"
+      )
+    );
+  });
+
+  it("hands back why the server refused to confirm an existing deposit (#15460)", async () => {
+    window.sessionStorage.setItem("mbe:checkout-session:hold_1", "sess_from_storage");
+    const refusal = new ApiClientError(
+      { type: "about:blank", title: "Conflict", status: 409, detail: "Closed that night." },
+      "POST",
+      "/public/v1/venues/the-oak-table/holds/hold_1/confirm"
+    );
+    mockConfirmForVenue.mockRejectedValueOnce(refusal);
+    renderPage("/book/the-oak-table/checkout?holdId=hold_1");
+
+    const button = await screen.findByRole("button", { name: "Deposit exists" });
+    fireEvent.click(button);
+
+    await waitFor(() => expect(button).toHaveAttribute("data-refusal", String(refusal)));
   });
 
   // Cancel releases the hold, so it must be locked while the confirm is in flight.
