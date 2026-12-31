@@ -69,6 +69,7 @@ export const NEUTRAL_ROUTES: readonly string[] = [
   "/profile",
   "/settings",
   "/terminology",
+  "/help",
   "/admin",
   "/setup",
   "/callback",

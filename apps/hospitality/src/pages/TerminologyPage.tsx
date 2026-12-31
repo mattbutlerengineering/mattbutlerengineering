@@ -14,6 +14,23 @@ import styles from "./TerminologyPage.module.css";
  * the glossary modules (`i18n/terminology.ts`), so the page cannot drift from the app's labels;
  * `terminology.test.ts` fails on a glossary entry with no definition.
  */
+export function TerminologyContent({ headingLevel = 3 }: { readonly headingLevel?: 2 | 3 }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {TERM_GROUPS.map((group) => (
+        <TermSection key={group.id} group={group} headingLevel={headingLevel} />
+      ))}
+      <section aria-labelledby="terminology-diagram" className={styles.section}>
+        <Heading level={headingLevel} size={5} id="terminology-diagram">
+          {t("terminology.diagram.title")}
+        </Heading>
+        <TerminologyDiagram />
+      </section>
+    </>
+  );
+}
+
 export function TerminologyPage() {
   const { t } = useTranslation();
   return (
@@ -25,7 +42,7 @@ export function TerminologyPage() {
       />
       <PageBody width="reading">
         {TERM_GROUPS.map((group) => (
-          <TermSection key={group.id} group={group} />
+          <TermSection key={group.id} group={group} headingLevel={2} />
         ))}
       </PageBody>
       <section
@@ -43,12 +60,12 @@ export function TerminologyPage() {
 
 TerminologyPage.displayName = "TerminologyPage";
 
-function TermSection({ group }: { group: TermGroup }) {
+function TermSection({ group, headingLevel = 2 }: { group: TermGroup; headingLevel?: 2 | 3 }) {
   const { t } = useTranslation();
   const headingId = `terminology-${group.id}`;
   return (
     <section aria-labelledby={headingId} className={styles.section}>
-      <Heading level={2} size={5} id={headingId}>
+      <Heading level={headingLevel} size={5} id={headingId}>
         {t(`terminology.groups.${group.id}` as ParseKeys)}
       </Heading>
       <dl className={styles.terms}>

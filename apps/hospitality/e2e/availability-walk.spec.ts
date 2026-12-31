@@ -51,6 +51,41 @@ function blockedWalk(date: string, time: string, partySize: number, channel: str
 
 async function serveWalk(page: Page, status = 200): Promise<string[]> {
   await mockClosures(page);
+  await page.route(`${base}/availability/trace?*`, (route) => {
+    const url = new URL(route.request().url());
+    const date = url.searchParams.get("date") ?? DATE;
+    const partySize = Number(url.searchParams.get("partySize") ?? 2);
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: {
+          serviceDate: date,
+          partySize,
+          channel: "online",
+          basis: "current_rules",
+          day: {
+            serviceDate: date,
+            scheduleId: "regular",
+            services: [],
+            closures: [],
+            bookingOpen: { online: true, phone: true, waitlist: false },
+            explanation: [],
+          },
+          times: [
+            {
+              serviceId: "vs-dinner",
+              serviceName: "Dinner",
+              minute: 1140,
+              time: "19:00",
+              startsAt: null,
+              outcome: "bookable",
+            },
+          ],
+        },
+      }),
+    });
+  });
   const urls: string[] = [];
   await page.route(`${base}/availability/walk?*`, (route) => {
     const url = new URL(route.request().url());
@@ -88,8 +123,9 @@ test.describe("Gate walkthrough", () => {
     const urls = await serveWalk(mockedPage);
     await mockedPage.goto(WALK);
 
+    await expect(mockedPage).toHaveURL(new RegExp(`/availability/explain\\?date=${DATE}`));
     await expect(
-      mockedPage.getByRole("heading", { level: 1, name: "Walk a request through the gates" })
+      mockedPage.getByRole("heading", { level: 1, name: "Explain this day" })
     ).toBeVisible();
     await expect(
       mockedPage.getByText(
@@ -166,8 +202,8 @@ test.describe("Gate walkthrough", () => {
     );
     await serveWalk(mockedPage);
     await mockedPage.goto(`availability/explain?date=${DATE}`);
-    await mockedPage.getByRole("link", { name: "Walk 7:00 PM through the gates" }).click();
-    await expect(mockedPage).toHaveURL(new RegExp(`/availability/explain/walk\\?date=${DATE}`));
+    await mockedPage.getByRole("button", { name: "Walk 7:00 PM through the gates" }).click();
+    await expect(mockedPage).toHaveURL(new RegExp(`/availability/explain\\?date=${DATE}`));
     await expect(mockedPage).toHaveURL(/time=19:00/);
     await expect(mockedPage.getByRole("heading", { level: 2, name: /Gate 6 of 8/ })).toBeVisible();
   });

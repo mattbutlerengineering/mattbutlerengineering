@@ -10,9 +10,7 @@ describe("walk address", () => {
       partySize: 6,
       channel: "phone",
     });
-    expect(path).toBe(
-      "/availability/explain/walk?date=2026-12-07&partySize=6&time=19:30&channel=phone"
-    );
+    expect(path).toBe("/availability/explain?date=2026-12-07&partySize=6&time=19:30&channel=phone");
     const [, search] = path.split("?");
     expect(readWalkAddress({ search: `?${search}` })).toEqual({
       date: "2026-12-07",
@@ -41,7 +39,7 @@ describe("walk address", () => {
   it("builds the walk for an Explain row, past midnight included", () => {
     expect(
       walkPathForTime({ date: "2026-12-04", minute: 1140, partySize: 4, channel: "online" })
-    ).toBe("/availability/explain/walk?date=2026-12-04&partySize=4&time=19:00&channel=online");
+    ).toBe("/availability/explain?date=2026-12-04&partySize=4&time=19:00&channel=online");
     expect(
       walkPathForTime({ date: "2026-12-04", minute: 1530, partySize: 2, channel: "phone" })
     ).toContain("time=25:30");

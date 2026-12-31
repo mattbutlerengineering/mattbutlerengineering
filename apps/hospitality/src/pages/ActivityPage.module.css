@@ -154,6 +154,12 @@
   flex-wrap: wrap;
 }
 
+.entryActions {
+  display: flex;
+  justify-content: flex-end;
+  padding-block-start: var(--rialto-space-xs);
+}
+
 .emptyActions {
   display: flex;
   flex-wrap: wrap;

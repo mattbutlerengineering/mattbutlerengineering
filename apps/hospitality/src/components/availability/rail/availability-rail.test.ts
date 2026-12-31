@@ -67,35 +67,35 @@ describe("buildAvailabilityRail", () => {
     expect(hostIds).not.toContain("schedules");
     expect(hostIds.some((id) => id.startsWith("floorPlan:"))).toBe(false);
     expect(hostIds).toEqual(
-      expect.arrayContaining(["overview", "exceptions", "blocks", "calendar", "history", "help"])
+      expect.arrayContaining(["overview", "exceptions", "blocks", "calendar", "explain", "help"])
     );
   });
 
-  it("links Explain this day after History, for a Host too", () => {
+  it("links Explain this day after Calendar, for a Host too", () => {
     const views = rail({ isManager: false }).find((g) => g.id === "views");
-    expect(views?.nodes.map((n) => n.id)).toEqual(["calendar", "history", "explain", "help"]);
+    expect(views?.nodes.map((n) => n.id)).toEqual(["calendar", "explain", "help"]);
     expect(find(all(rail()), "explain")).toMatchObject({
       label: { key: "availabilityExplain.title" },
       to: "/availability/explain",
     });
   });
 
-  it("keeps Explain selected on the gate walkthrough inside it", () => {
+  it("keeps Explain selected when walking a request inline", () => {
     const groups = rail();
     expect(selectedRailId(groups, { pathname: "/availability/explain", search: "" })).toBe(
       "explain"
     );
     expect(
-      selectedRailId(groups, { pathname: "/availability/explain/walk", search: "?time=19:00" })
+      selectedRailId(groups, { pathname: "/availability/explain", search: "?time=19:00" })
     ).toBe("explain");
   });
 
   it("links the How availability works guide last in the views group", () => {
     const views = rail().find((g) => g.id === "views");
-    expect(views?.nodes.map((n) => n.id)).toEqual(["calendar", "history", "explain", "help"]);
+    expect(views?.nodes.map((n) => n.id)).toEqual(["calendar", "explain", "help"]);
     expect(find(all(rail()), "help")).toMatchObject({
       label: { key: "availabilityHub.guide.title" },
-      to: "/help/availability",
+      to: "/help#availability",
     });
   });
 });
@@ -120,8 +120,8 @@ describe("selectedRailId", () => {
   });
 
   it("matches a trailing slash and any case, as the router does", () => {
-    expect(selectedRailId(groups, { pathname: "/Availability/History/", search: "" })).toBe(
-      "history"
+    expect(selectedRailId(groups, { pathname: "/Availability/Explain/", search: "" })).toBe(
+      "explain"
     );
   });
 

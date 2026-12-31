@@ -13,7 +13,7 @@ const PAGES = [
   { path: "dashboard", heading: "Dashboard", loaded: "Live Activity" },
   { path: "reservations", heading: "Reservations", loaded: "Alice Johnson" },
   { path: "guests", heading: "Guests", loaded: "Alice Johnson" },
-  { path: "profile", heading: "Profile", loaded: "Session active" },
+  { path: "help", heading: "Help", loaded: "How availability works" },
   { path: "settings?section=booking", heading: "Settings", loaded: "Venue theme" },
   { path: "booking-widget", heading: "Booking Widget", loaded: "Copy link" },
 ];

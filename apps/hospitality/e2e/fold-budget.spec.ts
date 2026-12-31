@@ -44,7 +44,7 @@ const ROUTES: readonly { page: string; path: string; guarded: boolean; ratchetPx
   { page: "TimelinePage", path: "timeline", guarded: true, ratchetPx: TIMELINE_RATCHET_PX },
   { page: "FloorPlansPage", path: "floor-plans", guarded: true },
   { page: "WaitlistPage", path: "waitlist", guarded: true },
-  { page: "ProfilePage", path: "profile", guarded: false },
+  { page: "HelpPage", path: "help", guarded: false },
   { page: "SettingsPage", path: "settings", guarded: false },
 ];
 

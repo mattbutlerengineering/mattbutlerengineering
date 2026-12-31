@@ -40,7 +40,7 @@ describe("buildNavSections", () => {
       await localeRuntime.i18n.changeLanguage("es-MX");
 
       const sections = buildNavSections(OPERATIONAL_READINESS, false);
-      const account = sections.find((s) => s.items.some((i) => i.id === "profile"));
+      const account = sections.find((s) => s.items.some((i) => i.id === "settings"));
 
       expect(account?.label).toBe(esMX.nav.sections.account);
       expect(account?.label).not.toBe("Account");
@@ -102,15 +102,15 @@ describe("buildNavSections", () => {
     });
   });
 
-  describe("Terminology link (#10110)", () => {
-    it("links the Terminology page from Account in both readiness states", () => {
+  describe("Help link (#15351)", () => {
+    it("links the unified Help page from Account in both readiness states", () => {
       for (const readiness of [SETUP_READINESS, OPERATIONAL_READINESS]) {
         const account = buildNavSections(readiness, false).find((s) =>
-          s.items.some((i) => i.id === "profile")
+          s.items.some((i) => i.id === "settings")
         );
-        const item = account?.items.find((i) => i.id === "terminology");
-        expect(item?.label).toBe("Terminology");
-        expect(item?.action).toEqual({ type: "route", path: "/terminology" });
+        const item = account?.items.find((i) => i.id === "help");
+        expect(item?.label).toBe("Help");
+        expect(item?.action).toEqual({ type: "route", path: "/help" });
       }
     });
   });
@@ -139,7 +139,7 @@ describe("buildNavSections", () => {
         ["Tonight", ["briefing", "timeline", "reservations", "waitlist", "host"]],
         ["Guests & insights", ["guests", "night", "activity"]],
         ["Manage", ["availability", "menus", "booking-widget"]],
-        ["Account", ["profile", "settings", "terminology"]],
+        ["Account", ["settings", "help"]],
       ]);
     });
 

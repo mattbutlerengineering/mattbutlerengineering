@@ -58,8 +58,8 @@ export interface RailInput {
   readonly isManager: boolean;
 }
 
-/** The "How availability works" guide (#10034); not an Availability address, so no address builder. */
-const GUIDE_PATH = "/help/availability";
+/** The "How availability works" section of Help (#15351). */
+const GUIDE_PATH = "/help#availability";
 
 const V2_ROUTE_LABELS = {
   schedules: "availabilityV2.routes.schedules",
@@ -143,11 +143,6 @@ function railGroups(input: RailInput): RailGroup[] {
           id: "calendar",
           label: { key: "availabilityHub.routes.calendar" },
           to: availabilityPath({ view: "calendar" }),
-        },
-        {
-          id: "history",
-          label: { key: "availabilityHub.routes.history" },
-          to: availabilityPath({ view: "history" }),
         },
         {
           id: "explain",

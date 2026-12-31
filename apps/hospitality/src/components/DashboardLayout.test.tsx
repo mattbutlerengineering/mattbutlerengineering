@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, Routes, Route, useLocation, useParams } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -796,36 +796,29 @@ describe("DashboardLayout", () => {
       expect(document.title).toContain("Host stand");
     });
 
-    it("leads from the availability guide back to Availability (#15346)", async () => {
-      renderLayout("/help/availability");
+    it("shows Home > Account > Help on the unified /help route (#15351)", () => {
+      renderLayout("/help");
+      const items = screen.getAllByTestId(/^breadcrumb-item-/);
+      expect(items.map((item) => item.textContent)).toEqual(["Home", "Account", "Help"]);
+      expect(document.title).toBe("Help · Hospitality");
+    });
+
+    it("titles /help/nope as not found with a clickable Help parent crumb (#12429, #15351)", () => {
+      renderLayout("/help/nope");
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
       expect(items.map((item) => item.textContent)).toEqual([
         "Home",
-        "Availability",
-        "How availability works",
+        "Account",
+        "Help",
+        "Page not found",
       ]);
-      await userEvent.click(within(items[1]!).getByRole("button"));
-      expect(screen.getByText("Availability Hub Content")).toBeInTheDocument();
-    });
-
-    it("titles bare /help as not found, since only /help/availability is a route (#12429)", () => {
-      renderLayout("/help");
-      const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items).toHaveLength(2);
-      expect(items[1]).toHaveTextContent("Page not found");
+      expect(items[2]!.querySelector("button")).not.toBeNull();
       expect(document.title).toBe("Page not found · Hospitality");
     });
 
-    it("titles /help/nope as not found, since only /help/availability is a route under help (#12429)", () => {
-      renderLayout("/help/nope");
-      const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items).toHaveLength(3);
-      expect(items[0]).toHaveTextContent("Home");
-      expect(items[1]).toHaveTextContent("Help");
-      // "/help" is not itself a route, so its crumb must not link there.
-      expect(items[1]!.querySelector("button")).toBeNull();
-      expect(items[2]).toHaveTextContent("Page not found");
-      expect(document.title).toBe("Page not found · Hospitality");
+    it("does not render the language picker in the sidebar footer (#15351)", () => {
+      renderLayout("/settings");
+      expect(screen.queryByTestId("locale-picker")).toBeNull();
     });
 
     it("Home breadcrumb links to /timeline", async () => {

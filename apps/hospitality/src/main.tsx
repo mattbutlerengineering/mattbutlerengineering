@@ -2,7 +2,12 @@ import "@mattbutlerengineering/rialto/styles";
 import "./index.css";
 import { StrictMode, Suspense, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { createBrowserRouter as buildRouter, Navigate, RouterProvider } from "react-router";
+import {
+  createBrowserRouter as buildRouter,
+  Navigate,
+  RouterProvider,
+  useLocation,
+} from "react-router";
 import { RialtoProvider, ErrorBoundary } from "@mattbutlerengineering/rialto";
 import { AuthProvider } from "@mbe/auth/react";
 import { QueryProvider } from "./providers/QueryProvider.js";
@@ -19,7 +24,10 @@ import { currentHostConfig, legacyPathRedirect } from "./lib/host-brand.js";
 import { I18nextProvider } from "react-i18next";
 import { localeRuntime, LocaleBridge } from "./i18n/runtime.js";
 import { ToastLocaleOverride } from "./components/booking-widget/ToastLocaleOverride.js";
-import { availabilityPath } from "./components/availability/availability-address.js";
+import {
+  availabilityPath,
+  readWalkAddress,
+} from "./components/availability/availability-address.js";
 import { FloorPlansRedirect } from "./components/availability/FloorPlansRedirect.js";
 import { SetupRedirect } from "./components/availability/SetupRedirect.js";
 import { NOT_FOUND_ROUTE_HANDLE } from "./hooks/useIsNotFoundRoute.js";
@@ -87,10 +95,6 @@ const BookingRulesRoute = lazyPage(
   () => import("./components/availability/BookingRulesRoute.js"),
   "BookingRulesRoute"
 );
-const AvailabilityHistoryRoute = lazyPage(
-  () => import("./components/availability/AvailabilityHistoryRoute.js"),
-  "AvailabilityHistoryRoute"
-);
 const AvailabilitySchedulesPage = lazyPage(
   () => import("./pages/AvailabilitySchedulesPage.js"),
   "AvailabilitySchedulesPage"
@@ -108,16 +112,7 @@ const AvailabilityExplainPage = lazyPage(
   () => import("./pages/AvailabilityExplainPage.js"),
   "AvailabilityExplainPage"
 );
-const AvailabilityWalkPage = lazyPage(
-  () => import("./pages/AvailabilityWalkPage.js"),
-  "AvailabilityWalkPage"
-);
-const AvailabilityGuidePage = lazyPage(
-  () => import("./pages/AvailabilityGuidePage.js"),
-  "AvailabilityGuidePage"
-);
-const TerminologyPage = lazyPage(() => import("./pages/TerminologyPage.js"), "TerminologyPage");
-const ProfilePage = lazyPage(() => import("./pages/ProfilePage.js"), "ProfilePage");
+const HelpPage = lazyPage(() => import("./pages/HelpPage.js"), "HelpPage");
 const SettingsPage = lazyPage(() => import("./pages/SettingsPage.js"), "SettingsPage");
 const AdminPage = lazyPage(() => import("./pages/AdminPage.js"), "AdminPage");
 const VenueOnboardingPage = lazyPage(
@@ -152,6 +147,29 @@ const ChatPage = lazyPage(() => import("./pages/ChatPage.js"), "ChatPage");
 const BriefingPage = lazyPage(() => import("./pages/BriefingPage.js"), "BriefingPage");
 const NightSummaryPage = lazyPage(() => import("./pages/NightSummaryPage.js"), "NightSummaryPage");
 const NotFoundPage = lazyPage(() => import("./pages/NotFoundPage.js"), "NotFoundPage");
+
+/** Redirects legacy `/availability/explain/walk` links into Explain this day with the walk open (#15351). */
+function ExplainWalkRedirect() {
+  const addr = readWalkAddress(useLocation());
+  return (
+    <Navigate
+      to={availabilityPath({
+        view: "walk",
+        ...(addr.date ? { date: addr.date } : {}),
+        time: addr.time,
+        partySize: addr.partySize,
+        channel: addr.channel,
+      })}
+      replace
+    />
+  );
+}
+
+/** Redirects merged `/terminology` and `/help/availability` links into `/help` while preserving hashes (#15351). */
+function HelpRedirect({ defaultHash }: { readonly defaultHash: string }) {
+  const { hash } = useLocation();
+  return <Navigate to={`/help${hash || defaultHash}`} replace />;
+}
 
 // Validate auth config at startup — fail fast with a user-friendly error
 const authConfigResult = validateAuthConfig();
@@ -487,12 +505,9 @@ const createRouter = createBrowserRouter(
                   ),
                 },
                 {
+                  // Merged into Activity (#15351): old links land on Activity filtered to availability.
                   path: "history",
-                  element: (
-                    <Suspense fallback={<LoadingPage />}>
-                      <AvailabilityHistoryRoute />
-                    </Suspense>
-                  ),
+                  element: <Navigate to="/activity?category=availability&preset=all" replace />,
                 },
                 {
                   path: "calendar",
@@ -599,13 +614,9 @@ const createRouter = createBrowserRouter(
                   ),
                 },
                 {
-                  // Read by a Host too: the walk is read-only (ADR-043).
+                  // Merged into Explain this day (#15351): old links open the walk inline there.
                   path: "explain/walk",
-                  element: (
-                    <Suspense fallback={<LoadingPage />}>
-                      <AvailabilityWalkPage />
-                    </Suspense>
-                  ),
+                  element: <ExplainWalkRedirect />,
                 },
                 {
                   // The retired Availability map (#10032): old links land on the hub.
@@ -615,22 +626,23 @@ const createRouter = createBrowserRouter(
               ],
             },
             {
-              // How availability works: a staff guide, outside the Availability layout.
-              path: "help/availability",
+              // Unified Help page: availability guide + terminology (#15351).
+              path: "help",
               element: (
                 <Suspense fallback={<LoadingPage />}>
-                  <AvailabilityGuidePage />
+                  <HelpPage />
                 </Suspense>
               ),
             },
             {
-              // What the dashboard's words mean, built from the glossary modules (#10031).
+              // Merged into Help (#15351).
+              path: "help/availability",
+              element: <HelpRedirect defaultHash="#availability" />,
+            },
+            {
+              // Merged into Help (#15351).
               path: "terminology",
-              element: (
-                <Suspense fallback={<LoadingPage />}>
-                  <TerminologyPage />
-                </Suspense>
-              ),
+              element: <HelpRedirect defaultHash="#terminology" />,
             },
             {
               path: "menus",
@@ -665,12 +677,9 @@ const createRouter = createBrowserRouter(
               ),
             },
             {
+              // Merged into Settings (#15351).
               path: "profile",
-              element: (
-                <Suspense fallback={<LoadingPage />}>
-                  <ProfilePage />
-                </Suspense>
-              ),
+              element: <Navigate to="/settings#profile" replace />,
             },
             {
               path: "settings",

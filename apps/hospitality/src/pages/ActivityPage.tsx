@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router";
 import type { ActivityCategory, ActivityItem, ActivityQueryActorType } from "@mbe/types";
@@ -13,17 +13,21 @@ import {
   SkeletonGroup,
   StatusLED,
   Text,
+  useToast,
 } from "@mattbutlerengineering/rialto";
 import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useActivity } from "../hooks/useActivity.js";
+import { useApiClient } from "../hooks/useApiClient.js";
+import { useRevertAvailabilityChange } from "../hooks/useAvailability.js";
 import { useSSEStatus } from "../hooks/useSSESync.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useManagerAccess } from "../hooks/useIsManager.js";
 import { useNow } from "../hooks/useNow.js";
 import { availabilityPath } from "../components/availability/availability-address.js";
+import { reportRevertFailure } from "../components/availability/stranded-revert.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { activitySearchCodes, activitySummary } from "../utils/activity-summary.js";
 import { formatInstant, formatRelativeTime, formatServiceDate } from "../utils/format.js";
@@ -84,7 +88,7 @@ function destinationForItem(item: ActivityItem, isHost: boolean): string {
       if (detail?.serviceDate) {
         return availabilityPath({ view: "calendar", date: detail.serviceDate });
       }
-      return availabilityPath({ view: "history" });
+      return availabilityPath({ view: "hub" });
   }
 }
 
@@ -106,10 +110,15 @@ function ActivityLoadingSkeleton() {
  */
 export function ActivityPage() {
   const { t, i18n } = useTranslation();
+  const { toast } = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { venues, selectedVenue, selectedVenueId, setVenueId } = useVenue();
   const { isManager, isPending } = useManagerAccess();
+  const api = useApiClient();
+  const revertAvailability = useRevertAvailabilityChange();
+  const [revertingId, setRevertingId] = useState<string | null>(null);
+  const revertingRef = useRef(false);
   // The floor plan editor is a manager's page, so a host goes to the Host Stand instead.
   const isHost = !isManager && !isPending;
   // The role can differ at another venue: its table event waits here until that role is read.
@@ -320,6 +329,31 @@ export function ActivityPage() {
       });
     },
     [updateParams]
+  );
+
+  const handleRevertAvailability = useCallback(
+    async (item: ActivityItem) => {
+      const changeId = item.detail?.availabilityChangeId;
+      if (!changeId || revertingRef.current) return;
+      revertingRef.current = true;
+      setRevertingId(changeId);
+      try {
+        const state = await api.availability.getConfigV2(item.venueId);
+        await revertAvailability.mutateAsync({
+          venueId: item.venueId,
+          changeId,
+          expectedVersion: state.version,
+        });
+        toast({ title: t("availability.undo.done"), variant: "success", duration: 5000 });
+        await activity.refetch();
+      } catch (err) {
+        reportRevertFailure(err, t, toast, item.venueId);
+      } finally {
+        revertingRef.current = false;
+        setRevertingId(null);
+      }
+    },
+    [api, revertAvailability, toast, t, activity]
   );
 
   const headerAside =
@@ -536,6 +570,14 @@ export function ActivityPage() {
                             {item.actedVia === "agent" && (
                               <Badge variant="accent">{t("activity.viaAgent")}</Badge>
                             )}
+                            {item.detail?.notifiedGuests && (
+                              <Badge variant="neutral">
+                                {t("availability.history.guestsTold")}
+                              </Badge>
+                            )}
+                            {item.detail?.reverted && (
+                              <Badge variant="neutral">{t("availability.history.undone")}</Badge>
+                            )}
                           </div>
                           <div className={styles.entryTime}>
                             <Text variant="caption" color="secondary">
@@ -556,6 +598,29 @@ export function ActivityPage() {
                         </div>
                       </div>
                     </Button>
+                    {!isPending &&
+                      isManager &&
+                      item.category === "availability" &&
+                      item.detail?.availabilityChangeId &&
+                      !item.detail.reverted && (
+                        <div className={styles.entryActions}>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            aria-disabled={
+                              revertingId === item.detail.availabilityChangeId || undefined
+                            }
+                            onClick={() => {
+                              if (revertingId !== item.detail?.availabilityChangeId) {
+                                void handleRevertAvailability(item);
+                              }
+                            }}
+                          >
+                            {t("availability.history.revert")}
+                          </Button>
+                        </div>
+                      )}
                   </li>
                 );
               })}

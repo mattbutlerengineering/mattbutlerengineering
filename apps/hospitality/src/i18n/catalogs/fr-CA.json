@@ -628,9 +628,8 @@
       "guestsInsights": "Clients et analyses"
     },
     "items": {
-      "profile": "Profil",
       "settings": "Paramètres",
-      "terminology": "Terminologie",
+      "help": "Aide",
       "users": "Utilisateurs",
       "tonightsService": "Service de ce soir",
       "night": "La soirée en chiffres",
@@ -5426,7 +5425,6 @@
     },
     "account": {
       "title": "Compte",
-      "signedInAs": "Connecté en tant que",
       "signOut": "Se déconnecter"
     },
     "accessTokens": {
@@ -7029,5 +7027,10 @@
       "table": "{{table}} : {{from}} → {{to}}",
       "unnamedTable": "Table"
     }
+  },
+  "help": {
+    "title": "Aide",
+    "description": "Comment fonctionnent les disponibilités et ce que signifient les termes du tableau de bord.",
+    "contentsLabel": "Sur cette page"
   }
 }

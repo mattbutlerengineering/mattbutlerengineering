@@ -26,6 +26,9 @@ vi.mock("../hooks/useDayTrace.js", () => ({
 vi.mock("../hooks/useFloorPlans.js", () => ({
   useVenueFloorPlanSections: () => ({ data: [], isLoading: false, error: null }),
 }));
+vi.mock("../hooks/useWalkRequest.js", () => ({
+  useWalkRequest: () => ({ data: undefined, isLoading: true, error: null, refetch: vi.fn() }),
+}));
 vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: () => ({
     selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
@@ -212,16 +215,17 @@ describe("AvailabilityExplainPage", () => {
     );
   });
 
-  it("offers a Walk action on every row, carrying the row's time, party and channel", () => {
+  it("offers an expandable Walk action on every row that opens the walk inline", () => {
     renderPage();
     const rows = screen.getAllByRole("listitem").filter((el) => el.hasAttribute("data-outcome"));
-    expect(
-      within(rows[1]!).getByRole("link", { name: "Walk 7:00 PM through the gates" })
-    ).toHaveAttribute(
-      "href",
-      "/availability/explain/walk?date=2026-12-04&partySize=2&time=19:00&channel=online"
-    );
-    expect(screen.getAllByRole("link", { name: /through the gates$/ })).toHaveLength(3);
+    const walkBtn = within(rows[1]!).getByRole("button", {
+      name: "Walk 7:00 PM through the gates",
+    });
+    expect(walkBtn).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getAllByRole("button", { name: /through the gates$/ })).toHaveLength(3);
+    fireEvent.click(walkBtn);
+    expect(walkBtn).toHaveAttribute("aria-expanded", "true");
+    expect(within(rows[1]!).getByTestId("explain-walk-panel")).toBeInTheDocument();
   });
 
   it("says when the hours could not be read, with a retry, instead of waiting on them", () => {

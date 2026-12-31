@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter } from "react-router";
 import type * as ReactRouter from "react-router";
+import type * as Rialto from "@mattbutlerengineering/rialto";
 import { axe } from "vitest-axe";
 import type { ActivityPage as ActivityPageData, Venue } from "@mbe/types";
 import { ActivityPage } from "./ActivityPage.js";
@@ -58,6 +59,18 @@ vi.mock("../hooks/useIsManager.js", () => ({
 vi.mock("../hooks/useActivity.js", () => ({
   useActivity: (...args: unknown[]) => mockUseActivity(...(args as [])),
 }));
+const mockGetConfigV2 = vi.fn(() => Promise.resolve({ version: 7 }));
+const mockRevertMutateAsync = vi.fn(() => Promise.resolve({ version: 8 }));
+vi.mock("../hooks/useApiClient.js", () => ({
+  useApiClient: () => ({ availability: { getConfigV2: mockGetConfigV2 } }),
+}));
+vi.mock("../hooks/useAvailability.js", () => ({
+  useRevertAvailabilityChange: () => ({ mutateAsync: mockRevertMutateAsync }),
+}));
+vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => {
+  const actual = await importOriginal<typeof Rialto>();
+  return { ...actual, useToast: () => ({ toast: vi.fn() }) };
+});
 
 vi.mock("../hooks/useSSESync.js", () => ({
   useSSEStatus: () => ({ isConnected: true, error: null }),
@@ -483,6 +496,31 @@ describe("ActivityPage", () => {
     mockVenueContext = { ...mockVenueContext, venues: [VENUE_ALPHA], isMultiVenue: false };
     renderPage(`/activity?preset=7d&category=table&actor=staff&q=T4&venue=${VENUE_ALPHA.id}`);
     expect(screen.getByRole("button", { name: "Filters · 4" })).toBeInTheDocument();
+  });
+
+  it("lets a Manager undo an availability change directly from Activity, and hides Undo from a Host (#15351)", async () => {
+    mockGetConfigV2.mockClear();
+    mockRevertMutateAsync.mockClear();
+    mockRefetch.mockClear();
+
+    const { unmount } = renderPage();
+    const undoButton = screen.getByRole("button", { name: "Undo" });
+    await userEvent.click(undoButton);
+
+    await waitFor(() => {
+      expect(mockGetConfigV2).toHaveBeenCalledWith("venue-a");
+      expect(mockRevertMutateAsync).toHaveBeenCalledWith({
+        venueId: "venue-a",
+        changeId: "chg-1",
+        expectedVersion: 7,
+      });
+      expect(mockRefetch).toHaveBeenCalledTimes(1);
+    });
+    unmount();
+
+    role.isManager = false;
+    renderPage();
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
   it("passes axe accessibility checks", async () => {

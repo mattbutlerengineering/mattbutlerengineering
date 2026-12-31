@@ -127,14 +127,9 @@
       "limit": "3.5 kB"
     },
     {
-      "name": "Explain this day page (lazy chunk: the controls, the per-service time list and the reason copy built from the slot trace, #10047; 2.63 kB measured)",
+      "name": "Explain this day page (lazy chunk: the controls, the per-service time list, reason copy and inline gate walkthrough, #10047, #15351; 5.62 kB brotlied measured; the three.js scene is a separate chunk with its own budget)",
       "path": "dist/assets/AvailabilityExplainPage-*.js",
-      "limit": "4 kB"
-    },
-    {
-      "name": "Gate walkthrough page (lazy chunk: the controls, the gate stepper, the per-gate panel and its fact lines, ADR-043, #10474; 3.01 kB (3,010 B) brotlied measured, 3.46 kB (3,458 B) once the Passage canvas and its step mapping joined it, #10475; the three.js scene is a separate chunk with its own budget)",
-      "path": "dist/assets/AvailabilityWalkPage-*.js",
-      "limit": "5 kB"
+      "limit": "7 kB"
     },
     {
       "name": "Passage scene (lazy chunk: the three.js scene's own code, loaded by dynamic import, #10475; 1.85 kB (1,850 B) brotlied measured)",
@@ -152,24 +147,14 @@
       "limit": "21 kB"
     },
     {
-      "name": "How availability works guide (lazy chunk: the page, its section lists and the worked-example data the page and its test share, #10034; 2.63 kB measured)",
-      "path": "dist/assets/AvailabilityGuidePage-*.js",
-      "limit": "4 kB"
-    },
-    {
-      "name": "Terminology page (lazy chunk: the page, its relationship diagram and the glossary-built term list, #10031; 3.22 kB measured; 4.49 kB at #10765 for the scenario picker, step walk and term panel)",
-      "path": "dist/assets/TerminologyPage-*.js",
-      "limit": "6 kB"
+      "name": "Help page (lazy chunk: combines How availability works guide and Terminology glossary + diagram with contents list, #15351; 7.44 kB brotlied measured)",
+      "path": "dist/assets/HelpPage-*.js",
+      "limit": "9 kB"
     },
     {
       "name": "Closure band + weekday summary + schedule changes (hoisted at availability-hub H1.6, when the hub's wording began sharing minute and weekday text with today's page; 3.01 kB measured; at availability-hub C2.4 the Close dialog left the chunks it shared, and rollup names this one for weekday-summary, 3.06 kB (3,058 B) measured, limit unchanged; at availability-hub C2.6 History left today's page for its own route and the closure band went to a chunk of its own below the coverage floor, 2.55 kB (2,547 B) measured, limit unchanged)",
       "path": "dist/assets/weekday-summary-*.js",
       "limit": "4 kB"
-    },
-    {
-      "name": "History drawer route (lazy chunk over the hub, availability-hub C2.6: the History drawer, its filters and Undo; 1.93 kB (1,927 B) measured)",
-      "path": "dist/assets/AvailabilityHistoryRoute-*.js",
-      "limit": "3 kB"
     },
     {
       "name": "Pause dialog (lazy chunk: availability-hub A0.2, loaded by the layout's host; crossed the 5 kB raw coverage floor at A0.2b, 5,204 B raw, for the already-paused warning and the pause's end wording)",
@@ -342,9 +327,9 @@
       "limit": "3.5 kB"
     },
     {
-      "name": "ActivityPage lazy chunk (#13898; 3.90 kB brotlied measured)",
+      "name": "ActivityPage lazy chunk (#13898; raised to 6 kB for inline availability undo after merging Availability History, #15351; 5.20 kB brotlied measured)",
       "path": "dist/assets/ActivityPage-*.js",
-      "limit": "5 kB"
+      "limit": "6 kB"
     },
     {
       "name": "useCancellationQuote shared hook chunk (crossed 5 kB raw floor once sentryVitePlugin always injects debug IDs, #13722; 1.99 kB brotlied measured)",

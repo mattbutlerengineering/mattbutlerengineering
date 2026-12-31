@@ -59,9 +59,15 @@ type AvailabilityView =
   | { readonly view: "history" }
   /** The floor plans ("Where guests sit"); `floorPlanId` opens one plan's editor. */
   | { readonly view: "floorPlans"; readonly floorPlanId?: string }
-  /** Explain this day: `date` and `partySize` ride in the address so the page can be shared. */
-  | { readonly view: "explain"; readonly date?: string; readonly partySize?: number }
-  /** Walk one request through the eight gates; the whole request rides in the address. */
+  /** Explain this day: `date`, `partySize`, and optional inline walk (`time`, `channel`) ride in the address. */
+  | {
+      readonly view: "explain";
+      readonly date?: string;
+      readonly partySize?: number;
+      readonly time?: string;
+      readonly channel?: WalkChannel;
+    }
+  /** Walk one request through the eight gates, now hosted inline inside Explain this day (#15351). */
   | {
       readonly view: "walk";
       readonly date?: string;
@@ -187,6 +193,8 @@ export const EXPLAIN_PARTY_MAX = 20;
 export function readExplainAddress(location: { readonly search: string }): {
   readonly date: string | null;
   readonly partySize: number;
+  readonly time: string | null;
+  readonly channel: WalkChannel;
 } {
   const params = new URLSearchParams(location.search);
   const date = params.get("date");
@@ -195,11 +203,13 @@ export function readExplainAddress(location: { readonly search: string }): {
   return {
     date: date !== null && isDate(date) ? date : null,
     partySize: valid ? party : EXPLAIN_DEFAULT_PARTY,
+    time: walkTime(params.get("time")),
+    channel: params.get("channel") === "phone" ? "phone" : "online",
   };
 }
 
-/** The gate walkthrough, inside Explain (ADR-043). */
-const WALK = `${EXPLAIN}/walk`;
+/** The gate walkthrough, folded into Explain this day (#15351). */
+const WALK = EXPLAIN;
 const WALK_DEFAULT_TIME = "19:00";
 const WALK_TIME_SHAPE = /^(\d{1,2}):(\d{2})$/;
 /** Latest start hour a walk may name; a service past midnight belongs to the day it opens on. */
@@ -393,10 +403,10 @@ export function availabilityPath(target: AvailabilityTarget): string {
       if (target.date && isDate(target.date)) params.set("date", target.date);
       if (target.partySize) params.set("partySize", String(target.partySize));
     }
-    if (target.view === "walk") {
+    if (target.view === "walk" || target.view === "explain") {
       const time = walkTime(target.time ?? null);
       if (time) params.set("time", time);
-      if (target.channel) params.set("channel", target.channel);
+      if (time && target.channel) params.set("channel", target.channel);
     }
     setOverlay(params, target);
     return withSearch(ownPath, params);

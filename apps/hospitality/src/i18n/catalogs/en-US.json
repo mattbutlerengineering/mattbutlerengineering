@@ -619,9 +619,8 @@
       "guestsInsights": "Guests & insights"
     },
     "items": {
-      "profile": "Profile",
       "settings": "Settings",
-      "terminology": "Terminology",
+      "help": "Help",
       "users": "Users",
       "tonightsService": "Tonight's Service",
       "night": "The night in numbers",
@@ -5323,7 +5322,6 @@
     },
     "account": {
       "title": "Account",
-      "signedInAs": "Signed in as",
       "signOut": "Sign Out"
     },
     "accessTokens": {
@@ -6905,5 +6903,10 @@
       "table": "{{table}}: {{from}} → {{to}}",
       "unnamedTable": "Table"
     }
+  },
+  "help": {
+    "title": "Help",
+    "description": "How availability works and what the dashboard's words mean.",
+    "contentsLabel": "On this page"
   }
 }

@@ -165,6 +165,42 @@ const mockToast = vi.fn();
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
   useToast: () => ({ toast: mockToast }),
+  Avatar: ({ name }: { name?: string }) => <div data-testid="avatar">{name}</div>,
+  Input: ({
+    label,
+    value,
+    onChange,
+    placeholder,
+  }: {
+    label?: string;
+    value?: string;
+    onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    placeholder?: string;
+  }) => (
+    <label>
+      {label}
+      <input aria-label={label} value={value} onChange={onChange} placeholder={placeholder} />
+    </label>
+  ),
+  Toggle: ({
+    label,
+    checked,
+    onCheckedChange,
+  }: {
+    label?: string;
+    checked?: boolean;
+    onCheckedChange?: (checked: boolean) => void;
+  }) => (
+    <label>
+      <input
+        type="checkbox"
+        aria-label={label}
+        checked={checked}
+        onChange={(e) => onCheckedChange?.(e.target.checked)}
+      />
+      {label}
+    </label>
+  ),
   Alert: ({
     children,
     variant,

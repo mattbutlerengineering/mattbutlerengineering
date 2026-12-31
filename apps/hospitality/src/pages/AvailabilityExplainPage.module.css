@@ -22,12 +22,36 @@
 }
 
 /* Time and outcome first; the reason and its link wrap beneath on a narrow screen. */
+.timeItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+}
+
 .time {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--rialto-space-sm) var(--rialto-space-md);
   padding-block: var(--rialto-space-xs);
+}
+
+.walkPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-md);
+  padding: var(--rialto-space-md);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-default);
+  background: var(--rialto-surface-elevated);
+}
+
+.walkToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--rialto-space-sm);
 }
 
 .reason {

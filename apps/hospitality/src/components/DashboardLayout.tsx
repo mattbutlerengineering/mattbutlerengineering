@@ -64,7 +64,6 @@ import { BrokenPage } from "./error-page/BrokenPage.js";
 import { DashboardSidebar } from "./DashboardSidebar.js";
 import { CommandPalette } from "./CommandPalette.js";
 import { FeedbackControl } from "./FeedbackControl.js";
-import { LocalePicker } from "./LocalePicker/index.js";
 import { SignedInUser } from "./SignedInUser.js";
 import { SystemHealthBadge } from "./SystemHealthBadge.js";
 import { availabilityPath, readExplainAddress } from "./availability/availability-address.js";
@@ -201,29 +200,17 @@ function useIsDockedViewport(): boolean {
   return isDocked;
 }
 
-/** Intermediate path segments with no route of their own (e.g. "/help" only
- * exists as a parent of "/help/availability"), so their crumb must not link
- * anywhere (#12429). */
-const NON_ROUTE_CRUMB_SEGMENTS = new Set(["help"]);
-
-/** For each `NON_ROUTE_CRUMB_SEGMENTS` parent, the children that are real declared routes under
- * it (see main.tsx) — currently only "/help/availability". Any other child of that parent matches
- * no route either, so it must read "Page not found" too, not fall through to the generic
- * record-id-style "Details" label (#12429). */
-const NON_ROUTE_CRUMB_CHILDREN: Readonly<Record<string, ReadonlySet<string>>> = {
+/** Parent routes with no dynamic record children, so unknown child paths (e.g. "/help/nope")
+ * read "Page not found" rather than falling through to the generic record-id "Details" label (#12429). */
+const NON_RECORD_CHILD_PARENTS: Readonly<Record<string, ReadonlySet<string>>> = {
   help: new Set(["availability"]),
 };
 
-/** True when `segments[index]` matches no route: either it is a `NON_ROUTE_CRUMB_SEGMENTS` entry
- * with nothing after it (bare "/help"), or it is a child of one that isn't itself a declared
- * route under that parent (e.g. "/help/nope", as opposed to "/help/availability"). Either way the
- * segment must read like every other unmatched URL, not its parent's label or "Details" (#12429). */
+/** True when `segments[index]` is an unknown child under a non-record parent route. */
 function isUnmatchedNonRouteSegment(segments: string[], index: number): boolean {
-  const segment = segments[index]!;
-  if (index === segments.length - 1 && NON_ROUTE_CRUMB_SEGMENTS.has(segment)) return true;
   const parent = segments[index - 1];
-  if (parent !== undefined && NON_ROUTE_CRUMB_SEGMENTS.has(parent)) {
-    return !(NON_ROUTE_CRUMB_CHILDREN[parent]?.has(segment) ?? false);
+  if (parent !== undefined && parent in NON_RECORD_CHILD_PARENTS) {
+    return !(NON_RECORD_CHILD_PARENTS[parent]?.has(segments[index]!) ?? false);
   }
   return false;
 }
@@ -575,7 +562,7 @@ function DashboardLayoutInner() {
           ? t("layout.notFound")
           : routeLabel(t, segments[i]!, segments[i - 1]));
 
-      if (isLast || NON_ROUTE_CRUMB_SEGMENTS.has(segments[i]!)) {
+      if (isLast) {
         items.push({ label });
       } else {
         // The walk replays one day and party, so its way back returns to them.
@@ -585,14 +572,6 @@ function DashboardLayoutInner() {
             : accumulated;
         items.push({ label, onClick: () => navigate(target) });
       }
-    }
-
-    // The guide explains the hub, and "/help" has no page of its own, so its way back is the hub.
-    if (segments.join("/") === "help/availability") {
-      items.splice(-2, 1, {
-        label: t("layout.routes.availability"),
-        onClick: () => navigate(availabilityPath({ view: "hub" })),
-      });
     }
 
     // The hub is the section and, as its own page, Overview: one crumb per route level.
@@ -677,7 +656,6 @@ function DashboardLayoutInner() {
                 footerSlot={
                   <>
                     <FeedbackControl />
-                    <LocalePicker variant="sidebar" />
                     <SignedInUser name={userName} onSignOut={() => void signOut()} />
                   </>
                 }

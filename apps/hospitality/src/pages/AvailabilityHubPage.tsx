@@ -217,7 +217,7 @@ function HubRules({ scope, rows }: HubRulesProps) {
         </Suspense>
       )}
       <Link
-        to={availabilityPath({ view: "history" })}
+        to="/activity?category=availability&preset=all"
         state={OPENED_FROM_HUB}
         data-testid={HISTORY_LINK}
         className={styles.link}

@@ -71,6 +71,18 @@ const TROUBLESHOOTING = [
   "availabilityHub.guide.troubleshooting.steps.whyThisDay",
 ] as const satisfies readonly Key[];
 
+export function AvailabilityGuideContent({ headingLevel = 3 }: { readonly headingLevel?: 2 | 3 }) {
+  return (
+    <>
+      <Overview headingLevel={headingLevel} />
+      <WhenOpen headingLevel={headingLevel} />
+      <WhereGuestsSit headingLevel={headingLevel} />
+      <Examples headingLevel={headingLevel} />
+      <Troubleshooting headingLevel={headingLevel} />
+    </>
+  );
+}
+
 export function AvailabilityGuidePage() {
   const { t } = useTranslation();
   return (
@@ -81,11 +93,7 @@ export function AvailabilityGuidePage() {
         description={t("availabilityHub.guide.description")}
       />
       <PageBody width="reading">
-        <Overview />
-        <WhenOpen />
-        <WhereGuestsSit />
-        <Examples />
-        <Troubleshooting />
+        <AvailabilityGuideContent headingLevel={2} />
       </PageBody>
     </>
   );
@@ -93,10 +101,20 @@ export function AvailabilityGuidePage() {
 
 AvailabilityGuidePage.displayName = "AvailabilityGuidePage";
 
-function GuideSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function GuideSection({
+  id,
+  title,
+  headingLevel = 2,
+  children,
+}: {
+  id: string;
+  title: string;
+  headingLevel?: 2 | 3;
+  children: ReactNode;
+}) {
   return (
     <section aria-labelledby={id} className={styles.section}>
-      <Heading level={2} size={5} id={id}>
+      <Heading level={headingLevel} size={5} id={id}>
         {title}
       </Heading>
       {children}
@@ -104,10 +122,18 @@ function GuideSection({ id, title, children }: { id: string; title: string; chil
   );
 }
 
-function Topic({ title, children }: { title: string; children: ReactNode }) {
+function Topic({
+  title,
+  headingLevel = 3,
+  children,
+}: {
+  title: string;
+  headingLevel?: 3 | 4;
+  children: ReactNode;
+}) {
   return (
     <div className={styles.topic}>
-      <Heading level={3} size={6}>
+      <Heading level={headingLevel} size={6}>
         {title}
       </Heading>
       {children}
@@ -144,10 +170,14 @@ function Items({ keys, ordered = false }: { keys: readonly Key[]; ordered?: bool
   );
 }
 
-function Overview() {
+function Overview({ headingLevel }: { readonly headingLevel: 2 | 3 }) {
   const { t } = useTranslation();
   return (
-    <GuideSection id="guide-overview" title={t("availabilityHub.guide.overview.heading")}>
+    <GuideSection
+      id="guide-overview"
+      title={t("availabilityHub.guide.overview.heading")}
+      headingLevel={headingLevel}
+    >
       <Paragraphs
         keys={["availabilityHub.guide.overview.intro", "availabilityHub.guide.overview.layersLead"]}
       />
@@ -162,12 +192,17 @@ function Overview() {
   );
 }
 
-function WhenOpen() {
+function WhenOpen({ headingLevel }: { readonly headingLevel: 2 | 3 }) {
   const { t } = useTranslation();
+  const topicLevel = (headingLevel + 1) as 3 | 4;
   return (
-    <GuideSection id="guide-open" title={t("availabilityHub.guide.whenOpen.heading")}>
+    <GuideSection
+      id="guide-open"
+      title={t("availabilityHub.guide.whenOpen.heading")}
+      headingLevel={headingLevel}
+    >
       <Paragraphs keys={["availabilityHub.guide.whenOpen.intro"]} />
-      <Topic title={t("availabilityHub.routes.regularHours")}>
+      <Topic title={t("availabilityHub.routes.regularHours")} headingLevel={topicLevel}>
         <Paragraphs
           keys={[
             "availabilityHub.guide.regular.what",
@@ -176,7 +211,7 @@ function WhenOpen() {
           ]}
         />
       </Topic>
-      <Topic title={t("availabilityHub.routes.seasonalHours")}>
+      <Topic title={t("availabilityHub.routes.seasonalHours")} headingLevel={topicLevel}>
         <Paragraphs
           keys={[
             "availabilityHub.guide.seasonal.what",
@@ -185,7 +220,7 @@ function WhenOpen() {
           ]}
         />
       </Topic>
-      <Topic title={t("availabilityHub.routes.specialDates")}>
+      <Topic title={t("availabilityHub.routes.specialDates")} headingLevel={topicLevel}>
         <Paragraphs
           keys={[
             "availabilityHub.guide.special.what",
@@ -196,7 +231,7 @@ function WhenOpen() {
           ]}
         />
       </Topic>
-      <Topic title={t("availabilityHub.closuresPage.title")}>
+      <Topic title={t("availabilityHub.closuresPage.title")} headingLevel={topicLevel}>
         <Paragraphs keys={["availabilityHub.guide.closures.what"]} />
         <Items keys={CLOSURE_KINDS} />
         <Paragraphs
@@ -207,7 +242,7 @@ function WhenOpen() {
           ]}
         />
       </Topic>
-      <Topic title={t("availabilityHub.routes.bookingRules")}>
+      <Topic title={t("availabilityHub.routes.bookingRules")} headingLevel={topicLevel}>
         <Paragraphs keys={["availabilityHub.guide.bookingRules.what"]} />
         <Items keys={BOOKING_RULES} />
       </Topic>
@@ -215,10 +250,14 @@ function WhenOpen() {
   );
 }
 
-function WhereGuestsSit() {
+function WhereGuestsSit({ headingLevel }: { readonly headingLevel: 2 | 3 }) {
   const { t } = useTranslation();
   return (
-    <GuideSection id="guide-sit" title={t("availabilityHub.guide.sections.heading")}>
+    <GuideSection
+      id="guide-sit"
+      title={t("availabilityHub.guide.sections.heading")}
+      headingLevel={headingLevel}
+    >
       <Paragraphs
         keys={[
           "availabilityHub.guide.sections.what",
@@ -231,23 +270,34 @@ function WhereGuestsSit() {
   );
 }
 
-function Examples() {
+function Examples({ headingLevel }: { readonly headingLevel: 2 | 3 }) {
   const { t } = useTranslation();
+  const cardLevel = (headingLevel + 1) as 3 | 4;
   return (
-    <GuideSection id="guide-examples" title={t("availabilityHub.guide.examples.heading")}>
+    <GuideSection
+      id="guide-examples"
+      title={t("availabilityHub.guide.examples.heading")}
+      headingLevel={headingLevel}
+    >
       <Paragraphs keys={["availabilityHub.guide.examples.intro"]} />
       {GUIDE_EXAMPLES.map((example) => (
-        <ExampleCard key={example.id} example={example} />
+        <ExampleCard key={example.id} example={example} headingLevel={cardLevel} />
       ))}
     </GuideSection>
   );
 }
 
-function ExampleCard({ example }: { example: GuideExample }) {
+function ExampleCard({
+  example,
+  headingLevel = 3,
+}: {
+  example: GuideExample;
+  headingLevel?: 3 | 4;
+}) {
   const { t } = useTranslation();
   const at = (field: string) => `${G}.examples.${example.id}.${field}` as Key;
   return (
-    <Card title={t(at("title"))} headingLevel={3} data-testid="guide-example">
+    <Card title={t(at("title"))} headingLevel={headingLevel} data-testid="guide-example">
       <div className={styles.example}>
         <Text variant="body" color="primary" className={styles.prose}>
           {t(at("scenario"))}
@@ -312,12 +362,13 @@ function Outcome({ offered }: { offered: readonly OfferedTime[] }) {
   );
 }
 
-function Troubleshooting() {
+function Troubleshooting({ headingLevel }: { readonly headingLevel: 2 | 3 }) {
   const { t } = useTranslation();
   return (
     <GuideSection
       id="guide-troubleshooting"
       title={t("availabilityHub.guide.troubleshooting.heading")}
+      headingLevel={headingLevel}
     >
       <Paragraphs keys={["availabilityHub.guide.troubleshooting.lead"]} />
       <Items keys={TROUBLESHOOTING} ordered />

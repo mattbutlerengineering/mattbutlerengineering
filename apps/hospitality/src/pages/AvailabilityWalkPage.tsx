@@ -138,7 +138,7 @@ export function AvailabilityWalkPage() {
 
 AvailabilityWalkPage.displayName = "AvailabilityWalkPage";
 
-function WalkBody(props: {
+export function WalkBody(props: {
   readonly request: {
     readonly venueId: string;
     readonly date: string;

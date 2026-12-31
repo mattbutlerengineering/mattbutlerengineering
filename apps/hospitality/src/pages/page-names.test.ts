@@ -36,9 +36,8 @@ const PAGES: Readonly<Record<string, Names>> = {
   menus: top("menus", "menus", "menus.title"),
   "booking-widget": top("bookingWidget", "bookingWidget", "widgetDemo.title"),
   chat: top("chat", "chat", "chat.title"),
-  profile: top("profile", "profile", "profile.title"),
   settings: top("settings", "settings", "settings.title"),
-  terminology: top("terminology", "terminology", "terminology.title"),
+  help: top("help", "help", "help.title"),
   admin: top("users", "admin", "admin.title"),
   // The trail's last crumb on the hub is Overview, not the route's own label (DashboardLayout).
   availability: same(
@@ -47,7 +46,6 @@ const PAGES: Readonly<Record<string, Names>> = {
     "availability.title"
   ),
   "booking-rules": rail("availabilityHub.routes.bookingRules", "availability.bookingRules.title"),
-  history: rail("availabilityHub.routes.history", "availability.history.title"),
   calendar: rail("availabilityHub.routes.calendar", "availabilityHub.routes.calendar"),
   schedules: rail("availabilityV2.routes.schedules", "availabilityV2.routes.schedules"),
   exceptions: rail("availabilityV2.routes.exceptions", "availabilityV2.routes.exceptions"),
@@ -58,25 +56,9 @@ const PAGES: Readonly<Record<string, Names>> = {
     "availabilityHub.routes.explain",
     "availabilityExplain.title"
   ),
-  "explain/walk": {
-    crumb: "availabilityHub.routes.explainWalk",
-    title: "availabilityWalk.title",
-  },
-  "help/availability": same(
-    "availabilityHub.guide.title",
-    "layout.routes.availability",
-    "availabilityHub.guide.title"
-  ),
 };
 
-const KNOWN_MISMATCHES = [
-  "admin",
-  "availability",
-  "explain/walk",
-  "floor-plans",
-  "group",
-  "help/availability",
-];
+const KNOWN_MISMATCHES = ["admin", "availability", "floor-plans", "group"];
 
 /** Routes that only redirect, so they show no page. */
 const REDIRECTS = new Set([
@@ -90,6 +72,11 @@ const REDIRECTS = new Set([
   "map",
   "setup",
   "setup/hours",
+  "profile",
+  "terminology",
+  "help/availability",
+  "explain/walk",
+  "history",
   "*",
 ]);
 
@@ -109,21 +96,17 @@ const PAGE_FILES: Readonly<Record<string, string>> = {
   menus: "MenusPage",
   "booking-widget": "BookingWidgetDemoPage",
   chat: "ChatPage",
-  profile: "ProfilePage",
   settings: "SettingsPage",
-  terminology: "TerminologyPage",
+  help: "HelpPage",
   admin: "AdminPage",
   availability: "AvailabilityHubPage",
   "booking-rules": "../components/availability/BookingRulesPage",
-  history: "../components/availability/AvailabilityHistoryPage",
   calendar: "AvailabilityPage",
   schedules: "AvailabilitySchedulesPage",
   exceptions: "AvailabilityExceptionsPage",
   blocks: "AvailabilityBlocksPage",
   "floor-plans": "FloorPlansPage",
   explain: "AvailabilityExplainPage",
-  "explain/walk": "AvailabilityWalkPage",
-  "help/availability": "AvailabilityGuidePage",
 };
 
 const RECORD_PAGES: Readonly<Record<string, string>> = {

@@ -8,7 +8,6 @@ import {
   Alert,
   Button,
   Card,
-  Divider,
   Heading,
   Select,
   Skeleton,
@@ -25,6 +24,7 @@ import { PageBody } from "../components/PageBody";
 import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { LanguageRegionCard } from "../components/LanguageRegionCard.js";
+import { ProfileCard } from "../components/settings/ProfileCard.js";
 import { VenueProfileCard } from "../components/venue-profile/VenueProfileCard.js";
 import { GuestTableChoiceCard } from "../components/venue-table-choice/GuestTableChoiceCard.js";
 import { TonightNoteCard } from "../components/venue-tonight-note/TonightNoteCard.js";
@@ -202,6 +202,8 @@ export function SettingsPage() {
   const cards: Record<SettingsSection, ReactNode> = {
     you: (
       <>
+        <ProfileCard />
+
         <Card title={t("settings.appearance.title")}>
           <Stack gap="sm">
             <Text variant="caption" color="secondary">
@@ -242,15 +244,6 @@ export function SettingsPage() {
 
         <Card title={t("settings.account.title")}>
           <Stack gap="md">
-            <div>
-              <Text variant="caption" color="secondary">
-                {t("settings.account.signedInAs")}
-              </Text>
-              <Text variant="body" color="primary">
-                {user?.email}
-              </Text>
-            </div>
-            <Divider spacing="compact" />
             <div>
               <Button variant="secondary" onClick={() => signOut()}>
                 {t("settings.account.signOut")}

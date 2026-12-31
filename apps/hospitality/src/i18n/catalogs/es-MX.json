@@ -628,9 +628,8 @@
       "guestsInsights": "Invitados y análisis"
     },
     "items": {
-      "profile": "Perfil",
       "settings": "Configuración",
-      "terminology": "Terminología",
+      "help": "Ayuda",
       "users": "Usuarios",
       "tonightsService": "Servicio de esta noche",
       "night": "La noche en números",
@@ -5426,7 +5425,6 @@
     },
     "account": {
       "title": "Cuenta",
-      "signedInAs": "Sesión iniciada como",
       "signOut": "Cerrar sesión"
     },
     "accessTokens": {
@@ -7029,5 +7027,10 @@
       "table": "{{table}}: {{from}} → {{to}}",
       "unnamedTable": "Mesa"
     }
+  },
+  "help": {
+    "title": "Ayuda",
+    "description": "Cómo funciona la disponibilidad y qué significan los términos del panel.",
+    "contentsLabel": "En esta página"
   }
 }
