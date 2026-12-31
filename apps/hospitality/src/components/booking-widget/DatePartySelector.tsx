@@ -194,7 +194,9 @@ export function DatePartySelector({
   const typedSize = sizeDraft === null ? null : parseStrictNumber(sizeDraft);
   const isTypedSizeUsable =
     typedSize === null ||
-    (Number.isInteger(typedSize) && typedSize >= 1 && typedSize <= typedSizeLimit);
+    (Number.isInteger(typedSize) &&
+      typedSize >= (minPartySize ?? 1) &&
+      typedSize <= typedSizeLimit);
   const commitExactSize = () => {
     if (typedSize === null || !isTypedSizeUsable) return;
     onPartySizeChange(typedSize);
@@ -332,7 +334,7 @@ export function DatePartySelector({
               isTypedSizeUsable
                 ? undefined
                 : t("bookingWidget.eventRequest.partySizeInvalid", {
-                    min: 1,
+                    min: minPartySize ?? 1,
                     max: typedSizeLimit,
                   })
             }
