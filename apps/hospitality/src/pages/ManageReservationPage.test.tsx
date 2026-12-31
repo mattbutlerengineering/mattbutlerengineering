@@ -3,7 +3,12 @@ import { render, screen, waitFor, fireEvent, within, act, cleanup } from "@testi
 import { ManageReservationPage } from "./ManageReservationPage.js";
 import { evaluateCancellationQuote } from "../hooks/useCancellationQuote.js";
 import React from "react";
-import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  focusManager,
+  onlineManager,
+} from "@tanstack/react-query";
 import { formatLongDateWithYear, formatTimeIn } from "../utils/format.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -441,6 +446,27 @@ describe("ManageReservationPage", () => {
         mockFetch.mockReset();
       }
     );
+  });
+
+  // A network error also pauses react-query reads, which must not hold the dialog open.
+  it("shows the failure when the device is offline for the cancel", async () => {
+    mockSearchParams.set("token", "valid-token-abc");
+    mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+
+    renderPage();
+    await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+
+    fireEvent.click(screen.getByRole("button", { name: /cancel reservation/i }));
+    const dialog = await screen.findByRole("dialog");
+    mockFetch.mockRejectedValue(new Error("offline"));
+    onlineManager.setOnline(false);
+    try {
+      fireEvent.click(within(dialog).getByRole("button", { name: /^cancel reservation$/i }));
+      await waitFor(() => expect(within(dialog).getByRole("alert")).toBeDefined());
+    } finally {
+      onlineManager.setOnline(true);
+      mockFetch.mockReset();
+    }
   });
 
   describe("cancellation fee disclosure (guest cancel never showed a charged fee)", () => {

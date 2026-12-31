@@ -289,8 +289,9 @@ function ManageReservationPageContent() {
       });
     } catch (error) {
       // The client replays a DELETE whose answer was lost and the server refuses the repeat,
-      // so the booking itself says whether the cancel happened (#15493).
-      const { data: latest } = await refetch();
+      // so the booking itself says whether the cancel happened (#15493). Read outside the
+      // query, which would pause while offline and leave the dialog waiting.
+      const latest = await publicApiClient.reservations.manageReservation(token!).catch(() => null);
       if (latest?.reservation.status !== "CANCELLED") throw error;
     }
     showSaved({ status: "CANCELLED" });
