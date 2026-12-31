@@ -1509,6 +1509,7 @@
     "combination-too-few-tables": "Elige al menos dos mesas para combinar.",
     "combination-seats-invalid": "El mínimo de comensales debe ser al menos 1 y no superar el máximo.",
     "combination-tables-unavailable": "Una o más de estas mesas se eliminaron, están desactivadas o no están en el plano activo. Elimina esta combinación y crea una nueva con mesas del plano activo.",
+    "combination-new-tables-unavailable": "Una o más de estas mesas están desactivadas. Actívalas en el plano o elige otras mesas.",
     "combination-has-upcoming": "Esta combinación tiene próximas reservaciones. Primero muévelas o cancélalas. Si alguien la está reservando ahora, espera unos minutos e inténtalo de nuevo.",
     "floor-plan-active": "Este es el plano activo. Activa otro antes de eliminarlo.",
     "floor-plan-has-upcoming": "Las mesas de este plano tienen próximas reservaciones. Muévelas o cancélalas antes de eliminarlo.",

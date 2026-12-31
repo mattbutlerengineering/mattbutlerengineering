@@ -123,7 +123,7 @@ describe("tableCombinationService", () => {
   });
 
   it("creates a combination when all tableIds belong to the venue", async () => {
-    mockTx.table.count.mockResolvedValueOnce(2);
+    mockTx.table.count.mockResolvedValue(2);
     mockTx.tableCombination.create.mockResolvedValueOnce(ROW);
     const res = await tableCombinationService.create("venue-1", {
       name: " T1 + T2 ",
@@ -138,7 +138,7 @@ describe("tableCombinationService", () => {
   });
 
   it("maps duplicate combination name unique violations to duplicate_name", async () => {
-    mockTx.table.count.mockResolvedValueOnce(2);
+    mockTx.table.count.mockResolvedValue(2);
     mockTx.tableCombination.create.mockRejectedValueOnce(
       new Prisma.PrismaClientKnownRequestError("Unique failed", {
         code: "P2002",
@@ -280,6 +280,26 @@ describe("tableCombinationService", () => {
       expect(await tableCombinationService.update("venue-1", "comb-1", patch)).toEqual(blocked);
       expect(mockTx.tableCombinationMember.deleteMany).not.toHaveBeenCalled();
       expect(mockTx.tableCombination.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("creating a set with a switched-off table (#15379)", () => {
+    const request = { name: "T1 + T2", tableIds: ["t1", "t2"], minSeats: 5, maxSeats: 8 };
+
+    it("is refused when the set would be active", async () => {
+      mockTx.table.count.mockResolvedValueOnce(2).mockResolvedValueOnce(1);
+      expect(await tableCombinationService.create("venue-1", request)).toEqual({
+        ok: false,
+        error: "new_tables_unavailable",
+      });
+      expect(mockTx.tableCombination.create).not.toHaveBeenCalled();
+    });
+
+    it("is allowed when the set is saved switched off", async () => {
+      mockTx.table.count.mockResolvedValueOnce(2);
+      mockTx.tableCombination.create.mockResolvedValueOnce({ ...ROW, isActive: false });
+      const res = await tableCombinationService.create("venue-1", { ...request, isActive: false });
+      expect(res.ok).toBe(true);
     });
   });
 

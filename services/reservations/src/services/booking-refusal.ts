@@ -31,6 +31,7 @@ export type StaffRefusalCode =
   | "combination-too-few-tables"
   | "combination-seats-invalid"
   | "combination-tables-unavailable"
+  | "combination-new-tables-unavailable"
   | "combination-has-upcoming"
   | "floor-plan-active"
   | "floor-plan-has-upcoming"
