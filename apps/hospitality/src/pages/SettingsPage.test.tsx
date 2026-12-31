@@ -16,11 +16,24 @@ vi.mock("../hooks/use-theme.js", () => ({
 }));
 
 let access: { isManager: boolean; isPending: boolean };
-vi.mock("../hooks/useIsManager.js", () => ({ useManagerAccess: () => access }));
+vi.mock("../hooks/useIsManager.js", () => ({
+  useManagerAccess: () => access,
+  useIsManager: () => access.isManager,
+}));
+let teamRead: { data: unknown; error: Error | null };
+const refetchTeam = vi.fn();
+vi.mock("../hooks/useVenueTeam.js", () => ({
+  useVenueTeam: () => ({ ...teamRead, refetch: refetchTeam }),
+}));
 vi.mock("../contexts/VenueContext.js", () => ({ useVenue: () => ({ selectedVenueId: "v1" }) }));
+let timeUpgradesError: Error | null;
 let timeUpgrades: { canManage: boolean; canPause: boolean; timeUpgradeMode: string } | undefined;
 vi.mock("../hooks/useTimeUpgrades.js", () => ({
-  useVenueTimeUpgradeSettings: () => ({ data: timeUpgrades, isLoading: false }),
+  useVenueTimeUpgradeSettings: () => ({
+    data: timeUpgrades,
+    isLoading: false,
+    error: timeUpgradesError,
+  }),
 }));
 
 const mockApiClient = {
@@ -57,8 +70,18 @@ vi.mock("../components/LanguageRegionCard.js", () => ({
 // The profile editor reads VenueContext and has its own suite (including axe)
 // at components/venue-profile/VenueProfileCard.test.tsx; this page only has to
 // place it.
+let listening = false;
+const venueCardIsListening = () => listening;
 vi.mock("../components/venue-profile/VenueProfileCard.js", () => ({
-  VenueProfileCard: () => <input aria-label="Venue name" data-testid="venue-profile-card" />,
+  VenueProfileCard: function VenueProfileCard() {
+    React.useEffect(() => {
+      listening = true;
+      return () => {
+        listening = false;
+      };
+    }, []);
+    return <input aria-label="Venue name" data-testid="venue-profile-card" />;
+  },
 }));
 
 vi.mock("../components/golden-hour/experience-settings.js", () => ({
@@ -304,6 +327,8 @@ describe("SettingsPage", () => {
     localStorage.clear();
     access = { isManager: true, isPending: false };
     timeUpgrades = undefined;
+    timeUpgradesError = null;
+    teamRead = { data: {}, error: null };
 
     vi.mocked(useAuth).mockReturnValue(makeAuthResult());
 
@@ -387,11 +412,40 @@ describe("SettingsPage", () => {
       expect(screen.queryByTestId("team-roles-card")).toBeNull();
     });
 
-    it("shows Booking to a Host who can pause time upgrades", async () => {
+    // "DISABLED" is what their own Pause leaves: the card has to stay to say so.
+    it.each(["ACTIVE", "DISABLED"])(
+      "shows Booking to a Host who can pause time upgrades, in mode %s",
+      async (timeUpgradeMode) => {
+        access = { isManager: false, isPending: false };
+        timeUpgrades = { canManage: false, canPause: true, timeUpgradeMode };
+        renderPage("/settings?section=booking");
+        expect(await sectionLinks()).toEqual(["You", "Booking", "Assistant"]);
+        expect(screen.getByTestId("time-upgrade-settings-card")).toBeVisible();
+      }
+    );
+
+    it("keeps Booking for a Host when their pause permission can't be read", async () => {
       access = { isManager: false, isPending: false };
-      timeUpgrades = { canManage: false, canPause: true, timeUpgradeMode: "AUTOMATIC" };
-      renderPage();
-      expect(await sectionLinks()).toEqual(["You", "Booking", "Assistant"]);
+      timeUpgradesError = new Error("500");
+      renderPage("/settings?section=booking");
+      expect(await screen.findByTestId("time-upgrade-settings-card")).toBeVisible();
+    });
+
+    it("says so, with Retry, when the viewer's role can't be read", async () => {
+      access = { isManager: false, isPending: false };
+      teamRead = { data: undefined, error: new Error("500") };
+      renderPage("/settings?section=team");
+      expect(await screen.findByText("Appearance")).toBeVisible();
+      fireEvent.click(screen.getByTestId("retry-button"));
+      expect(refetchTeam).toHaveBeenCalled();
+    });
+
+    it("stops a hidden section's effects, so its dialogs let go of the keyboard", async () => {
+      renderPage("/settings?section=venue");
+      await screen.findByLabelText("Venue name");
+      expect(venueCardIsListening()).toBe(true);
+      fireEvent.click(screen.getByRole("link", { name: "Team" }));
+      expect(venueCardIsListening()).toBe(false);
     });
 
     it("waits for the viewer's role before leaving a Manager's section", async () => {

@@ -55,11 +55,17 @@ const closures = to(availabilityPath({ view: "closures" }));
 const guests = to("/guests");
 const waitlist = to("/waitlist");
 const menus = to("/menus");
-const settings = to(settingsPath("venue"));
 
 function regularHours(input: unknown): string {
   const service = field(input, "service");
   return availabilityPath({ view: "hours", ...(service ? { service } : {}) });
+}
+
+/** Guest emails are in Settings; everything else this tool changes is a booking rule. */
+function venueSettings(input: unknown): string {
+  const named = typeof input === "object" && input !== null ? Object.keys(input) : [];
+  const onlyEmails = named.length > 0 && named.every((key) => key.endsWith("EmailEnabled"));
+  return onlyEmails ? settingsPath("messages") : availabilityPath({ view: "bookingRules" });
 }
 
 const DESTINATIONS: Readonly<Record<string, Destination>> = {
@@ -104,8 +110,8 @@ const DESTINATIONS: Readonly<Record<string, Destination>> = {
   create_menu: menus,
   reorder_menu_sections: menus,
   reorder_menu_items: menus,
-  update_venue_settings: settings,
-  update_venue_profile: settings,
+  update_venue_settings: venueSettings,
+  update_venue_profile: to(settingsPath("venue")),
 };
 
 export function chatActionDestination(toolName: string, toolInput: unknown): string | null {

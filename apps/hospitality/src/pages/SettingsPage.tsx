@@ -1,5 +1,5 @@
 import { ExperienceSettings } from "../components/golden-hour/experience-settings.js";
-import { useEffect, useState, useCallback, type ReactNode } from "react";
+import { Activity, useEffect, useState, useCallback, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -49,6 +49,7 @@ import {
 import { useVenue } from "../contexts/VenueContext.js";
 import { useManagerAccess } from "../hooks/useIsManager.js";
 import { useVenueTimeUpgradeSettings } from "../hooks/useTimeUpgrades.js";
+import { useVenueTeam } from "../hooks/useVenueTeam.js";
 import styles from "./SettingsPage.module.css";
 
 /* ── Constants ──────────────────────────────── */
@@ -74,13 +75,15 @@ function useSettingsSections(): {
   const { selectedVenueId } = useVenue();
   const { isManager, isPending } = useManagerAccess();
   const upgrades = useVenueTimeUpgradeSettings({ venueId: selectedVenueId });
-  const canStopUpgrades =
-    upgrades.data?.canManage === true ||
-    (upgrades.data?.canPause === true && upgrades.data.timeUpgradeMode !== "DISABLED");
+  // On a failed read the section stays, so its card can say so and offer Retry.
+  const mayPauseUpgrades = upgrades.data
+    ? upgrades.data.canManage || upgrades.data.canPause
+    : Boolean(upgrades.error);
 
   const requested = requestedSettingsSection(searchParams, hash);
   const listed = SETTINGS_SECTIONS.filter(
-    (id) => isManager || id === "you" || id === "assistant" || (id === "booking" && canStopUpgrades)
+    (id) =>
+      isManager || id === "you" || id === "assistant" || (id === "booking" && mayPauseUpgrades)
   );
   if (listed.includes(requested)) return { current: requested, listed };
   const stillReading = isPending || (requested === "booking" && upgrades.isLoading);
@@ -126,6 +129,9 @@ export function SettingsPage() {
 
   const { current, listed } = useSettingsSections();
   const { hash } = useLocation();
+  const { selectedVenueId } = useVenue();
+  const team = useVenueTeam({ venueId: selectedVenueId });
+  const roleFailure = team.error && !team.data ? describeApiError(team.error) : null;
   // Opened sections stay mounted, so unsaved text is still there on the way back.
   const [opened, setOpened] = useState<readonly SettingsSection[]>([]);
   if (current && !opened.includes(current)) setOpened([...opened, current]);
@@ -302,24 +308,33 @@ export function SettingsPage() {
           </Alert>
         )}
 
+        {/* Without the role, a Manager's sections are missing from the list. */}
+        {roleFailure && (
+          <ErrorRetryBanner
+            title={t("settings.team.loadError")}
+            error={roleFailure.detail}
+            details={roleFailure.raw}
+            onRetry={() => void team.refetch()}
+          />
+        )}
+
         {current === null && <SettingsCardsSkeleton />}
 
         {opened
           .filter((id) => listed.includes(id))
           .map((id) => (
-            <section
-              key={id}
-              hidden={id !== current}
-              className={styles.section}
-              aria-labelledby={`settings-${id}-heading`}
-            >
-              <VisuallyHidden>
-                <Heading level={2} id={`settings-${id}-heading`}>
-                  {t(`settings.sections.${id}`)}
-                </Heading>
-              </VisuallyHidden>
-              <Stack gap="lg">{cards[id]}</Stack>
-            </section>
+            // Activity, not `hidden`: a hidden section's effects stop, so a dialog left open there
+            // by the Back button does not hold the keyboard.
+            <Activity key={id} mode={id === current ? "visible" : "hidden"}>
+              <section className={styles.section} aria-labelledby={`settings-${id}-heading`}>
+                <VisuallyHidden>
+                  <Heading level={2} id={`settings-${id}-heading`}>
+                    {t(`settings.sections.${id}`)}
+                  </Heading>
+                </VisuallyHidden>
+                <Stack gap="lg">{cards[id]}</Stack>
+              </section>
+            </Activity>
           ))}
       </div>
     </div>

@@ -59,7 +59,14 @@ describe("chatActionDestination", () => {
     expect(chatActionDestination("update_menu_item", {})).toBe("/menus");
     expect(chatActionDestination("create_menu", {})).toBe("/menus");
     expect(chatActionDestination("activate_floor_plan", {})).toBe("/availability/floor-plans");
-    expect(chatActionDestination("update_venue_settings", {})).toBe("/settings?section=venue");
+    expect(chatActionDestination("update_venue_profile", {})).toBe("/settings?section=venue");
+    // The largest party and the rest are booking rules; only the guest emails are in Settings.
+    expect(chatActionDestination("update_venue_settings", { maxPartySize: 8 })).toBe(
+      "/availability/booking-rules"
+    );
+    expect(chatActionDestination("update_venue_settings", { reminderEmailEnabled: false })).toBe(
+      "/settings?section=messages"
+    );
   });
 
   it("drops a value that could break out of the query string", () => {
