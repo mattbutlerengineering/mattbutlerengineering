@@ -278,9 +278,9 @@ function serverError(): ApiClientError {
   );
 }
 
-function renderPage() {
+function renderPage(path = "/briefing") {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <BriefingPage />
     </MemoryRouter>
   );
@@ -619,6 +619,36 @@ describe("BriefingPage", () => {
       expect(rule("notes")).toMatch(/font-style:\s*italic;/);
       // A long link in a note must not run past the card (#15011).
       expect(rule("notes")).toMatch(/overflow-wrap:\s*anywhere;/);
+    });
+  });
+
+  describe("line-up summary (#15359)", () => {
+    const book = () => [
+      makeEntry({ id: "a", partySize: 2, startTime: atLocal("17:30"), notes: null }),
+      makeEntry({ id: "b", partySize: 6, startTime: atLocal("19:00"), occasion: "birthday" }),
+      makeEntry({ id: "c", partySize: 3, startTime: atLocal("19:00"), notes: null }),
+      makeEntry({ id: "d", partySize: 5, startTime: atLocal("21:00"), notes: null }),
+    ];
+
+    it("adds up who is still to arrive, and follows the chosen period", () => {
+      mockBriefing({ data: book() });
+      renderPage();
+
+      expect(screen.getByTestId("briefing-summary")).toHaveTextContent(
+        "4 bookings still to arrive · 16 covers · Busiest at 7:00 PM · 1 occasion · 1 request"
+      );
+
+      fireEvent.click(screen.getByTestId("segment-late"));
+      expect(screen.getByTestId("briefing-summary")).toHaveTextContent(
+        /^1 booking still to arrive · 5 covers$/
+      );
+    });
+
+    it("says nothing about arrivals on a day that has passed", () => {
+      mockBriefing({ data: book() });
+      renderPage("/briefing?date=2026-09-03");
+
+      expect(screen.queryByTestId("briefing-summary")).toBeNull();
     });
   });
 

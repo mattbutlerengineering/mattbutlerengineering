@@ -5052,6 +5052,18 @@
       }
     },
     "guest": "Client",
+    "summary": {
+      "bookings_one": "{{count}} réservation à venir",
+      "bookings_many": "{{count}} de réservations à venir",
+      "bookings_other": "{{count}} réservations à venir",
+      "busiest": "Pointe à {{time}}",
+      "occasions_one": "{{count}} occasion",
+      "occasions_many": "{{count}} d’occasions",
+      "occasions_other": "{{count}} occasions",
+      "requests_one": "{{count}} demande",
+      "requests_many": "{{count}} de demandes",
+      "requests_other": "{{count}} demandes"
+    },
     "covers_one": "{{count}} couvert",
     "covers_many": "{{count}} de couverts",
     "covers_other": "{{count}} couverts",

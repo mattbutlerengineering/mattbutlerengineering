@@ -5052,6 +5052,18 @@
       }
     },
     "guest": "Invitado",
+    "summary": {
+      "bookings_one": "{{count}} reservación por llegar",
+      "bookings_many": "{{count}} de reservaciones por llegar",
+      "bookings_other": "{{count}} reservaciones por llegar",
+      "busiest": "Más llegadas a las {{time}}",
+      "occasions_one": "{{count}} ocasión",
+      "occasions_many": "{{count}} de ocasiones",
+      "occasions_other": "{{count}} ocasiones",
+      "requests_one": "{{count}} petición",
+      "requests_many": "{{count}} de peticiones",
+      "requests_other": "{{count}} peticiones"
+    },
     "covers_one": "{{count}} cubierto",
     "covers_many": "{{count}} de cubiertos",
     "covers_other": "{{count}} cubiertos",

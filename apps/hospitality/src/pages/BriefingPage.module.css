@@ -11,6 +11,10 @@
   flex-wrap: wrap;
 }
 
+.summary {
+  margin-block-end: var(--rialto-space-md);
+}
+
 .cards {
   display: flex;
   flex-direction: column;
