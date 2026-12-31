@@ -140,10 +140,6 @@
     align-self: stretch;
   }
 
-  .activityGrid {
-    grid-template-columns: 1fr;
-  }
-
   .sessionReadout {
     flex-direction: column;
     align-items: flex-start;

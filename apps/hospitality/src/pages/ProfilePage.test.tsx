@@ -94,8 +94,6 @@ vi.mock("./ProfilePage.module.css", () => ({
     editPanelOpen: "editPanelOpen",
     editHeader: "editHeader",
     sectionHeader: "sectionHeader",
-    activityGrid: "activityGrid",
-    activityItem: "activityItem",
     retryWrapper: "retryWrapper",
     heroSkeleton: "heroSkeleton",
     heroSkeletonText: "heroSkeletonText",
