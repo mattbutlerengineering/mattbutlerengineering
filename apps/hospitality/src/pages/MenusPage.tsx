@@ -181,15 +181,6 @@ export function MenusPage() {
               <EmptyState
                 heading={t("menus.emptyHeading")}
                 description={t("menus.emptyDescription")}
-                action={
-                  <Button
-                    variant="primary"
-                    onClick={() => setCreating(true)}
-                    disabled={!selectedVenueId}
-                  >
-                    {t("menus.newButton")}
-                  </Button>
-                }
               />
             )}
 

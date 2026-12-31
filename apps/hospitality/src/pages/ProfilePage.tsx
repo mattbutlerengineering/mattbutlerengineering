@@ -401,43 +401,6 @@ export function ProfilePage() {
           </div>
           <DataList items={accountItems} orientation="horizontal" striped />
         </Card>
-
-        {/* Activity summary */}
-        <Card>
-          <div className={styles.sectionHeader}>
-            <Text variant="label" color="primary">
-              {t("profile.activity.title")}
-            </Text>
-          </div>
-          <div className={styles.activityGrid}>
-            <div className={styles.activityItem}>
-              <Text variant="caption" color="secondary">
-                {t("profile.memberSince")}
-              </Text>
-              <Text variant="body" color="primary">
-                {user?.createdAt ? formatMemberSince(user.createdAt, fmt) : t("profile.unknown")}
-              </Text>
-            </div>
-            <div className={styles.activityItem}>
-              <Text variant="caption" color="secondary">
-                {t("profile.lastUpdated")}
-              </Text>
-              <Text variant="body" color="primary">
-                {user?.updatedAt
-                  ? formatRelativeTime(user.updatedAt, fmt, t)
-                  : t("profile.unknown")}
-              </Text>
-            </div>
-            <div className={styles.activityItem}>
-              <Text variant="caption" color="secondary">
-                {t("profile.activity.emailStatus")}
-              </Text>
-              <Badge variant={user?.emailVerified ? "success" : "warning"} dot>
-                {user?.emailVerified ? t("profile.verified") : t("profile.notVerified")}
-              </Badge>
-            </div>
-          </div>
-        </Card>
       </Stack>
     </div>
   );

@@ -77,11 +77,12 @@ describe("MenusPage", () => {
     expect(api.list).toHaveBeenCalledWith("v1");
   });
 
-  it("shows an empty state with a create action when there are no menus", async () => {
+  it("offers one New menu button when there are no menus (#15349)", async () => {
     api.list.mockResolvedValue([]);
     renderAt("/menus");
 
     expect(await screen.findByText("No menus yet")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "New menu" })).toHaveLength(1);
   });
 
   it("shows a retryable error when the list fails to load", async () => {

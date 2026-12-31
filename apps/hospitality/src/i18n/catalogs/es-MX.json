@@ -5266,10 +5266,6 @@
       "title": "Detalles de la cuenta",
       "userId": "ID de usuario",
       "emailVerified": "Correo verificado"
-    },
-    "activity": {
-      "title": "Resumen de actividad",
-      "emailStatus": "Estado del correo"
     }
   },
   "arrivalAlerts": {

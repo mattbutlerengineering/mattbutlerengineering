@@ -5162,10 +5162,6 @@
       "title": "Account Details",
       "userId": "User ID",
       "emailVerified": "Email Verified"
-    },
-    "activity": {
-      "title": "Activity Summary",
-      "emailStatus": "Email Status"
     }
   },
   "arrivalAlerts": {
