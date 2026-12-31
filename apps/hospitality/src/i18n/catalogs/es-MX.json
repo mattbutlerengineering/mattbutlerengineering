@@ -1379,7 +1379,8 @@
         "none": "Sin cargo por cancelación — reembolso total de {{refund}}",
         "noneRemaining": "Sin cargo por cancelación — reembolso de los {{refund}} restantes",
         "late": "Cargo por cancelación tardía: {{fee}} — reembolso de {{refund}}",
-        "noshow": "Cargo por inasistencia: {{fee}} retenido — reembolso de {{refund}}"
+        "noshow": "Cargo por inasistencia: {{fee}} retenido — reembolso de {{refund}}",
+        "kept": "El depósito de {{kept}} ya se retuvo y no se devolverá"
       }
     },
     "noShowDialog": {
@@ -2518,6 +2519,7 @@
         "refunded": "Liberado",
         "partial_refunded": "Reembolsado parcialmente",
         "partial_refundedWithAmount": "Reembolsado parcialmente ({{refunded}} devueltos)",
+        "partial_refundedUnsent": "Reembolsado parcialmente (reembolso de {{refunded}} en camino)",
         "upgradeFeeCharged": "Solo se cobró la tarifa de mejora de mesa de {{charged}}",
         "forfeited": "Retenido por política",
         "uncollectable": "Retención vencida"

@@ -1379,7 +1379,8 @@
         "none": "Aucuns frais d'annulation — remboursement complet de {{refund}}",
         "noneRemaining": "Aucuns frais d'annulation — remboursement du solde de {{refund}}",
         "late": "Frais d'annulation tardive : {{fee}} — remboursement de {{refund}}",
-        "noshow": "Frais de non-présentation : {{fee}} retenus — remboursement de {{refund}}"
+        "noshow": "Frais de non-présentation : {{fee}} retenus — remboursement de {{refund}}",
+        "kept": "Le dépôt de {{kept}} a déjà été retenu et ne sera pas remboursé"
       }
     },
     "noShowDialog": {
@@ -2518,6 +2519,7 @@
         "refunded": "Libéré",
         "partial_refunded": "Partiellement remboursé",
         "partial_refundedWithAmount": "Partiellement remboursé ({{refunded}} remis)",
+        "partial_refundedUnsent": "Partiellement remboursé (remboursement de {{refunded}} en route)",
         "upgradeFeeCharged": "Seuls les frais de surclassement de {{charged}} ont été facturés",
         "forfeited": "Retenu selon la politique",
         "uncollectable": "Retenue expirée"

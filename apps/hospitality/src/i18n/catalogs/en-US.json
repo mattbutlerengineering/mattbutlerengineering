@@ -1347,7 +1347,8 @@
         "none": "No cancellation fee — full refund of {{refund}}",
         "noneRemaining": "No cancellation fee — refund of the remaining {{refund}}",
         "late": "Late cancellation fee: {{fee}} — refund {{refund}}",
-        "noshow": "No-show fee: {{fee}} forfeited — refund {{refund}}"
+        "noshow": "No-show fee: {{fee}} forfeited — refund {{refund}}",
+        "kept": "The {{kept}} deposit was already kept and won't be returned"
       }
     },
     "noShowDialog": {
@@ -2467,6 +2468,7 @@
         "refunded": "Released",
         "partial_refunded": "Partially refunded",
         "partial_refundedWithAmount": "Partially refunded ({{refunded}} returned)",
+        "partial_refundedUnsent": "Partially refunded ({{refunded}} refund on its way)",
         "upgradeFeeCharged": "Only the {{charged}} table upgrade fee was charged",
         "forfeited": "Forfeited",
         "uncollectable": "Hold expired"

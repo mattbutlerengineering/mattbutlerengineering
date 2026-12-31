@@ -14,11 +14,13 @@ import {
   feeAfterRefunds,
   quoteDeposit,
   unsentRefundFee,
+  keptDepositFee,
 } from "@mbe/cancellation-policy";
 import type {
   CancellationPolicy,
   CancellationFeeResult,
   UnsentRefundDeposit,
+  KeptDeposit,
 } from "@mbe/cancellation-policy";
 import { defaultT } from "../i18n/default-t.js";
 import { localeRuntime } from "../i18n/runtime.js";
@@ -112,6 +114,17 @@ export function unsentRefundQuote(
 ): CancellationQuote | null {
   const fee = deposit ? unsentRefundFee(deposit) : null;
   return fee && { fee, label: buildFeeLabel(fee, currency), currency };
+}
+
+/** The quote for a deposit already kept: cancelling returns nothing of it (#15399). */
+export function keptDepositQuote(
+  deposit: KeptDeposit | null | undefined,
+  currency = "usd"
+): CancellationQuote | null {
+  const fee = deposit ? keptDepositFee(deposit) : null;
+  if (!fee) return null;
+  const kept = formatCurrencyFromCents(fee.feeAmountCents, currency, localeRuntime.i18n.language);
+  return { fee, label: defaultT("timeline.cancel.fee.kept", { kept }), currency };
 }
 
 /**

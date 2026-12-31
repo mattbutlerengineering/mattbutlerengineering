@@ -55,7 +55,11 @@ import { useTimelineData } from "../hooks/useTimelineData.js";
 import { useTableCombinations } from "../hooks/useTableCombinations.js";
 import { useApproveAutopilotMove } from "../hooks/useApproveAutopilotMove.js";
 import { useTonightAutopilot } from "../hooks/useTonightAutopilot.js";
-import { useCancellationQuote, unsentRefundQuote } from "../hooks/useCancellationQuote.js";
+import {
+  useCancellationQuote,
+  unsentRefundQuote,
+  keptDepositQuote,
+} from "../hooks/useCancellationQuote.js";
 import { SETTLE_AFTER_RESTORE, UNLESS_COVERED, useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useIsHost } from "../hooks/useIsManager.js";
 import { useNow } from "../hooks/useNow.js";
@@ -305,7 +309,10 @@ function LiveTimelinePage() {
   const retriedQuote = isEventTable
     ? null
     : unsentRefundQuote(heldDeposit, selectedVenue?.currencyCode?.toLowerCase());
-  const cancellationQuote = retriedQuote ?? (hasFee ? policyQuote : null);
+  const keptQuote = isEventTable
+    ? null
+    : keptDepositQuote(heldDeposit, selectedVenue?.currencyCode?.toLowerCase());
+  const cancellationQuote = retriedQuote ?? keptQuote ?? (hasFee ? policyQuote : null);
   const eventDepositLabel =
     isEventTable && heldDepositCents !== null ? fmt.formatMoney(heldDepositCents) : null;
 

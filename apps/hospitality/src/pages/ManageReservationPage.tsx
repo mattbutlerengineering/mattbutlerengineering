@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { unsentRefundFee } from "@mbe/cancellation-policy";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { useTranslation } from "react-i18next";
@@ -31,6 +32,7 @@ import {
   evaluateCancellationQuote,
   withQuotedFeeNote,
   unsentRefundQuote,
+  keptDepositQuote,
 } from "../hooks/useCancellationQuote.js";
 import { useVenuePolicy } from "../hooks/useVenuePolicy.js";
 import { buildReservationIcs, downloadIcsFile } from "../utils/ics.js";
@@ -225,7 +227,11 @@ function ManageReservationPageContent() {
         liveDeposit?.postCaptureRefundCents ?? 0
       )
     : null;
-  const cancellationQuote = retriedQuote ?? policyQuote;
+  const keptQuote = keptDepositQuote(
+    data?.deposit,
+    (data?.deposit?.currency ?? currencyCode)?.toLowerCase()
+  );
+  const cancellationQuote = retriedQuote ?? keptQuote ?? policyQuote;
 
   // Ticks so the night-of layout switches at venue midnight and the signal window opens and closes.
   const now = useNow(NIGHT_OF_TICK_MS);
@@ -381,9 +387,13 @@ function ManageReservationPageContent() {
           charged: format.formatMoney(deposit.upgradeFeeChargedCents),
         })
       : deposit.status === "partial_refunded" && deposit.refundAmountCents != null
-        ? t("manageReservation.deposit.status.partial_refundedWithAmount", {
-            refunded: format.formatMoney(deposit.refundAmountCents),
-          })
+        ? // Until the booking is cancelled the refund is still being retried, not returned (#15399).
+          t(
+            CANCELLABLE_STATUSES.has(reservation.status) && unsentRefundFee(deposit)
+              ? "manageReservation.deposit.status.partial_refundedUnsent"
+              : "manageReservation.deposit.status.partial_refundedWithAmount",
+            { refunded: format.formatMoney(deposit.refundAmountCents) }
+          )
         : t(`manageReservation.deposit.status.${deposit.status}`)
     : null;
   const isOpen = CANCELLABLE_STATUSES.has(reservation.status);

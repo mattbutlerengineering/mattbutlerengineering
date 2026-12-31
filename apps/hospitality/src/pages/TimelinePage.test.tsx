@@ -1308,6 +1308,35 @@ describe("TimelinePage", () => {
       } as ReturnType<typeof useDepositByReservation>);
     });
 
+    it("names the deposit already kept in the staff cancel dialog (#15399)", async () => {
+      vi.mocked(useDepositByReservation).mockReturnValue({
+        data: { status: "forfeited", amountCents: 5_000, currency: "usd" },
+        isLoading: false,
+        error: null,
+      } as ReturnType<typeof useDepositByReservation>);
+      const cancelReservation = vi.fn().mockResolvedValue(undefined);
+      vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ cancelReservation }));
+      renderPage();
+      fireEvent.click(await screen.findByTestId("res-r1"));
+      fireEvent.click(await screen.findByText("Cancel Reservation"));
+      fireEvent.click(await screen.findByTestId("cancel-confirm"));
+      await waitFor(() => {
+        expect(cancelReservation).toHaveBeenCalledWith(
+          "r1",
+          expect.objectContaining({
+            quote: expect.objectContaining({
+              label: "The $50.00 deposit was already kept and won't be returned",
+            }),
+          })
+        );
+      });
+      vi.mocked(useDepositByReservation).mockReturnValue({
+        data: null,
+        isLoading: false,
+        error: null,
+      } as ReturnType<typeof useDepositByReservation>);
+    });
+
     it("says nothing about money when the booking holds no deposit (#15003)", async () => {
       const cancelReservation = vi.fn().mockResolvedValue(undefined);
       vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ cancelReservation }));
