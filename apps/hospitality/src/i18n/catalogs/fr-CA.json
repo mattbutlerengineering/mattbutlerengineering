@@ -5096,6 +5096,7 @@
   },
   "recovery": {
     "title": "Bureau de récupération",
+    "tabWaiting": "Bureau de récupération ({{count}})",
     "listLabel": "Dossiers de récupération",
     "loadError": "Impossible de charger les dossiers de récupération.",
     "rating": "{{rating}} sur 5",
@@ -5184,7 +5185,8 @@
     "turnedAway": "Clients refusés",
     "satisfaction": {
       "averageRating": "Note moyenne des clients",
-      "openCases": "Dossiers de récupération ouverts"
+      "openCases": "Dossiers de récupération ouverts",
+      "openDesk": "Ouvrir le bureau de récupération"
     },
     "attribution": {
       "title": "Canaux de réservation et revenus directs",

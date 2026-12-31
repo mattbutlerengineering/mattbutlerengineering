@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { ChannelAttributionSummary, EndOfServiceSummary } from "@mbe/types";
 import {
@@ -17,6 +17,7 @@ import {
 import { useVenue } from "../contexts/VenueContext.js";
 import { useLastServiceDate } from "../hooks/useLastServiceDate.js";
 import { useEndOfService } from "../hooks/useEndOfService.js";
+import { isWaiting } from "../components/recovery/evidence-words.js";
 import { useRecoveryCases } from "../hooks/useRecoveryCases.js";
 import { useStatusMessage } from "../hooks/useStatusMessage.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
@@ -94,6 +95,7 @@ function NightSatisfaction({
   const { t } = useTranslation();
   const { data, error, refetch } = useRecoveryCases({ venueId });
   const failure = error ? describeApiError(error, t) : null;
+  const waiting = data?.filter(isWaiting).length ?? 0;
 
   return (
     <>
@@ -107,13 +109,15 @@ function NightSatisfaction({
           <Stat
             size="md"
             label={t("night.satisfaction.openCases")}
-            value={formatCount(
-              data.filter((c) => c.status === "OPEN" || c.status === "DRAFTED").length,
-              locale
-            )}
+            value={formatCount(waiting, locale)}
           />
         )}
       </div>
+      {waiting > 0 && (
+        <Link className={styles.link} to="/guests?tab=recovery">
+          {t("night.satisfaction.openDesk")}
+        </Link>
+      )}
       {failure && (
         <ErrorRetryBanner
           title={t("recovery.loadError")}

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render as rtlRender, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import userEvent from "@testing-library/user-event";
 import { GuestsPage } from "./GuestsPage.js";
 import { ApiClientError } from "@mbe/api-client";
@@ -9,12 +10,16 @@ import type { VenueContextValue } from "../contexts/VenueContext.js";
 import type { Venue, Guest, GuestSegment } from "@mbe/types";
 import { useReservations } from "../hooks/useReservations.js";
 import type { UseReservationsResult } from "../hooks/useReservations.js";
+import { useRecoveryCases } from "../hooks/useRecoveryCases.js";
 import type { UseGuestDirectoryResult } from "../hooks/useGuestDirectory.js";
 import React from "react";
 import enUS from "../i18n/catalogs/en-US.json";
 
 /* ── Module mocks ─────────────────────────── */
 
+vi.mock("../hooks/useRecoveryCases.js", () => ({
+  useRecoveryCases: vi.fn(() => ({ data: undefined })),
+}));
 vi.mock("../contexts/VenueContext.js", () => ({ useVenue: vi.fn() }));
 vi.mock("../hooks/useReservations.js", () => ({
   RESERVATIONS_QUERY_KEY: "reservations",
@@ -121,6 +126,31 @@ interface MockTextAreaProps {
 vi.mock("@mattbutlerengineering/rialto", () => ({
   // ResourceChip resolves its glyph through getIcon; no glyph is fine for these assertions.
   getIcon: () => undefined,
+  Tabs: ({
+    tabs,
+    value,
+    onTabChange,
+  }: {
+    tabs: { id: string; label: string; content: React.ReactNode }[];
+    value: string;
+    onTabChange: (id: string) => void;
+  }) => (
+    <>
+      <div role="tablist">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            role="tab"
+            aria-selected={tab.id === value}
+            onClick={() => onTabChange(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel">{tabs.find((tab) => tab.id === value)?.content}</div>
+    </>
+  ),
   Alert: ({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) => (
     <div data-testid="alert">
       {children}
@@ -370,15 +400,22 @@ function makeReservationsResult(
 
 /* ── Render helper ────────────────────────── */
 
+function render(ui: React.ReactElement, path = "/guests") {
+  return rtlRender(ui, {
+    wrapper: ({ children }) => <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>,
+  });
+}
+
 function renderPage(
   directoryOverrides: Partial<UseGuestDirectoryResult> = {},
-  venueOverrides: Partial<VenueContextValue> = {}
+  venueOverrides: Partial<VenueContextValue> = {},
+  path?: string
 ) {
   const directory = makeDirectoryResult(directoryOverrides);
   vi.mocked(useVenue).mockReturnValue(makeVenueContext(venueOverrides));
   vi.mocked(useReservations).mockReturnValue(makeReservationsResult());
 
-  return render(<GuestsPage _useGuestDirectory={() => directory} />);
+  return render(<GuestsPage _useGuestDirectory={() => directory} />, path);
 }
 
 /* ── Test suites ──────────────────────────── */
@@ -390,7 +427,7 @@ describe("GuestsPage", () => {
 
   it("renders the page header", () => {
     renderPage({ guests: [makeGuest()] });
-    expect(screen.getByText("Guests")).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Guests" })).toBeDefined();
   });
 
   it("shows loading skeleton state", () => {
@@ -406,8 +443,27 @@ describe("GuestsPage", () => {
     expect(screen.getAllByText("Jane Smith").length).toBeGreaterThan(0);
   });
 
+  it("keeps the Recovery Desk on its own tab, with the number of cases waiting", () => {
+    vi.mocked(useRecoveryCases).mockReturnValue({
+      data: ["OPEN", "DRAFTED", "RESOLVED", "DISMISSED"].map((status) => ({ status })),
+    } as unknown as ReturnType<typeof useRecoveryCases>);
+    renderPage({ guests: [makeGuest()] });
+
+    expect(screen.queryByTestId("recovery-inbox")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Recovery Desk (2)" }));
+
+    const panel = within(screen.getByRole("tabpanel"));
+    expect(panel.getByTestId("recovery-inbox")).toBeInTheDocument();
+    expect(panel.queryByText("John Doe")).toBeNull();
+  });
+
+  it("opens the Recovery Desk from a link without waiting for the directory", () => {
+    renderPage({ isLoading: true, guests: [] }, {}, "/guests?tab=recovery");
+    expect(screen.getByTestId("recovery-inbox")).toBeInTheDocument();
+  });
+
   it("shows happy guests' notes under the Recovery Desk (#15045)", () => {
-    renderPage();
+    renderPage({}, {}, "/guests?tab=recovery");
 
     expect(
       screen

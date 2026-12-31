@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useInRouterContext, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
@@ -12,6 +12,7 @@ import {
   SkeletonGroup,
   Stack,
   Stat,
+  Tabs,
   Text,
 } from "@mattbutlerengineering/rialto";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
@@ -28,12 +29,14 @@ import { PageHeader } from "../components/PageHeader";
 import { NoVenueState } from "../components/NoVenueState";
 import { useGuestDirectory, type UseGuestDirectoryResult } from "../hooks/useGuestDirectory.js";
 import { useReservations } from "../hooks/useReservations.js";
+import { useRecoveryCases } from "../hooks/useRecoveryCases.js";
 import { useFormState } from "../hooks/use-form-state.js";
 import { GuestTable } from "../components/crm/GuestTable.js";
 import { GuestDrawer } from "../components/crm/GuestDrawer.js";
 import { GuestExportButton } from "../components/crm/GuestExportButton.js";
 import { RegularsClubPanel } from "../components/crm/RegularsClubPanel.js";
 import { RecoveryInbox } from "../components/recovery/RecoveryInbox.js";
+import { isWaiting } from "../components/recovery/evidence-words.js";
 import { GuestNotes } from "../components/recovery/GuestNotes.js";
 import { SearchOrchestrator } from "../components/crm/SearchOrchestrator.js";
 import styles from "./GuestsPage.module.css";
@@ -226,7 +229,23 @@ function GuestIntentSync({ onSelect }: { onSelect: (id: string) => void }) {
 export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
   const { t } = useTranslation();
   const { selectedVenueId } = useVenue();
-  const inRouter = useInRouterContext();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get("tab") === "recovery" ? "recovery" : "guests";
+  const { data: recoveryCases } = useRecoveryCases(
+    selectedVenueId ? { venueId: selectedVenueId } : undefined
+  );
+  const waiting = recoveryCases?.filter(isWaiting).length ?? 0;
+
+  const openTab = (id: string) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (id === "recovery") next.set("tab", id);
+        else next.delete("tab");
+        return next;
+      },
+      { replace: true }
+    );
 
   const directory = (_useGuestDirectory ?? useGuestDirectory)({
     venueId: selectedVenueId,
@@ -297,25 +316,12 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
     );
   }
 
-  if (isLoading && guests.length === 0) {
+  if (isLoading && guests.length === 0 && tab === "guests") {
     return <GuestsLoadingSkeleton />;
   }
 
-  return (
-    <div className={styles.container}>
-      {inRouter && <GuestIntentSync onSelect={selectGuest} />}
-      <PageHeader
-        title={t("guests.title")}
-        description={t("guests.description")}
-        aside={
-          <>
-            {selectedVenueId && <GuestExportButton venueId={selectedVenueId} />}
-            <Button variant="primary" onClick={() => setAddDialogOpen(true)}>
-              {t("guests.addGuest")}
-            </Button>
-          </>
-        }
-      />
+  const directoryPanel = (
+    <>
       <SearchOrchestrator
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -396,9 +402,42 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
       </div>
 
       <RegularsClubPanel />
+    </>
+  );
 
-      {selectedVenueId && <RecoveryInbox venueId={selectedVenueId} />}
-      {selectedVenueId && <GuestNotes key={selectedVenueId} venueId={selectedVenueId} />}
+  return (
+    <div className={styles.container}>
+      <GuestIntentSync onSelect={selectGuest} />
+      <PageHeader
+        title={t("guests.title")}
+        description={t("guests.description")}
+        aside={
+          <>
+            {selectedVenueId && <GuestExportButton venueId={selectedVenueId} />}
+            <Button variant="primary" onClick={() => setAddDialogOpen(true)}>
+              {t("guests.addGuest")}
+            </Button>
+          </>
+        }
+      />
+      <Tabs
+        aria-label={t("guests.title")}
+        value={tab}
+        onTabChange={openTab}
+        tabs={[
+          { id: "guests", label: t("guests.title"), content: directoryPanel },
+          {
+            id: "recovery",
+            label: waiting > 0 ? t("recovery.tabWaiting", { count: waiting }) : t("recovery.title"),
+            content: selectedVenueId && (
+              <>
+                <RecoveryInbox venueId={selectedVenueId} />
+                <GuestNotes key={selectedVenueId} venueId={selectedVenueId} />
+              </>
+            ),
+          },
+        ]}
+      />
 
       <GuestDrawer
         guest={selectedGuest}

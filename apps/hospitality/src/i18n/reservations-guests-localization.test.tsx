@@ -193,7 +193,9 @@ describe("reservations and guests in es-MX", () => {
   it("translates the guests page, its segments and table", () => {
     render(
       <ToastProvider>
-        <GuestsPage _useGuestDirectory={() => DIRECTORY} />
+        <MemoryRouter>
+          <GuestsPage _useGuestDirectory={() => DIRECTORY} />
+        </MemoryRouter>
       </ToastProvider>
     );
     expect(screen.getByRole("heading", { name: "Clientes" })).toBeInTheDocument();

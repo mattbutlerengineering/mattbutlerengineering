@@ -5096,6 +5096,7 @@
   },
   "recovery": {
     "title": "Mesa de recuperación",
+    "tabWaiting": "Mesa de recuperación ({{count}})",
     "listLabel": "Casos de recuperación",
     "loadError": "No se pudieron cargar los casos de recuperación.",
     "rating": "{{rating}} de 5",
@@ -5184,7 +5185,8 @@
     "turnedAway": "Rechazados",
     "satisfaction": {
       "averageRating": "Calificación promedio de invitados",
-      "openCases": "Casos de recuperación abiertos"
+      "openCases": "Casos de recuperación abiertos",
+      "openDesk": "Abrir la mesa de recuperación"
     },
     "attribution": {
       "title": "Canales de reserva e ingresos directos",
