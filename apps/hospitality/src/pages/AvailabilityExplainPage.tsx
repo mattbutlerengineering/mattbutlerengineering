@@ -1,4 +1,13 @@
-import { Suspense, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import {
+  Suspense,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router";
 import {
@@ -220,6 +229,13 @@ function TraceResult(props: {
   const [pressed, setPressed] = useState<string | null>(null);
   const walked = result.times.filter((row) => walkTimeOf(row.minute) === walk.time).map(rowKey);
   const openRow = walked.find((key) => key === pressed) ?? walked[0];
+  const openServiceId = result.times.find((row) => rowKey(row) === openRow)?.serviceId;
+  // A shared link opens far down a long list: bring its walk into view, once. Braces, because
+  // newer browsers return a promise here, which React would take for a cleanup.
+  const sharedRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    void sharedRef.current?.scrollIntoView?.({ block: "start" });
+  }, []);
   const panel = walk.time !== null && (
     <Suspense
       fallback={
@@ -236,6 +252,8 @@ function TraceResult(props: {
           partySize: result.partySize,
           channel: walk.channel,
         }}
+        serviceId={openServiceId}
+        services={groups}
         isManager={isManager}
         onChannelChange={(channel) => walk.change({ channel })}
       />
@@ -278,21 +296,30 @@ function TraceResult(props: {
           </SkeletonGroup>
         )}
       </section>
-      {panel && openRow === undefined && (
-        // A shared link can name a time this day does not offer; its gates still say why.
-        <section aria-labelledby="explain-walk">
-          <Heading level={2} size={5} id="explain-walk">
-            {t("availabilityExplain.walkLabel", {
-              time: minuteText(walkMinuteOf(walk.time), t, format),
-            })}
-          </Heading>
-          {panel}
-        </section>
-      )}
       <section aria-labelledby="explain-times">
         <Heading level={2} size={5} id="explain-times">
           {t("availabilityExplain.timesHeading")}
         </Heading>
+        {panel && openRow === undefined && (
+          // A shared link can name a time this day does not offer; its gates still say why.
+          <section aria-labelledby="explain-walk">
+            <div ref={sharedRef} className={styles.time}>
+              <Heading level={3} size={6} id="explain-walk">
+                {t("availabilityExplain.walkLabel", {
+                  time: minuteText(walkMinuteOf(walk.time), t, format),
+                })}
+              </Heading>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => walk.change({ time: undefined })}
+              >
+                {t("availabilityExplain.closeWalk")}
+              </Button>
+            </div>
+            {panel}
+          </section>
+        )}
         {result.times.length === 0 ? (
           <Text variant="body" color="secondary">
             {t("availabilityExplain.closedAllDay")}
@@ -310,6 +337,7 @@ function TraceResult(props: {
                 <ul className={styles.times}>
                   {group.times.map((time) => (
                     <TimeRow
+                      rowRef={rowKey(time) === openRow ? sharedRef : undefined}
                       key={rowKey(time)}
                       time={time}
                       date={result.serviceDate}
@@ -329,6 +357,7 @@ function TraceResult(props: {
 }
 
 function TimeRow(props: {
+  readonly rowRef: Ref<HTMLDivElement> | undefined;
   readonly time: TracedTime;
   readonly date: string;
   readonly isManager: boolean;
@@ -336,7 +365,7 @@ function TimeRow(props: {
   /** The walk of this time, when it is the one open. */
   readonly panel: ReactNode;
 }) {
-  const { time, date, isManager, onWalk, panel } = props;
+  const { rowRef, time, date, isManager, onWalk, panel } = props;
   const panelId = useId();
   const { t } = useTranslation();
   const format = useVenueFormat();
@@ -347,7 +376,7 @@ function TimeRow(props: {
   const linkText = destination ? t(`availabilityExplain.link.${destination}`) : "";
   return (
     <li data-outcome={time.outcome} data-testid="explain-time">
-      <div className={styles.time}>
+      <div ref={rowRef} className={styles.time}>
         <Text as="span" variant="label" color="primary">
           {label}
         </Text>

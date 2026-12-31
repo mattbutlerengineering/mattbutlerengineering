@@ -11,6 +11,7 @@ const PLANS = [
 
 function rail(overrides: Partial<Parameters<typeof buildAvailabilityRail>[0]> = {}) {
   return buildAvailabilityRail({
+    venueId: "venue-1",
     config: fixtureConfigV2(),
     serviceDate: TODAY,
     floorPlans: PLANS,
@@ -74,7 +75,7 @@ describe("buildAvailabilityRail", () => {
   it("sends History to the availability changes in Activity", () => {
     const nodes = rail({ isManager: false }).flatMap((g) => g.nodes);
     expect(nodes.find((n) => n.id === "history")?.to).toBe(
-      "/activity?category=availability&preset=all"
+      "/activity?category=availability&preset=all&venue=venue-1"
     );
   });
 

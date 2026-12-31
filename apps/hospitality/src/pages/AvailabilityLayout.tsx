@@ -90,13 +90,14 @@ export function AvailabilityLayout() {
   const rail = useMemo(
     () =>
       buildAvailabilityRail({
+        venueId: selectedVenueId,
         config: railConfig,
         // A regular week replaced before this service date is not listed.
         serviceDate,
         floorPlans: floorPlans.data ?? null,
         isManager,
       }),
-    [railConfig, serviceDate, floorPlans.data, isManager]
+    [selectedVenueId, railConfig, serviceDate, floorPlans.data, isManager]
   );
   const selectedId = selectedRailId(rail, location);
   const dialogs = useAvailabilityDialogs();

@@ -4456,7 +4456,8 @@
         "venue": "Ritmo: {{covers}} de {{limit}} cubiertos ya reservados a las {{time}}, así que un grupo de {{partySize}} lo superaría.",
         "service": "Ritmo de {{service}}: {{covers}} de {{limit}} cubiertos ya reservados a las {{time}}, así que un grupo de {{partySize}} lo superaría."
       }
-    }
+    },
+    "closeWalk": "Cerrar el recorrido"
   },
   "availabilityWalk": {
     "channelLabel": "Reservada por",
@@ -4595,7 +4596,8 @@
         "table_blocked": "Hay mesas bloqueadas",
         "table_unavailable": "No hay mesa disponible"
       }
-    }
+    },
+    "otherService": "{{service}} también cubre las {{time}}, y una solicitud para esa hora va a {{service}}. Este recorrido es de {{service}}."
   },
   "availabilityHub": {
     "routes": {

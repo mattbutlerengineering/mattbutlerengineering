@@ -20,10 +20,8 @@ import { localeRuntime, LocaleBridge } from "./i18n/runtime.js";
 import { ToastLocaleOverride } from "./components/booking-widget/ToastLocaleOverride.js";
 import { WalkRedirect } from "./components/availability/WalkRedirect.js";
 import { settingsPath } from "./components/settings/settings-sections.js";
-import {
-  AVAILABILITY_HISTORY_PATH,
-  availabilityPath,
-} from "./components/availability/availability-address.js";
+import { availabilityPath } from "./components/availability/availability-address.js";
+import { HistoryRedirect } from "./components/availability/HistoryRedirect.js";
 import { FloorPlansRedirect } from "./components/availability/FloorPlansRedirect.js";
 import { SetupRedirect } from "./components/availability/SetupRedirect.js";
 import { NOT_FOUND_ROUTE_HANDLE } from "./hooks/useIsNotFoundRoute.js";
@@ -478,7 +476,7 @@ const createRouter = createBrowserRouter(
                 },
                 {
                   path: "history",
-                  element: <Navigate to={AVAILABILITY_HISTORY_PATH} replace />,
+                  element: <HistoryRedirect />,
                 },
                 {
                   path: "calendar",

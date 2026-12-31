@@ -64,6 +64,7 @@ describe("nav items carry the resource their route names", () => {
 describe("rail nodes carry the resource their address names", () => {
   it("every node, records included", () => {
     const groups = buildAvailabilityRail({
+      venueId: "venue-1",
       config: fixtureConfigV2(),
       serviceDate: "2026-10-30",
       floorPlans: [{ id: "fp-1", name: "Main" }],

@@ -158,7 +158,10 @@ export const readHoursService = (location: { readonly search: string }): string 
   new URLSearchParams(location.search).get("service") || null;
 
 /** Who changed availability, with undo: a filtered view of Activity, not an Availability page. */
-export const AVAILABILITY_HISTORY_PATH = "/activity?category=availability&preset=all";
+export const availabilityHistoryPath = (venueId?: string | null): string =>
+  "/activity?category=availability&preset=all" +
+  // Activity covers the venue's whole group unless it is told which one.
+  (venueId ? `&venue=${encodeURIComponent(venueId)}` : "");
 
 /** The Seasonal hours list, its editor at `new` and `:scheduleId`. Compare services at `compare` (E4.7). */
 const SEASONAL = `${ROUTE}/seasonal`;

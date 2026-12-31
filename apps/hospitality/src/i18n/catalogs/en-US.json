@@ -4369,7 +4369,8 @@
         "venue": "Pacing: {{covers}} of {{limit}} covers already booked at {{time}}, so a party of {{partySize}} would go over.",
         "service": "{{service}} pacing: {{covers}} of {{limit}} covers already booked at {{time}}, so a party of {{partySize}} would go over."
       }
-    }
+    },
+    "closeWalk": "Close the walk"
   },
   "availabilityWalk": {
     "channelLabel": "Booked by",
@@ -4508,7 +4509,8 @@
         "table_blocked": "Tables are blocked",
         "table_unavailable": "No table is available"
       }
-    }
+    },
+    "otherService": "{{service}} also covers {{time}}, and a request for that time goes to {{service}}. This walk is for {{service}}."
   },
   "availabilityHub": {
     "routes": {

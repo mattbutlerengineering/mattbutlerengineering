@@ -23,6 +23,7 @@
 
 /* Time and outcome first; the reason and its link wrap beneath on a narrow screen. */
 .time {
+  scroll-margin-block-start: calc(var(--rialto-space-2xl) * 2);
   display: flex;
   flex-wrap: wrap;
   align-items: center;

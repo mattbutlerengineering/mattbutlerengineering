@@ -22,6 +22,7 @@ import { useActivity } from "../hooks/useActivity.js";
 import { useSSEStatus } from "../hooks/useSSESync.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useManagerAccess } from "../hooks/useIsManager.js";
+import { useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { useNow } from "../hooks/useNow.js";
 import { availabilityPath } from "../components/availability/availability-address.js";
@@ -120,6 +121,9 @@ export function ActivityPage() {
   const { isConnected } = useSSEStatus();
   const now = useNow();
   const format = useVenueFormat();
+  // A link here unmounts with the page it was on (Availability's History): focus lands on the title.
+  const { focusAfter } = useFocusAfter();
+  useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
 
   const preset = parsePreset(searchParams.get("preset"));
   const categoryFilter = parseCategory(searchParams.get("category"));

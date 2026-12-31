@@ -263,6 +263,20 @@ describe("AvailabilityExplainPage", () => {
       expect(where()).toBe(ENTRY);
     });
 
+    it("brings the walk a shared link opens into view, and leaves a pressed one where it is", () => {
+      const scrolled = vi.fn();
+      window.HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+        scrolled(this.textContent);
+        // As newer browsers do.
+        return Promise.resolve();
+      };
+      renderPage(`${ENTRY}&time=19:00`);
+      expect(scrolled).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^7:00 PM/));
+      fireEvent.click(button("7:00 PM"));
+      fireEvent.click(button("5:00 PM"));
+      expect(scrolled).toHaveBeenCalledOnce();
+    });
+
     it("keeps the walk open when it is asked as a phone booking", async () => {
       renderPage(`${ENTRY}&time=19:00`);
       fireEvent.click(await screen.findByRole("radio", { name: "Phone" }));
@@ -282,6 +296,11 @@ describe("AvailabilityExplainPage", () => {
       fireEvent.click(bar!);
       expect(await screen.findAllByRole("heading", { name: /^Gate 6/ })).toHaveLength(1);
       expect(bar).toHaveAttribute("aria-expanded", "true");
+      // The engine gives the request to Dinner, so the answer under Bar says whose it is.
+      const note = /This walk is for Dinner\./;
+      expect(screen.getByText(note)).toBeInTheDocument();
+      fireEvent.click(screen.getAllByRole("button", { name: /through the gates$/ })[0]!);
+      expect(screen.queryByText(note)).not.toBeInTheDocument();
     });
 
     it("still walks a shared link's time that the day does not offer", async () => {
@@ -290,6 +309,9 @@ describe("AvailabilityExplainPage", () => {
       expect(
         await within(section).findByRole("heading", { name: "Gate 6 of 8: Blocks" })
       ).toBeInTheDocument();
+      fireEvent.click(within(section).getByRole("button", { name: "Close the walk" }));
+      expect(screen.queryByRole("heading", { name: /^Gate/ })).not.toBeInTheDocument();
+      expect(where()).toBe(ENTRY);
     });
 
     it("opens from an old link to the walk's own page", async () => {

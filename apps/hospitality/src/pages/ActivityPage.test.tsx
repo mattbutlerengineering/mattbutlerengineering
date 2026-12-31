@@ -200,6 +200,11 @@ function renderPage(initialEntry = "/activity") {
   );
 }
 
+it("lands focus on the title, since the link that led here is gone with its page", () => {
+  renderPage();
+  expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+});
+
 describe("ActivityPage times", () => {
   it("follow the venue's clock, not the device's (#14330)", () => {
     // Tokyo and New York never share an hour, whatever zone this test runs in.

@@ -61,7 +61,7 @@ test.describe("Availability rail", () => {
     await history.scrollIntoViewIfNeeded();
     await expect(history).toBeInViewport();
     await history.click();
-    await expect(page).toHaveURL(/\/activity\?category=availability&preset=all$/);
+    await expect(page).toHaveURL(/\/activity\?category=availability&preset=all&venue=\w+$/);
     await expect(page.getByRole("button", { name: "Open sidebar" })).toHaveAttribute(
       "aria-expanded",
       "false"

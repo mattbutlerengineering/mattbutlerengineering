@@ -40,6 +40,11 @@ const BADGE_VARIANT: Record<WalkStep["status"], "success" | "warning" | "neutral
   not_reached: "neutral",
 };
 
+interface Service {
+  readonly serviceId: string;
+  readonly serviceName: string;
+}
+
 interface WalkRequest {
   readonly venueId: string;
   readonly date: string;
@@ -55,11 +60,14 @@ interface WalkRequest {
  */
 export function WalkPanel(props: {
   readonly request: WalkRequest;
+  /** The service whose time was pressed; none when the day does not offer the time. */
+  readonly serviceId?: string | undefined;
+  readonly services?: readonly Service[];
   readonly isManager: boolean;
   readonly onChannelChange: (channel: WalkChannel) => void;
 }) {
   const { t } = useTranslation();
-  const { request, isManager, onChannelChange } = props;
+  const { request, serviceId, services = [], isManager, onChannelChange } = props;
   return (
     <Stack gap="md">
       <SegmentedControl
@@ -71,12 +79,17 @@ export function WalkPanel(props: {
         value={request.channel}
         onChange={(next) => onChannelChange(next === "phone" ? "phone" : "online")}
       />
-      <WalkBody request={request} isManager={isManager} />
+      <WalkBody request={request} serviceId={serviceId} services={services} isManager={isManager} />
     </Stack>
   );
 }
 
-function WalkBody(props: { readonly request: WalkRequest; readonly isManager: boolean }) {
+function WalkBody(props: {
+  readonly request: WalkRequest;
+  readonly serviceId: string | undefined;
+  readonly services: readonly Service[];
+  readonly isManager: boolean;
+}) {
   const { t } = useTranslation();
   const walk = useWalkRequest(props.request);
   if (walk.error && !walk.data) {
@@ -99,11 +112,17 @@ function WalkBody(props: { readonly request: WalkRequest; readonly isManager: bo
       </div>
     );
   }
-  const { request } = walk.data;
+  const { request, venueServiceId } = walk.data;
+  // A request names no service: where two cover its time, the engine gives it to one of them.
+  const walked =
+    props.serviceId !== undefined && venueServiceId !== props.serviceId
+      ? props.services.find((service) => service.serviceId === venueServiceId)
+      : undefined;
   return (
     <WalkResultView
       key={`${request.date}|${request.time}|${request.partySize}|${request.channel}`}
       result={walk.data}
+      otherService={walked?.serviceName}
       isManager={props.isManager}
       stale={walk.isPlaceholderData === true}
     />
@@ -112,10 +131,11 @@ function WalkBody(props: { readonly request: WalkRequest; readonly isManager: bo
 
 function WalkResultView(props: {
   readonly result: WalkResult;
+  readonly otherService: string | undefined;
   readonly isManager: boolean;
   readonly stale: boolean;
 }) {
-  const { result, isManager, stale } = props;
+  const { result, otherService, isManager, stale } = props;
   const { t } = useTranslation();
   const format = useVenueFormat();
   const [selected, setSelected] = useState(() => openingStepIndex(result));
@@ -136,6 +156,14 @@ function WalkResultView(props: {
       <Text variant="body" color="primary" role="status">
         {walkSummaryText(result, minuteText(result.minute, t, format), t)}
       </Text>
+      {otherService && (
+        <Text variant="body" color="primary">
+          {t("availabilityWalk.otherService", {
+            service: otherService,
+            time: minuteText(result.minute, t, format),
+          })}
+        </Text>
+      )}
       <PassageCanvas step={passageStep} className={styles.passage} />
       <div className={styles.layout}>
         <Stack gap="sm" className={styles.gates} onKeyDown={onKeyDown}>

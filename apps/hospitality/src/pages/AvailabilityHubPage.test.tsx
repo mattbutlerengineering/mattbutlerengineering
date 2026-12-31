@@ -201,7 +201,7 @@ describe("AvailabilityHubPage", () => {
       "/availability/calendar?tab=calendar"
     );
     expect(hrefOf(screen.getByRole("link", { name: "History" }))).toBe(
-      "/activity?category=availability&preset=all"
+      "/activity?category=availability&preset=all&venue=venue-1"
     );
   });
 

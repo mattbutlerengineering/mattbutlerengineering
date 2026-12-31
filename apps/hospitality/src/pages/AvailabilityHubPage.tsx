@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation } from "react-router";
 import { Heading, Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/rialto";
 import {
-  AVAILABILITY_HISTORY_PATH,
+  availabilityHistoryPath,
   availabilityPath,
   legacyRedirect,
 } from "../components/availability/availability-address.js";
@@ -218,7 +218,7 @@ function HubRules({ scope, rows }: HubRulesProps) {
         </Suspense>
       )}
       <Link
-        to={AVAILABILITY_HISTORY_PATH}
+        to={availabilityHistoryPath(scope.venueId)}
         state={OPENED_FROM_HUB}
         data-testid={HISTORY_LINK}
         className={styles.link}

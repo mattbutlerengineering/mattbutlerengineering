@@ -4456,7 +4456,8 @@
         "venue": "Rythme : {{covers}} couverts sur {{limit}} déjà réservés à {{time}}, donc un groupe de {{partySize}} dépasserait la limite.",
         "service": "Rythme de {{service}} : {{covers}} couverts sur {{limit}} déjà réservés à {{time}}, donc un groupe de {{partySize}} dépasserait la limite."
       }
-    }
+    },
+    "closeWalk": "Fermer le parcours"
   },
   "availabilityWalk": {
     "channelLabel": "Réservée par",
@@ -4595,7 +4596,8 @@
         "table_blocked": "Des tables sont bloquées",
         "table_unavailable": "Aucune table n’est disponible"
       }
-    }
+    },
+    "otherService": "{{service}} couvre aussi {{time}}, et une demande pour cette heure va à {{service}}. Ce parcours porte sur {{service}}."
   },
   "availabilityHub": {
     "routes": {

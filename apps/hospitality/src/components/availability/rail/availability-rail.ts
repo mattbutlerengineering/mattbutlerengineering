@@ -1,6 +1,6 @@
 import type { AvailabilityConfigV2 } from "@mbe/types";
 import {
-  AVAILABILITY_HISTORY_PATH,
+  availabilityHistoryPath,
   availabilityPath,
   isTodaysPage,
   parseAvailabilityEntry,
@@ -55,6 +55,7 @@ export interface RailGroup {
 }
 
 export interface RailInput {
+  readonly venueId: string | null;
   /** `null` while the config loads: the rules still show, with no records under them yet. */
   readonly config: AvailabilityConfigV2 | null;
   /** The service date superseded regular weeks are judged on (`currentServiceDate`). */
@@ -154,7 +155,7 @@ function railGroups(input: RailInput): RailGroup[] {
         {
           id: "history",
           label: { key: "availabilityHub.routes.history" },
-          to: AVAILABILITY_HISTORY_PATH,
+          to: availabilityHistoryPath(input.venueId),
         },
         {
           id: "explain",
