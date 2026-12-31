@@ -55,7 +55,7 @@ import { useTimelineData } from "../hooks/useTimelineData.js";
 import { useTableCombinations } from "../hooks/useTableCombinations.js";
 import { useApproveAutopilotMove } from "../hooks/useApproveAutopilotMove.js";
 import { useTonightAutopilot } from "../hooks/useTonightAutopilot.js";
-import { useCancellationQuote } from "../hooks/useCancellationQuote.js";
+import { useCancellationQuote, unsentRefundQuote } from "../hooks/useCancellationQuote.js";
 import { SETTLE_AFTER_RESTORE, UNLESS_COVERED, useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useIsHost } from "../hooks/useIsManager.js";
 import { useNow } from "../hooks/useNow.js";
@@ -301,7 +301,11 @@ function LiveTimelinePage() {
   });
   // The refund is of the deposit this booking holds: no deposit, no money wording (#15003).
   const hasFee = !isEventTable && !depositLoading && heldDepositCents !== null;
-  const cancellationQuote = hasFee ? policyQuote : null;
+  // A late fee already decided is sent whatever the policy says, so it replaces the policy quote.
+  const retriedQuote = isEventTable
+    ? null
+    : unsentRefundQuote(heldDeposit, selectedVenue?.currencyCode?.toLowerCase());
+  const cancellationQuote = retriedQuote ?? (hasFee ? policyQuote : null);
   const eventDepositLabel =
     isEventTable && heldDepositCents !== null ? fmt.formatMoney(heldDepositCents) : null;
 

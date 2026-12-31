@@ -27,7 +27,11 @@ import { PartyInviteCard } from "../components/manage-reservation/PartyInviteCar
 import { TimeUpgradeCard } from "../components/manage-reservation/TimeUpgradeCard.js";
 import { VenueCancelledCard } from "../components/manage-reservation/VenueCancelledCard.js";
 import { CancelReservationDialog } from "../components/timeline/CancelReservationDialog.js";
-import { evaluateCancellationQuote, withQuotedFeeNote } from "../hooks/useCancellationQuote.js";
+import {
+  evaluateCancellationQuote,
+  withQuotedFeeNote,
+  unsentRefundQuote,
+} from "../hooks/useCancellationQuote.js";
 import { useVenuePolicy } from "../hooks/useVenuePolicy.js";
 import { buildReservationIcs, downloadIcsFile } from "../utils/ics.js";
 import { manageReservationUrl } from "../lib/host-brand.js";
@@ -206,7 +210,11 @@ function ManageReservationPageContent() {
           noShowFeePercent: terms.noShowFeePercent,
         }
       : null;
-  const cancellationQuote = data?.reservation
+  const retriedQuote = unsentRefundQuote(
+    data?.deposit,
+    (data?.deposit?.currency ?? currencyCode)?.toLowerCase()
+  );
+  const policyQuote = data?.reservation
     ? evaluateCancellationQuote(
         effectiveCancellationPolicy,
         new Date(data.reservation.startTime),
@@ -217,6 +225,7 @@ function ManageReservationPageContent() {
         liveDeposit?.postCaptureRefundCents ?? 0
       )
     : null;
+  const cancellationQuote = retriedQuote ?? policyQuote;
 
   // Ticks so the night-of layout switches at venue midnight and the signal window opens and closes.
   const now = useNow(NIGHT_OF_TICK_MS);
