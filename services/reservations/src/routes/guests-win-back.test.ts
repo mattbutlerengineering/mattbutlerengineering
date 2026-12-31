@@ -236,9 +236,9 @@ describe("win-back send record (#8041)", () => {
 
   it("returns lastWinBackAt (confirmed sends only) and winBackAttemptedAt (unconfirmed claims), read for this venue", async () => {
     vi.mocked(guestService.scanLapsedGuests).mockResolvedValueOnce([
-      { guestId: "guest-1", name: "Alice" },
-      { guestId: "guest-2", name: "Bo" },
-      { guestId: "guest-3", name: "Cy" },
+      { guestId: "guest-1", name: "Alice", daysSinceLastVisit: 30, daysOverdue: 16 },
+      { guestId: "guest-2", name: "Bo", daysSinceLastVisit: 30, daysOverdue: 16 },
+      { guestId: "guest-3", name: "Cy", daysSinceLastVisit: 30, daysOverdue: 16 },
     ] as never);
     winBackStatusFor.mockResolvedValueOnce(
       new Map([
@@ -266,5 +266,23 @@ describe("win-back send record (#8041)", () => {
       [null, null],
     ]);
     expect(winBackStatusFor).toHaveBeenCalledWith("venue-1", ["guest-1", "guest-2", "guest-3"]);
+  });
+
+  it("returns days since the last visit and days overdue as whole days", async () => {
+    vi.mocked(guestService.scanLapsedGuests).mockResolvedValueOnce([
+      { guestId: "guest-1", name: "Alice", daysSinceLastVisit: 20.4, daysOverdue: 6.4 },
+    ] as never);
+    winBackStatusFor.mockResolvedValueOnce(new Map());
+
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/v1/guests/lapsing?venueId=venue-1",
+      headers: { "x-auth-bypass": "true" },
+    });
+
+    expect(JSON.parse(res.body).data[0]).toMatchObject({
+      daysSinceLastVisit: 20,
+      daysOverdue: 6,
+    });
   });
 });
