@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import allowlist from "./design-consistency-allowlist.json" with { type: "json" };
-import { borderlessPanels, scanSurfaces } from "./surface-scan.js";
+import { borderlessPanels, scanSurfaces } from "./style-scan.js";
 
 const SHADOW = "box-shadow: var(--rialto-shadow-md);";
 const flagged = (css: string) => borderlessPanels("x.css", css).length > 0;
