@@ -230,6 +230,27 @@ const CHANGED_MEANWHILE = refused({
   code: "booking-changed",
 });
 
+const CLOSED_WITHOUT_A_VISIT = ["CANCELLED", "NO_SHOW"];
+
+const closesTable = (status: string) =>
+  status === "COMPLETED" || CLOSED_WITHOUT_A_VISIT.includes(status);
+
+/**
+ * What closing a table adds to its guest's history, given the other tables of the same event: one
+ * visit if any table completes, else one no-show when the last table closes. An unused table of a
+ * party that came is not a no-show, and an event with every table cancelled counts nothing.
+ */
+function countedForGuest(
+  status: string,
+  siblings: readonly string[]
+): "visit" | "no-show" | undefined {
+  if (status === "COMPLETED") return siblings.includes("COMPLETED") ? undefined : "visit";
+  if (!closesTable(status)) return undefined;
+  const all = [status, ...siblings];
+  const over = all.every((table) => CLOSED_WITHOUT_A_VISIT.includes(table));
+  return over && all.includes("NO_SHOW") ? "no-show" : undefined;
+}
+
 export const reservationService = {
   async list(options: ListReservationsOptions): Promise<PaginatedResponse<Reservation>> {
     const { page, limit, date, status, tableId, venueId, guestId, guestName } = options;
@@ -570,6 +591,7 @@ export const reservationService = {
       // notifications. `count === 0` means another transition won the race;
       // returning null lets the caller short-circuit without re-notifying.
       if (data.status !== undefined) {
+        const nextStatus = data.status;
         const existing = await prisma.reservation.findUnique({
           where: { id },
           select: {
@@ -618,32 +640,27 @@ export const reservationService = {
           });
           if (count === 0) return null;
 
-          // A Big Table event is one dinner over several tables (#15293): one visit if any
-          // table completes, else one no-show when the last table closes. An unused table of
-          // a party that came is not a no-show. The row lock makes two tables closed
-          // together see each other.
-          let countsForGuest = true;
-          if (
-            existing.guestId &&
-            existing.eventId &&
-            (data.status === "NO_SHOW" || data.status === "COMPLETED")
-          ) {
+          // A Big Table event is one dinner over several tables (#15293). The row lock makes two
+          // tables closed together see each other.
+          let siblings: readonly { status: string }[] = [];
+          if (existing.guestId && existing.eventId && closesTable(nextStatus)) {
             await client.$queryRaw`SELECT id FROM guests WHERE id = ${existing.guestId} FOR NO KEY UPDATE`;
-            const counted = await client.reservation.findFirst({
+            siblings = await client.reservation.findMany({
               where: {
                 id: { not: id },
                 venueId: existing.venueId,
                 eventId: existing.eventId,
                 guestId: existing.guestId,
-                status:
-                  data.status === "COMPLETED" ? "COMPLETED" : { notIn: ["CANCELLED", "NO_SHOW"] },
               },
-              select: { id: true },
+              select: { status: true },
             });
-            countsForGuest = !counted;
           }
+          const counted = countedForGuest(
+            nextStatus,
+            siblings.map((table) => table.status)
+          );
 
-          if (data.status === "NO_SHOW" && existing.guestId && countsForGuest) {
+          if (counted === "no-show" && existing.guestId) {
             // Bump the guest's no-show counter (and thus risk score, which is
             // derived from it) in the SAME transaction as the status write
             // (#3231). A fire-and-forget write after commit could silently
@@ -652,7 +669,7 @@ export const reservationService = {
             await guestService.recordNoShow(existing.guestId, existing.startTime, client);
           }
 
-          if (data.status === "COMPLETED" && existing.guestId && countsForGuest) {
+          if (counted === "visit" && existing.guestId) {
             // Count the visit in the SAME transaction as the status CAS. The
             // CAS (`count === 0` returns above) plus the state machine's
             // terminal COMPLETED state mean exactly one caller ever reaches

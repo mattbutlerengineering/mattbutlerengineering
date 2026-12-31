@@ -3254,14 +3254,12 @@ describe("reservationService.listForGuestScope (#13693)", () => {
 describe("one Big Table dinner counts once against the guest (#15293)", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  async function close(status: "COMPLETED" | "NO_SHOW", sibling?: ReservationStatus) {
+  async function close(
+    status: "COMPLETED" | "NO_SHOW" | "CANCELLED",
+    siblings: readonly ReservationStatus[]
+  ) {
     const row = makePrismaReservation({ status: "CONFIRMED", guestId: "g1", eventId: "evt_1" });
-    // The other table of the event, matched against the status filter the query asks for.
-    const findFirst = vi.fn(async ({ where }: any) => {
-      const wanted = where.status;
-      const hit = sibling && (wanted.notIn ? !wanted.notIn.includes(sibling) : wanted === sibling);
-      return hit ? { id: "res-0" } : null;
-    });
+    const findMany = vi.fn().mockResolvedValue(siblings.map((sibling) => ({ status: sibling })));
     vi.mocked(prisma.reservation.findUnique).mockResolvedValue(row as never);
     vi.mocked(prisma.$transaction).mockImplementationOnce(((
       fn: (client: unknown) => Promise<unknown>
@@ -3273,7 +3271,7 @@ describe("one Big Table dinner counts once against the guest (#15293)", () => {
         reservation: {
           updateMany: vi.fn().mockResolvedValue({ count: 1 }),
           findUnique: vi.fn().mockResolvedValue({ ...row, status }),
-          findFirst,
+          findMany,
         },
         reservationEvent: { create: vi.fn() },
         reservationTimeUpgradeAuthorization: {
@@ -3285,24 +3283,34 @@ describe("one Big Table dinner counts once against the guest (#15293)", () => {
 
     await reservationService.update("res-1", { status });
 
-    return { count: status === "COMPLETED" ? visit : noShow, findFirst };
+    return { visits: visit.mock.calls.length, noShows: noShow.mock.calls.length, findMany };
   }
 
   it.each([
-    ["COMPLETED", undefined, 1],
-    ["COMPLETED", "CONFIRMED", 1],
-    ["COMPLETED", "NO_SHOW", 1],
-    ["COMPLETED", "COMPLETED", 0],
-    ["NO_SHOW", undefined, 1],
-    ["NO_SHOW", "CANCELLED", 1],
-    ["NO_SHOW", "COMPLETED", 0],
-    ["NO_SHOW", "CONFIRMED", 0],
-    ["NO_SHOW", "NO_SHOW", 1],
-  ] as const)("marking %s beside a %s table counts %i", async (status, sibling, times) => {
-    const { count, findFirst } = await close(status, sibling);
+    ["COMPLETED", [], "visit"],
+    ["COMPLETED", ["CONFIRMED"], "visit"],
+    ["COMPLETED", ["NO_SHOW"], "visit"],
+    ["COMPLETED", ["COMPLETED"], "nothing"],
+    ["NO_SHOW", [], "no-show"],
+    ["NO_SHOW", ["CANCELLED"], "no-show"],
+    ["NO_SHOW", ["NO_SHOW"], "no-show"],
+    ["NO_SHOW", ["CONFIRMED"], "nothing"],
+    ["NO_SHOW", ["COMPLETED"], "nothing"],
+    // The no-show waited for this table to close, so cancelling it counts the no-show.
+    ["CANCELLED", ["NO_SHOW"], "no-show"],
+    ["CANCELLED", ["NO_SHOW", "CANCELLED"], "no-show"],
+    ["CANCELLED", ["NO_SHOW", "CONFIRMED"], "nothing"],
+    ["CANCELLED", ["NO_SHOW", "COMPLETED"], "nothing"],
+    ["CANCELLED", ["CANCELLED"], "nothing"],
+    ["CANCELLED", [], "nothing"],
+  ] as const)("marking %s beside %j tables counts %s", async (status, siblings, counted) => {
+    const { visits, noShows, findMany } = await close(status, siblings);
 
-    expect(count).toHaveBeenCalledTimes(times);
-    expect(findFirst).toHaveBeenCalledWith(
+    expect({ visits, noShows }).toEqual({
+      visits: counted === "visit" ? 1 : 0,
+      noShows: counted === "no-show" ? 1 : 0,
+    });
+    expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ eventId: "evt_1", guestId: "g1" }),
       })
