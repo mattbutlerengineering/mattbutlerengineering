@@ -391,6 +391,65 @@ describe("sentryFastifyPlugin", () => {
   });
 
   describe("onResponse hook", () => {
+    async function runHook(request: Record<string, unknown>, status: number) {
+      const fakeFastify = await setupPlugin("https://key@sentry.io/123");
+      const hook = fakeFastify.getHook("onResponse")[0];
+      if (!hook) throw new Error("expected an onResponse hook");
+      const scope = {
+        setTag: vi.fn(),
+        setUser: vi.fn(),
+        setLevel: vi.fn(),
+        setFingerprint: vi.fn(),
+      };
+      mockWithScope.mockImplementation((fn: (s: typeof scope) => void) => fn(scope));
+      await hook(buildFakeRequest(request), buildFakeReply(status));
+      return scope;
+    }
+
+    // Message events carry a synthetic stack of this hook, so without a
+    // fingerprint Sentry puts every status and route in one issue (#15438).
+    it.each([429, 502])("groups a %i by status, method and route pattern", async (status) => {
+      const scope = await runHook(
+        { url: "/api/v1/venues/v-1", routeOptions: { url: "/api/v1/venues/:id" } },
+        status
+      );
+
+      expect(scope.setFingerprint).toHaveBeenCalledWith([
+        "http-response",
+        String(status),
+        "GET",
+        "/api/v1/venues/:id",
+      ]);
+    });
+
+    it("groups requests that matched no route together", async () => {
+      const scope = await runHook({ url: "/random-123" }, 429);
+
+      expect(scope.setFingerprint).toHaveBeenCalledWith([
+        "http-response",
+        "429",
+        "GET",
+        "unmatched",
+      ]);
+    });
+
+    // Triage drops heartbeat issues by the marker in the issue title, and the
+    // captured path no longer carries the `?rt=` query.
+    it("keeps the daily heartbeat in its own issue, marked in the title", async () => {
+      const scope = await runHook({ id: "mbe-round-trip-20261231-abc" }, 429);
+
+      expect(mockCaptureMessage).toHaveBeenCalledWith(
+        "HTTP 429: GET /api/v1/test (mbe-round-trip)"
+      );
+      expect(scope.setFingerprint).toHaveBeenCalledWith([
+        "http-response",
+        "429",
+        "GET",
+        "unmatched",
+        "mbe-round-trip",
+      ]);
+    });
+
     it("captures 5xx as message when not already captured by error handler", async () => {
       const fakeFastify = await setupPlugin("https://key@sentry.io/123");
       const onResponseHooks = fakeFastify.getHook("onResponse");
@@ -401,6 +460,7 @@ describe("sentryFastifyPlugin", () => {
         setTag: vi.fn(),
         setUser: vi.fn(),
         setLevel: vi.fn(),
+        setFingerprint: vi.fn(),
       };
       mockWithScope.mockImplementation((fn: (scope: typeof fakeScope) => void) => fn(fakeScope));
 
@@ -438,6 +498,7 @@ describe("sentryFastifyPlugin", () => {
         setTag: vi.fn(),
         setUser: vi.fn(),
         setLevel: vi.fn(),
+        setFingerprint: vi.fn(),
       };
       mockWithScope.mockImplementation((fn: (scope: typeof fakeScope) => void) => fn(fakeScope));
 
@@ -460,6 +521,7 @@ describe("sentryFastifyPlugin", () => {
         setTag: vi.fn(),
         setUser: vi.fn(),
         setLevel: vi.fn(),
+        setFingerprint: vi.fn(),
       };
       mockWithScope.mockImplementation((fn: (scope: typeof fakeScope) => void) => fn(fakeScope));
 
@@ -481,6 +543,7 @@ describe("sentryFastifyPlugin", () => {
         setTag: vi.fn(),
         setUser: vi.fn(),
         setLevel: vi.fn(),
+        setFingerprint: vi.fn(),
       };
       mockWithScope.mockImplementation((fn: (scope: typeof fakeScope) => void) => fn(fakeScope));
 
@@ -499,7 +562,12 @@ describe("sentryFastifyPlugin", () => {
         const hook = fakeFastify.getHook("onResponse")[0];
         if (!hook) throw new Error("expected an onResponse hook");
 
-        const fakeScope = { setTag: vi.fn(), setUser: vi.fn(), setLevel: vi.fn() };
+        const fakeScope = {
+          setTag: vi.fn(),
+          setUser: vi.fn(),
+          setLevel: vi.fn(),
+          setFingerprint: vi.fn(),
+        };
         mockWithScope.mockImplementation((fn: (scope: typeof fakeScope) => void) => fn(fakeScope));
 
         const token = "cmVzZXJ2YXRpb246YWJjOmd1ZXN0QGV4YW1wbGUuY29tOjE3MDAwMDAwMDA6ZGVhZGJlZWY";
@@ -555,6 +623,7 @@ describe("sentryFastifyPlugin", () => {
         setTag: vi.fn(),
         setUser: vi.fn(),
         setLevel: vi.fn(),
+        setFingerprint: vi.fn(),
       };
       mockWithScope.mockImplementation((fn: (scope: typeof fakeScope) => void) => fn(fakeScope));
 
