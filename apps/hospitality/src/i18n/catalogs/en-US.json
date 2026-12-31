@@ -1237,7 +1237,6 @@
       "empty": "No reservations",
       "unassigned": "Unassigned",
       "cardLabel": "{{guest}} {{time}} · {{guests}} · {{table}} {{status}}",
-      "tableContext": "table {{table}}",
       "seated": "Seated"
     },
     "emptyNight": {
@@ -1529,7 +1528,7 @@
     "updated": "Updated {{when}}",
     "kpi": {
       "covers": "Covers",
-      "total": "Reservations",
+      "total": "Active",
       "confirmed": "Confirmed",
       "pending": "Pending",
       "cancelled": "Cancelled"
@@ -2669,8 +2668,12 @@
     "declineFormHeading": "Decline or request changes",
     "declineNoteLabel": "Note for the venue (optional)",
     "declineNotePlaceholder": "Let the venue know if you need a different time, date, or setup…",
-    "declineCancel": "Cancel",
+    "declineBack": "Back",
     "declineConfirm": "Decline proposal",
+    "declineDialogTitle": "Decline this proposal?",
+    "declineDialogDescription": "This is final and closes your proposal link. If you'd rather adjust the details, go back and choose Request changes.",
+    "declineDialogConfirm": "Yes, decline proposal",
+    "declineDialogCancel": "Keep proposal",
     "requestChanges": "Request changes",
     "changesRequestedHeading": "Changes requested",
     "changesRequestedDescription": "The venue has your request and can send you a revised proposal. It comes with a new link; this one is closed.",
@@ -4095,8 +4098,8 @@
           "bodyPlain": "An earlier try was saved. Changes you made afterwards did not apply."
         }
       },
-      "open": "Tonight",
-      "openOnDate": "Tonight · {{date}}",
+      "open": "Close or pause",
+      "openOnDate": "Close or pause · {{date}}",
       "notSelectedDate": "These changes apply to tonight, not {{date}}.",
       "chips": "Tonight's changes",
       "pause": "Pause online booking",
