@@ -3,6 +3,7 @@ import {
   describeCancellationPolicy,
   evaluateCancellationFee,
   feeAfterRefunds,
+  unsentRefundFee,
   formatCancellationTerms,
 } from "./cancellation-policy.js";
 import type { CancellationPolicy } from "./cancellation-policy.js";
@@ -387,5 +388,26 @@ describe("feeAfterRefunds", () => {
     ["all refunded", late, 5000, { ...free, refundAmountCents: 0 }],
   ])("%s", (_name, fee, refunded, expected) => {
     expect(feeAfterRefunds(fee, 5000, refunded)).toEqual(expected);
+  });
+});
+
+describe("unsentRefundFee", () => {
+  const halfDone = { status: "partial_refunded", amountCents: 5000, refundAmountCents: 2000 };
+
+  it("quotes the saved late fee and the refund still to send (#15387)", () => {
+    expect(unsentRefundFee(halfDone)).toEqual({
+      feeType: "late",
+      feeAmountCents: 3000,
+      refundAmountCents: 2000,
+      depositAction: "refund_partial",
+    });
+  });
+
+  it.each([
+    ["held", { status: "held" }],
+    ["paid as an upgrade fee", { upgradeFeeChargedCents: 1000 }],
+    ["missing its refund amount", { refundAmountCents: null }],
+  ])("has nothing to send for a deposit %s", (_name, change) => {
+    expect(unsentRefundFee({ ...halfDone, ...change })).toBeNull();
   });
 });

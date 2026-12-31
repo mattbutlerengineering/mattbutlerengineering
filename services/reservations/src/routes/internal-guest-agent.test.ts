@@ -558,6 +558,38 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
     }
   );
 
+  // A kept deposit on a booking still active: an earlier cancel stopped half way.
+  it.each([
+    ["forfeited", 0, 5_000, "forfeit"],
+    ["forfeited", 1_000, 4_000, "forfeit"],
+    ["uncollectable", 0, 0, "refund_full"],
+    ["pending", 0, 0, "refund_full"],
+  ])(
+    "quotes what is kept of a %s deposit with %s cents refunded (#15387)",
+    async (status, postCaptureRefundCents, feeAmountCents, depositAction) => {
+      vi.mocked(reservationService.getById).mockResolvedValue(baseReservation as never);
+      vi.mocked(depositService.getByReservationId).mockResolvedValueOnce({
+        id: "dep_1",
+        amountCents: 5_000,
+        status,
+        postCaptureRefundCents,
+      } as never);
+
+      const preview = await app.inject({
+        method: "POST",
+        url: "/api/v1/internal/guest-agent/reservations/res_1/preview",
+        headers: authHeaders,
+        payload: { action: "cancel", holdId: "hold_1", sessionId: "sess_1" },
+      });
+
+      expect(preview.json().data.cancellationFee).toMatchObject({
+        feeAmountCents,
+        refundAmountCents: 0,
+        depositAction,
+      });
+    }
+  );
+
   it("previews cancellation fee, enforces allowCancel, and executes cancel/modify with holdId and sessionId", async () => {
     vi.mocked(reservationService.getById).mockResolvedValue(baseReservation as never);
     vi.mocked(holdService.getById).mockResolvedValue({ ...baseHold, partySize: 3 } as never);

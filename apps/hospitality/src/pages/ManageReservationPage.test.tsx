@@ -574,6 +574,26 @@ describe("ManageReservationPage", () => {
       );
     });
 
+    it("quotes the refund still being retried, as the assistant does (#15387)", async () => {
+      mockSearchParams.set("token", "valid-token-unsent-refund");
+      const deposit = {
+        amountCents: 5000,
+        currency: "usd",
+        status: "partial_refunded",
+        refundAmountCents: 2000,
+      };
+      const { data } = makeManagedPayload({
+        reservation: { startTime: reservationStart.toISOString() },
+      });
+      mockFetch.mockResolvedValueOnce(makeOkResponse({ data: { ...data, deposit } }));
+      renderPage();
+      fireEvent.click(await screen.findByRole("button", { name: /cancel reservation/i }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByTestId("cancellation-fee-banner")).toHaveTextContent(
+        "Late cancellation fee: $30.00 — refund $20.00"
+      );
+    });
+
     // The server moves no money for a deposit it no longer holds (#15356).
     it.each(["pending", "refunded", "partial_refunded", "forfeited", "uncollectable"])(
       "quotes no fee when the deposit is %s (#15356)",

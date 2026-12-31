@@ -198,3 +198,29 @@ function formatCents(cents: number, currency: string): string {
   // `cents` are the currency's minor units: whole yen for JPY.
   return format.format(cents / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
 }
+
+/** The parts of a deposit record that say whether a late fee's refund is still waiting to go out. */
+export interface UnsentRefundDeposit {
+  status: string;
+  amountCents: number;
+  refundAmountCents?: number | null;
+  upgradeFeeChargedCents?: number | null;
+}
+
+/**
+ * The late fee and refund already decided for a deposit whose refund is still being retried:
+ * cancelling sends the saved amount, whatever the policy says now. Null for any other deposit,
+ * including a visit that paid its upgrade fee, which has the same status and nothing to send.
+ */
+export function unsentRefundFee(deposit: UnsentRefundDeposit): CancellationFeeResult | null {
+  const { status, amountCents, refundAmountCents, upgradeFeeChargedCents } = deposit;
+  if (status !== "partial_refunded" || upgradeFeeChargedCents || refundAmountCents == null) {
+    return null;
+  }
+  return {
+    feeType: "late",
+    feeAmountCents: amountCents - refundAmountCents,
+    refundAmountCents,
+    depositAction: "refund_partial",
+  };
+}

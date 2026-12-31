@@ -1,3 +1,4 @@
+import type * as CancellationQuoteModule from "../hooks/useCancellationQuote.js";
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
@@ -159,7 +160,8 @@ vi.mock("../hooks/useTimelineData.js", () => ({
     refetch: vi.fn(),
   }),
 }));
-vi.mock("../hooks/useCancellationQuote.js", () => ({
+vi.mock("../hooks/useCancellationQuote.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof CancellationQuoteModule>()),
   useCancellationQuote: () => ({ quote: null, isLoading: false }),
 }));
 vi.mock("../hooks/useDeposits.js", () => ({
