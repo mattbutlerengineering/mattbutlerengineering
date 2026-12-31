@@ -43,12 +43,12 @@ Page `PageHeader`, section `level={2} size={5}`, subsection `level={3} size={6}`
 
 | URL                          | Name                   | Owns                                | Now                                          |
 | ---------------------------- | ---------------------- | ----------------------------------- | -------------------------------------------- |
-| `/dashboard`                 | Dashboard              | trends: lapsing guests, turned away | crumb "Home"                                 |
+| `/dashboard`                 | Dashboard              | trends: lapsing guests, turned away | crumb is the root "Home"                     |
 | `/timeline`                  | Timeline               | tonight's seating grid, walk-in     | es-MX title differs                          |
 | `/reservations`              | Reservations           | find and change a booking           |                                              |
 | `/waitlist`                  | Waitlist               | the queue                           | fr-CA apostrophe differs                     |
 | `/host`                      | Host stand             | seating at the door                 |                                              |
-| `/briefing`                  | Tonight's Service      | the pre-shift read                  |                                              |
+| `/briefing`                  | Tonight's Service      | the pre-shift read                  | not sentence case (#15350)                   |
 | `/night`                     | The night in numbers   | the morning-after figures           |                                              |
 | `/guests`                    | Guests                 | guest records, recovery, regulars   |                                              |
 | `/activity`                  | Activity               | who changed what                    |                                              |

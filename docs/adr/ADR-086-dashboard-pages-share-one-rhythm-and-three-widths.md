@@ -26,7 +26,7 @@ ADR-049 rule 3 wraps each page body in `PageBody`, but no test checked it and on
 
 3. A page declares its width once, and the header and body share it, so header actions line up with the content's right edge.
 4. Dashboard pages are aligned to the start, never centred, and page CSS sets no `max-width` or auto margin on its root.
-5. `PageHeader`'s `aside` owns the gap between actions. Two controls or cards never sit under 4px apart, except joined controls ([ADR-073](ADR-073-joined-controls-share-a-surface-contract.md)).
+5. `PageHeader`'s `aside` owns the gap between actions. Two controls or cards never sit under 4px apart, except joined controls ([ADR-073](ADR-073-joined-controls-share-a-surface-contract.md)), navigation lists and tables.
 6. A figure in a tile uses `KpiStat`, and a tile is never wrapped in a `Card`.
 7. Guest pages stay centred and use the same 40rem and 48rem caps. The two-column public booking page is the one exception.
 
@@ -34,9 +34,10 @@ ADR-049 rule 3 wraps each page body in `PageBody`, but no test checked it and on
 
 ## Consequences
 
-- Today's offenders are listed in `design-consistency-allowlist.json` and only shrink.
+- Today's offenders are listed in `design-consistency-allowlist.json`, and touching pairs are counted in `responsive-budget.json`. Both only shrink.
+- The allowlist is per file, so a second violation in a listed file passes. Review catches it until the file leaves the list.
 - `PageHeader` needs a way to take the page's width (rule 3). That lands with the first page fix.
-- Rules 2, 6 and 7 rely on review.
+- Rules 2, 6 and 7 rely on review. The width check reads root selectors only, so a cap on an inner wrapper also relies on review.
 - The `touching` count runs locally, not in CI ([ADR-055](ADR-055-ui-polish-is-measured-at-four-widths-and-ratcheted.md)).
 
 ## Alternatives Considered

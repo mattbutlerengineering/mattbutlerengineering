@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { ROUTE_LABEL_KEYS } from "../components/DashboardLayout.js";
+import { buildNavSections } from "../nav-sections.js";
 import enUS from "../i18n/catalogs/en-US.json" with { type: "json" };
 import enGB from "../i18n/catalogs/en-GB.json" with { type: "json" };
 import esMX from "../i18n/catalogs/es-MX.json" with { type: "json" };
@@ -11,7 +13,7 @@ import frCA from "../i18n/catalogs/fr-CA.json" with { type: "json" };
  * title read the same in every catalog, and a record route names its record in the crumb.
  * `KNOWN_MISMATCHES` and `UNNAMED_RECORDS` are debt: entries only shrink.
  */
-type Names = { readonly nav?: string; readonly crumb: string; readonly title: string };
+type Names = { readonly nav?: string; readonly crumb?: string; readonly title: string };
 
 const same = (nav: string, crumb: string, title: string): Names => ({ nav, crumb, title });
 const top = (nav: string, route: string, title: string) =>
@@ -19,7 +21,8 @@ const top = (nav: string, route: string, title: string) =>
 const rail = (key: string, title: string) => same(key, key, title);
 
 const PAGES: Readonly<Record<string, Names>> = {
-  dashboard: same("nav.items.dashboard", "layout.home", "home.title"),
+  // Its crumb is the root "Home" of every trail (ADR-048 rule 1), so only two names compare.
+  dashboard: { nav: "nav.items.dashboard", title: "home.title" },
   group: { crumb: "layout.routes.group", title: "groupCommandCenter.title" },
   activity: top("activity", "activity", "activity.title"),
   reservations: top("reservations", "reservations", "reservations.title"),
@@ -64,7 +67,6 @@ const PAGES: Readonly<Record<string, Names>> = {
 const KNOWN_MISMATCHES = [
   "admin",
   "calendar",
-  "dashboard",
   "explain/walk",
   "floor-plans",
   "group",
@@ -87,6 +89,39 @@ const REDIRECTS = new Set([
   "setup/hours",
   "*",
 ]);
+
+/** The file that draws each route's title, so a changed title key fails here. */
+const PAGE_FILES: Readonly<Record<string, string>> = {
+  dashboard: "HomePage",
+  group: "GroupCommandCenterPage",
+  activity: "ActivityPage",
+  reservations: "ReservationsPage",
+  guests: "GuestsPage",
+  host: "HostStandPage",
+  waitlist: "WaitlistPage",
+  events: "EventsPage",
+  briefing: "BriefingPage",
+  night: "NightSummaryPage",
+  timeline: "TimelinePage",
+  menus: "MenusPage",
+  "booking-widget": "BookingWidgetDemoPage",
+  chat: "ChatPage",
+  profile: "ProfilePage",
+  settings: "SettingsPage",
+  terminology: "TerminologyPage",
+  admin: "AdminPage",
+  availability: "AvailabilityHubPage",
+  "booking-rules": "../components/availability/BookingRulesPage",
+  history: "../components/availability/AvailabilityHistoryPage",
+  calendar: "AvailabilityPage",
+  schedules: "AvailabilitySchedulesPage",
+  exceptions: "AvailabilityExceptionsPage",
+  blocks: "AvailabilityBlocksPage",
+  "floor-plans": "FloorPlansPage",
+  explain: "AvailabilityExplainPage",
+  "explain/walk": "AvailabilityWalkPage",
+  "help/availability": "AvailabilityGuidePage",
+};
 
 const RECORD_PAGES: Readonly<Record<string, string>> = {
   "events/:id": "EventRequestDetailPage.tsx",
@@ -131,6 +166,28 @@ describe("ADR-088 one name per destination", () => {
     expect(unlisted).toEqual([]);
   });
 
+  it("compares the keys the crumb, sidebar and page really use", () => {
+    const crumbs = ROUTE_LABEL_KEYS as Readonly<Record<string, string>>;
+    const nav = buildNavSections(
+      { status: "operational", completedSteps: [] } as never,
+      true,
+      ((key: string) => key) as never,
+      { events: { newCount: 0 } }
+    ).flatMap((section) => section.items.map((item) => item.label));
+    for (const [path, names] of Object.entries(PAGES)) {
+      if (names.crumb) {
+        const segment = path.split("/")[0]!;
+        const used = crumbs[`availability/${path}`] ?? crumbs[path] ?? crumbs.availability;
+        expect(path === "help/availability" ? crumbs.availability : used, segment).toBe(
+          names.crumb
+        );
+      }
+      if (names.nav?.startsWith("nav.items.")) expect(nav, path).toContain(names.nav);
+      const source = readFileSync(resolve(__dirname, `${PAGE_FILES[path]}.tsx`), "utf8");
+      expect(source, path).toContain(`"${names.title}"`);
+    }
+  });
+
   it("names each destination the same way, apart from the known mismatches", () => {
     const mismatched = Object.entries(PAGES)
       .filter(([, { nav, crumb, title }]) =>
@@ -147,7 +204,8 @@ describe("ADR-088 one name per destination", () => {
     const records = dashboardRoutes.filter((p) => p.includes("/:") && !REDIRECTS.has(p));
     expect(records.filter((p) => !(p in RECORD_PAGES))).toEqual([]);
     const unnamed = records.filter(
-      (p) => !readFileSync(resolve(__dirname, RECORD_PAGES[p]!), "utf8").includes("useRecordCrumb(")
+      (p) =>
+        !/^\s*useRecordCrumb\(/m.test(readFileSync(resolve(__dirname, RECORD_PAGES[p]!), "utf8"))
     );
     expect(unnamed.sort()).toEqual(UNNAMED_RECORDS);
   });

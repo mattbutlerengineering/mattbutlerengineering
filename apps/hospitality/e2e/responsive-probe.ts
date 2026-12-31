@@ -137,7 +137,8 @@ export const RESPONSIVE_PROBE = () => {
       (parseFloat(s.borderTopWidth) > 0 && parseFloat(s.borderLeftWidth) > 0)
     );
   };
-  const JOINED = "[role=group], [role=radiogroup], [role=tablist], [role=grid], table, nav";
+  const JOINED =
+    '[role=group][class*="_group_"], [role=radiogroup], [role=tablist], [role=grid], table, nav';
   const overlap = (a1: number, a2: number, b1: number, b2: number) =>
     Math.min(a2, b2) - Math.max(a1, b1) > 4;
   // A button flush against its input is one control (a stepper, a search box).

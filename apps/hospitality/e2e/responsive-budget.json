@@ -8,7 +8,7 @@
       "unevenRow": 0,
       "smallText": 144,
       "clippedBox": 0,
-      "touching": 16
+      "touching": 24
     }
   },
   "stress": {
@@ -20,7 +20,7 @@
       "unevenRow": 0,
       "smallText": 144,
       "clippedBox": 0,
-      "touching": 16
+      "touching": 60
     }
   }
 }

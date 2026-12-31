@@ -11,11 +11,11 @@ Extends [ADR-048](ADR-048-breadcrumb-labels-match-sidebar-and-page-titles.md), w
 
 ## Context
 
-Admin is "Users" in the sidebar, "Admin" in its title and "Admin > Admin" in the breadcrumb. Group is "All venues" in the crumb and "Group Command Center" in the title. Event, menu and floor plan records read "Details", because no page calls `useRecordCrumb`. The es-MX Timeline title and nav label use different words.
+Admin is "Users" in the sidebar, "Admin" in its title and "Admin > Admin" in the breadcrumb. Group is "All venues" in the crumb and "Group Command Center" in the title. Event and menu records read "Details" and a floor plan record reads "Floor Plan", because no page calls `useRecordCrumb`. The es-MX Timeline title and nav label use different words.
 
 ## Decision
 
-1. The sidebar or rail item, the breadcrumb and the page title read the same in every locale. The document title follows the breadcrumb.
+1. The sidebar or rail item, the breadcrumb and the page title read the same in every locale. The document title follows the breadcrumb. The one exception is the Dashboard's crumb, the root "Home" of every trail (ADR-048 rule 1).
 2. A record route's title and crumb name the record.
 3. Sentence case in every label, heading and button.
 4. One term per concept. The dashboard's words are the ones Terminology defines, and en-US is spelled in American English.

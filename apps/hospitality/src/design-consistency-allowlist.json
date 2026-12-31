@@ -72,6 +72,8 @@
     "components/availability/BookingRulesPage.module.css": "predates ADR-086",
     "pages/AvailabilityGuidePage.module.css": "predates ADR-086",
     "pages/AvailabilityV2Pages.module.css": "predates ADR-086",
-    "pages/BookingWidgetDemoPage.module.css": "predates ADR-086"
+    "pages/BookingWidgetDemoPage.module.css": "predates ADR-086",
+    "pages/SettingsPage.module.css": "predates ADR-086",
+    "pages/TerminologyPage.module.css": "predates ADR-086"
   }
 }

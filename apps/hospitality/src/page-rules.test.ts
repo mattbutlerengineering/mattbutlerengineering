@@ -31,6 +31,19 @@ describe("pageSourceRules", () => {
     }
   });
 
+  it("ignores commented-out markup and reads a braced `as`", () => {
+    expect(rules("components/x/Y.tsx", `{/* <Heading level={2}>a</Heading> */}`)).toEqual([]);
+    expect(rules("components/x/Y.tsx", `<Text as={"h2"} variant="display">a</Text>`)).toEqual([
+      "oversized-subheading",
+    ]);
+  });
+
+  it("follows a back link held in a variable, after a JSX description", () => {
+    const source = `const back = <Link to="/s">{t("terms.back")}</Link>;
+      <PageHeader description={<Line />} aside={back} /><PageBody />`;
+    expect(rules("pages/XPage.tsx", source)).toEqual(["header-back-link"]);
+  });
+
   it("rejects a back link in the header aside", () => {
     const header = (key: string) =>
       `<PageHeader aside={<Link to="/s">{t("${key}")}</Link>} /><PageBody />`;
@@ -42,6 +55,13 @@ describe("pageSourceRules", () => {
 describe("pageStyleRules", () => {
   const styles = (css: string, file = "pages/XPage.module.css") =>
     pageStyleRules(file, css).map((o) => o.rule);
+
+  it("sees every root rule, child caps and rules inside a media query", () => {
+    expect(styles(".page { color: red; }\n.container { max-width: 40rem; }")).toHaveLength(1);
+    expect(styles(".layout { max-width: 800px; }")).toHaveLength(1);
+    expect(styles(".page > :not(.wide) { max-inline-size: 48rem; }")).toHaveLength(1);
+    expect(styles("@media (min-width: 768px) { .page { max-width: 40rem; } }")).toHaveLength(1);
+  });
 
   it("rejects a width cap or centring on a dashboard page root", () => {
     expect(styles(".page { max-inline-size: 48rem; }")).toEqual(["custom-page-width"]);

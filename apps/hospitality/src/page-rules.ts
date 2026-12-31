@@ -13,6 +13,16 @@ const PAGE_STYLES = /^(?:pages|components\/availability)\/\w*Pages?\.module\.css
 /** `PageHeader`'s h1 is `text-xl`, which `Heading` reaches at size 4; 5 and 6 are smaller. */
 const SMALLEST_OVERSIZE = 4;
 
+/** The class names a page stylesheet gives its root element. */
+const ROOT_SELECTOR = /^\.(?:container|page|root|body|layout)(?:\s*>.*)?$/;
+
+const CAP = /(?:^|[;\s])(?:max-width|max-inline-size)\s*:/;
+const CENTRED = /(?:^|[;\s])margin(?:-inline)?\s*:[^;]*\bauto\b/;
+
+/** Blank out block comments, keeping newlines so line numbers hold. */
+const uncomment = (source: string) =>
+  source.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
+
 const lineAt = (source: string, index: number) => source.slice(0, index).split("\n").length;
 
 /** The `{...}` expression starting at `open`, matched by brace depth. */
@@ -34,15 +44,27 @@ function oversizedHeadings(source: string): number[] {
     const bad =
       tag === "Heading"
         ? level > 1 && size <= SMALLEST_OVERSIZE
-        : /\bas="h[2-6]"/.test(props) && /\bvariant="display"/.test(props);
+        : /\bas=\{?"h[2-6]"/.test(props) && /\bvariant="display"/.test(props);
     if (bad) found.push(lineAt(source, m.index));
   }
   return found;
 }
 
+/** The `aside` expression, plus its declaration when it is a variable. */
+function asideSources(source: string): string[] {
+  return [...source.matchAll(/\baside=\{/g)].map((m) => {
+    const expression = braced(source, m.index + m[0].length - 1);
+    const name = /^\{(\w+)\}$/.exec(expression)?.[1];
+    if (!name) return expression;
+    const declared = source.indexOf(`const ${name} =`);
+    return declared < 0 ? "" : source.slice(declared, source.indexOf(";", declared));
+  });
+}
+
 function hasBackLink(source: string, copy: Readonly<Record<string, string>>): boolean {
-  return [...source.matchAll(/<PageHeader\b[^<]*?\baside=\{/g)].some((m) =>
-    [...braced(source, m.index + m[0].length - 1).matchAll(/\bt\(\s*"([\w.]+)"/g)].some((key) =>
+  if (!source.includes("<PageHeader")) return false;
+  return asideSources(source).some((aside) =>
+    [...aside.matchAll(/\bt\(\s*"([\w.]+)"/g)].some((key) =>
       copy[key[1] ?? ""]?.startsWith("Back to ")
     )
   );
@@ -50,10 +72,11 @@ function hasBackLink(source: string, copy: Readonly<Record<string, string>>): bo
 
 export function pageSourceRules(
   file: string,
-  source: string,
+  raw: string,
   copy: Readonly<Record<string, string>>
 ): PageOffender[] {
   if (GUEST_SURFACE.test(file)) return [];
+  const source = uncomment(raw);
   const header = source.indexOf("<PageHeader");
   const found: PageOffender[] = oversizedHeadings(source).map((line) => ({
     rule: "oversized-subheading",
@@ -69,11 +92,15 @@ export function pageSourceRules(
 
 export function pageStyleRules(file: string, css: string): PageOffender[] {
   if (!PAGE_STYLES.test(file) || GUEST_SURFACE.test(file)) return [];
-  return [...css.matchAll(/(?:^|\})\s*\.(?:container|page|root|body)\s*\{([^}]*)\}/g)]
-    .filter((m) =>
-      /(?:^|[;\s])(?:max-width|max-inline-size)\s*:|(?:^|[;\s])margin(?:-inline)?\s*:[^;]*\bauto\b/.test(
-        m[1] ?? ""
-      )
-    )
-    .map((m) => ({ rule: "custom-page-width", file, line: lineAt(css, m.index) + 1 }));
+  const clean = uncomment(css);
+  return [...clean.matchAll(/(?<=^|[{}])([^{}@]+)\{([^{}]*)\}/g)]
+    .filter(([, selectors = "", body = ""]) => {
+      const root = selectors.split(",").some((one) => ROOT_SELECTOR.test(one.trim()));
+      return root && (CAP.test(body) || CENTRED.test(body));
+    })
+    .map((m) => ({
+      rule: "custom-page-width",
+      file,
+      line: lineAt(clean, m.index + (m[1] ?? "").search(/\S/)),
+    }));
 }
