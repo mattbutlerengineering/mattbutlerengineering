@@ -8,7 +8,7 @@
 
 .column {
   width: 100%;
-  max-width: 64rem;
+  max-width: 48rem;
 }
 
 .cardInset {
@@ -62,10 +62,7 @@
   text-align: end;
 }
 
-/*
- * Phone and tablet: details, then the decision, then the drawn arrangement.
- * Wide: details and arrangement on the left, the quote held in view beside them.
- */
+/* One column: details, then the decision, then the drawn arrangement. */
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -98,20 +95,6 @@
 .dueAmount {
   margin: 0;
   font-variant-numeric: tabular-nums;
-}
-
-@media (min-width: 1025px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem);
-    grid-template-areas:
-      "details decision"
-      "plan decision";
-  }
-
-  .decision {
-    position: sticky;
-    top: var(--rialto-space-lg);
-  }
 }
 
 /* Date, time and seats: the three facts a guest checks first, read at a glance. */

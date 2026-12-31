@@ -4,6 +4,7 @@ import { EmptyState } from "@mattbutlerengineering/rialto";
 import { TimelineSkeleton } from "../components/timeline";
 import { RehearsalTimeline } from "../components/rehearsal/RehearsalTimeline.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import { PageBody } from "../components/PageBody";
 import { PageHeader } from "../components/PageHeader";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useIsHost } from "../hooks/useIsManager.js";
@@ -38,48 +39,43 @@ export function RehearsalTimelinePage() {
 
   return (
     <div className={styles.root}>
-      <div className={styles.header}>
-        <div className={styles.headerTop}>
-          <PageHeader
-            title={t("timeline.page.title")}
-            description={t("timeline.page.description")}
-          />
+      <PageHeader title={t("timeline.page.title")} description={t("timeline.page.description")} />
+      <PageBody layout="fill">
+        <div className={styles.content} data-testid="primary-content">
+          <div className={styles.timelineArea}>
+            {loadFailure ? (
+              <ErrorRetryBanner
+                title={t("timeline.page.loadBanner")}
+                error={loadFailure.detail}
+                details={loadFailure.raw}
+                onRetry={() => void refetch()}
+              />
+            ) : isLoading || !tables ? (
+              <TimelineSkeleton />
+            ) : tables.length === 0 ? (
+              <EmptyState
+                variant="flat"
+                heading={t("timeline.page.noTablesHeading")}
+                description={
+                  isHost ? t("floorPlan.askManager") : t("timeline.page.noTablesDescription")
+                }
+                action={
+                  isHost ? undefined : (
+                    <Link
+                      to={availabilityPath({ view: "floorPlans" })}
+                      className={styles.emptyStateLink}
+                    >
+                      {t("timeline.page.floorPlans")}
+                    </Link>
+                  )
+                }
+              />
+            ) : (
+              <RehearsalTimeline tables={tables} date={deviceDate(now)} />
+            )}
+          </div>
         </div>
-      </div>
-      <div className={styles.content} data-testid="primary-content">
-        <div className={styles.timelineArea}>
-          {loadFailure ? (
-            <ErrorRetryBanner
-              title={t("timeline.page.loadBanner")}
-              error={loadFailure.detail}
-              details={loadFailure.raw}
-              onRetry={() => void refetch()}
-            />
-          ) : isLoading || !tables ? (
-            <TimelineSkeleton />
-          ) : tables.length === 0 ? (
-            <EmptyState
-              variant="flat"
-              heading={t("timeline.page.noTablesHeading")}
-              description={
-                isHost ? t("floorPlan.askManager") : t("timeline.page.noTablesDescription")
-              }
-              action={
-                isHost ? undefined : (
-                  <Link
-                    to={availabilityPath({ view: "floorPlans" })}
-                    className={styles.emptyStateLink}
-                  >
-                    {t("timeline.page.floorPlans")}
-                  </Link>
-                )
-              }
-            />
-          ) : (
-            <RehearsalTimeline tables={tables} date={deviceDate(now)} />
-          )}
-        </div>
-      </div>
+      </PageBody>
     </div>
   );
 }

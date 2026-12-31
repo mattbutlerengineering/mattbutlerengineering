@@ -1,9 +1,5 @@
 /* ── Group Command Center (/group) ───────────── */
 
-.section {
-  margin-block-end: var(--rialto-space-xl);
-}
-
 .sectionHeading {
   margin-block-end: var(--rialto-space-md);
 }

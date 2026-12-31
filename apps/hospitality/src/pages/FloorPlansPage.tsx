@@ -15,6 +15,7 @@ import {
 } from "@mattbutlerengineering/rialto";
 import type { FloorPlan } from "@mbe/types";
 import { useVenue } from "../contexts/VenueContext.js";
+import { PageBody } from "../components/PageBody";
 import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { describeApiError } from "../lib/describe-api-error.js";
@@ -41,13 +42,15 @@ function FloorPlansLoadingSkeleton() {
   return (
     <>
       <PageHeader title={t("floorPlan.list.title")} description={t("floorPlan.list.description")} />
-      <SkeletonGroup>
-        <div className={styles.cardGrid}>
-          {Array.from({ length: 3 }, (_, i) => (
-            <Skeleton key={i} variant="card" width="100%" height={220} />
-          ))}
-        </div>
-      </SkeletonGroup>
+      <PageBody>
+        <SkeletonGroup>
+          <div className={styles.cardGrid}>
+            {Array.from({ length: 3 }, (_, i) => (
+              <Skeleton key={i} variant="card" width="100%" height={220} />
+            ))}
+          </div>
+        </SkeletonGroup>
+      </PageBody>
     </>
   );
 }
@@ -213,7 +216,7 @@ export function FloorPlansPage() {
         }
       />
 
-      <div data-testid="primary-content">
+      <PageBody data-testid="primary-content">
         {(showNewDialog || openedFromLink) && selectedVenueId && (
           <NewFloorPlanDialog
             venueId={selectedVenueId}
@@ -381,7 +384,7 @@ export function FloorPlansPage() {
             ))}
           </div>
         )}
-      </div>
+      </PageBody>
     </>
   );
 }

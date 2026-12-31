@@ -13,6 +13,7 @@ import {
   Stat,
   Text,
 } from "@mattbutlerengineering/rialto";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { useVenue } from "../contexts/VenueContext.js";
@@ -305,14 +306,14 @@ export function GroupCommandCenterPage() {
   ) : undefined;
 
   return (
-    <div>
+    <>
       <PageHeader
         title={t("groupCommandCenter.title")}
         description={t("groupCommandCenter.description")}
         aside={aside}
       />
 
-      <div data-testid="primary-content">
+      <PageBody data-testid="primary-content">
         {!groupId && (
           <EmptyState
             heading={t("groupCommandCenter.emptyGroup.heading")}
@@ -345,7 +346,7 @@ export function GroupCommandCenterPage() {
 
         {groupId && data && data.venues.length > 0 && (
           <>
-            <section aria-labelledby="group-totals-heading" className={styles.section}>
+            <section aria-labelledby="group-totals-heading">
               <Heading
                 level={2}
                 size={5}
@@ -418,7 +419,7 @@ export function GroupCommandCenterPage() {
               </div>
             </section>
 
-            <section aria-labelledby="group-venues-heading" className={styles.section}>
+            <section aria-labelledby="group-venues-heading">
               <Heading
                 level={2}
                 size={5}
@@ -442,7 +443,7 @@ export function GroupCommandCenterPage() {
             </section>
           </>
         )}
-      </div>
-    </div>
+      </PageBody>
+    </>
   );
 }

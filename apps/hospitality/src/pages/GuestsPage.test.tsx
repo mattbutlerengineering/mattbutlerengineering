@@ -287,6 +287,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     <div data-testid="skeleton-group">{children}</div>
   ),
   Stack: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  AnimatedNumber: ({ value }: { value: number }) => <>{value}</>,
   Stat: ({ label, value }: { label: React.ReactNode; value: React.ReactNode }) => (
     <div data-testid="stat">
       <span>{label}</span>
