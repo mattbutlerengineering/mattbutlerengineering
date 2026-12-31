@@ -658,7 +658,7 @@ describe("Edge Router", () => {
     it("adds Permissions-Policy", async () => {
       const response = await edgeRouter.fetch(makeRequest("/"), env);
       expect(response.headers.get("Permissions-Policy")).toContain("camera=()");
-      expect(response.headers.get("Permissions-Policy")).toContain("microphone=()");
+      expect(response.headers.get("Permissions-Policy")).toContain("microphone=(self)");
       expect(response.headers.get("Permissions-Policy")).toContain("geolocation=()");
     });
 
