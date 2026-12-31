@@ -116,7 +116,8 @@ button.ctaButton {
 /* On a phone the calendar and party sizes fill the first screen, so the next step stays pinned
    under them until its own place scrolls in (#15400). */
 @media (max-width: 639px) {
-  button.ctaButton {
+  /* Only while it can be used: a disabled button lets a tap through to what it covers. */
+  button.ctaButton:enabled {
     position: sticky;
     inset-block-end: var(--concierge-clearance, var(--rialto-space-xs));
     z-index: var(--rialto-z-local);
@@ -124,7 +125,7 @@ button.ctaButton {
   }
 
   /* A control reached by keyboard scrolls clear of the pinned button. */
-  .container :is(button, input, select) {
+  .container :is(a, button, input, select) {
     scroll-margin-block-end: calc(
       var(--concierge-clearance, var(--rialto-space-xs)) + var(--rialto-space-4xl)
     );
