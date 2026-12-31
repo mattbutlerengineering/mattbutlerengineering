@@ -587,6 +587,11 @@ jobs:
       - name: Check knowledge base
         run: node scripts/check-kb.mjs
 
+      # #15429: a changeset is markdown, and one wrong package name in it stops
+      # every release.
+      - name: Check changesets
+        run: node scripts/check-changeset-tree.mjs
+
   # #10010: the sub-minute static checks each took a full runner slot, its own
   # queue wait and 30-60 s of boot. They now share three jobs, each check its
   # own named step so a failure stays attributable by step. Later steps run

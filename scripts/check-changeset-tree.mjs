@@ -189,6 +189,24 @@ export function findMixedSkipChangesets({ changesetFiles, packages, ignore }) {
   return findings;
 }
 
+/**
+ * The third way `changeset version` throws: "Found changeset <name> for package <pkg> which is not
+ * in the workspace". One wrong name blocks every release until someone reads the failed run.
+ *
+ * @param {object} input
+ * @param {{path: string, content: string}[]} input.changesetFiles
+ * @param {WorkspacePackage[]} input.packages
+ * @returns {string[]} findings; empty means PASS
+ */
+export function findUnknownChangesetPackages({ changesetFiles, packages }) {
+  const known = new Set(packages.map((pkg) => pkg.name));
+  return changesetFiles.flatMap(({ path, content }) =>
+    (parseChangesetPackages(content) ?? [])
+      .filter((name) => !known.has(name))
+      .map((name) => `"${path}" names "${name}", which is not a workspace package.`)
+  );
+}
+
 const isMain = process.argv[1] && process.argv[1].endsWith("check-changeset-tree.mjs");
 
 if (isMain) {
@@ -196,9 +214,11 @@ if (isMain) {
     readFileSync(join(root, ".changeset", "config.json"), "utf-8")
   );
   const packages = loadWorkspacePackages();
+  const changesetFiles = loadChangesetFiles();
   const findings = [
     ...findInvalidChangesetTreeEdges({ packages, ignore }),
-    ...findMixedSkipChangesets({ changesetFiles: loadChangesetFiles(), packages, ignore }),
+    ...findMixedSkipChangesets({ changesetFiles, packages, ignore }),
+    ...findUnknownChangesetPackages({ changesetFiles, packages }),
   ];
 
   process.exit(
@@ -212,7 +232,8 @@ if (isMain) {
         "Either a public/versioned package has a dependencies/peerDependencies/optionalDependencies\n" +
         'edge onto a private or "ignore"d workspace package (move the edge to devDependencies, or\n' +
         "revisit .changeset/config.json's ignore/privatePackages settings), or one changeset file\n" +
-        "names both a skipped and a non-skipped package (split it into one file per package).\n" +
+        "names both a skipped and a non-skipped package (split it into one file per package), or a\n" +
+        "changeset names a package that is not in the workspace (use the package.json name).\n" +
         "See .claude/rules/gotchas.md § Releases.",
     })
   );
