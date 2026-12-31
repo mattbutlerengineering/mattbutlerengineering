@@ -2710,6 +2710,7 @@
     "firstNameRequired": "Enter your first name.",
     "imIn": "I'm in",
     "cantMakeIt": "Can't make it",
+    "bookOwn": "Book your own table",
     "replied": "Thanks, {{name}}. Your reply is on the list.",
     "full": "This invitation has no spots left.",
     "gone": "This invitation is no longer available. Refresh the page for details.",

@@ -2765,6 +2765,7 @@
     "firstNameRequired": "Escribe tu nombre.",
     "imIn": "Me apunto",
     "cantMakeIt": "No puedo ir",
+    "bookOwn": "Reserva tu propia mesa",
     "replied": "Gracias, {{name}}. Tu respuesta ya está en la lista.",
     "full": "Esta invitación ya no tiene lugares disponibles.",
     "gone": "Esta invitación ya no está disponible. Actualiza la página para ver los detalles.",

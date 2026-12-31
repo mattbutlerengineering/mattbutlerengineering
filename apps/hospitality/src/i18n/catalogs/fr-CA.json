@@ -2765,6 +2765,7 @@
     "firstNameRequired": "Entrez votre prénom.",
     "imIn": "Je viens",
     "cantMakeIt": "Je ne peux pas venir",
+    "bookOwn": "Réserver votre propre table",
     "replied": "Merci, {{name}}. Votre réponse figure sur la liste.",
     "full": "Il ne reste plus de places pour cette invitation.",
     "gone": "Cette invitation n'est plus disponible. Actualisez la page pour en savoir plus.",
