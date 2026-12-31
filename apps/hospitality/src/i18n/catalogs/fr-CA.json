@@ -3458,6 +3458,7 @@
     "calendar": {
       "label": "Calendrier de disponibilité",
       "cellName": "{{date}} : {{details}}",
+      "earlierHidden": "Les jours précédents de ce mois sont masqués.",
       "loadingDay": "chargement",
       "serviceNotRunning": "Pas de {{name}}",
       "services_one": "{{count}} service",
@@ -6635,6 +6636,10 @@
       "open": "Ouvert",
       "addServiceDay": "Ajouter",
       "removeServiceDay": "Retirer",
+      "days": "Jours",
+      "daysHint": "Décochez un jour pour le laisser tel quel.",
+      "daysNone": "Choisissez au moins un jour.",
+      "sameHours": "Même horaire, autres réglages",
       "dayAction": "{{action}} : {{service}}, {{day}}",
       "service": "Service",
       "schedule": "Horaire",

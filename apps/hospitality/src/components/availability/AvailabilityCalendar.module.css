@@ -215,3 +215,9 @@
   font-weight: var(--rialto-weight-medium);
   overflow-wrap: anywhere;
 }
+
+.earlierHidden {
+  margin: 0 0 var(--rialto-space-xs);
+  color: var(--rialto-text-secondary);
+  font-size: var(--rialto-text-sm);
+}

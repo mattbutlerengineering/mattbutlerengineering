@@ -3392,6 +3392,7 @@
     "calendar": {
       "label": "Availability calendar",
       "cellName": "{{date}}: {{details}}",
+      "earlierHidden": "Earlier days this month are hidden.",
       "loadingDay": "loading",
       "serviceNotRunning": "No {{name}}",
       "services_one": "{{count}} service",
@@ -6517,6 +6518,10 @@
       "open": "Open",
       "addServiceDay": "Add",
       "removeServiceDay": "Remove",
+      "days": "Days",
+      "daysHint": "Untick a day to leave it as it is.",
+      "daysNone": "Choose at least one day.",
+      "sameHours": "Same hours, different settings",
       "dayAction": "{{action}}: {{service}}, {{day}}",
       "service": "Service",
       "schedule": "Schedule",

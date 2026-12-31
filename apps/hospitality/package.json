@@ -307,9 +307,9 @@
       "limit": "4 kB"
     },
     {
-      "name": "Weekly schedules page (ADR-041 Concept 1, #12840; 3.48 kB brotlied measured)",
+      "name": "Weekly schedules page (ADR-041 Concept 1, #12840; 3.48 kB brotlied measured; raised to 4.6 kB for the rows of equal days and their day picker, 4.3 kB at #15377)",
       "path": "dist/assets/AvailabilitySchedulesPage-*.js",
-      "limit": "4.2 kB"
+      "limit": "4.6 kB"
     },
     {
       "name": "Date exceptions page (ADR-041 Concept 2, #12840; 7.06 kB brotlied measured; 7.69 kB at #14262 with hours shown and edited per service; raised to 8.5 kB for the seating \"Apply this seating\" fills in, 8.26 kB at #14943)",

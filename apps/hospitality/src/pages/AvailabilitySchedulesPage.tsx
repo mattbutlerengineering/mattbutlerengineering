@@ -24,7 +24,7 @@ import {
   useSaveAvailabilityConfigV2,
 } from "../hooks/useAvailabilityV2.js";
 import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
-import { useFocusAfter } from "../hooks/useFocusAfter.js";
+import { SETTLE_AFTER_RESTORE, useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { RefreshFailedBanner } from "../components/RefreshFailedBanner.js";
@@ -60,9 +60,11 @@ import {
   duplicateWeeklySchedule,
   getAlternateSchedules,
   getDefaultSchedule,
+  groupServiceDays,
   scheduleReferences,
   serviceRowEdits,
   upsertWeekdayService,
+  type ServiceDayGroup,
   type ServiceRowEdits,
   type WeekdayServicePatch,
 } from "../components/availability/v2/schedule-v2.js";
@@ -73,7 +75,11 @@ interface EditingCell {
   readonly scheduleId: string;
   readonly venueServiceId: string;
   readonly serviceName: string;
-  readonly weekday: number;
+  /** The days of the row being edited, and those of them the edit applies to. */
+  readonly groupDays: readonly number[];
+  readonly weekdays: readonly number[];
+  /** Whether those days run the service now, so it can be removed from them. */
+  readonly running: boolean;
   times: LinkedTimes;
   interval: string;
   /** Fixed seating times, kept as they are; the interval is then not asked for. */
@@ -101,16 +107,35 @@ export function AvailabilitySchedulesPage() {
   const { t } = useTranslation();
   const scope = useAvailabilityScope();
   const format = useVenueFormat();
-  /** "Edit: Dinner, Monday": the week table repeats these buttons for every service and day. */
+  const weekdayName = (weekday: number, style: "short" | "long") =>
+    format.formatCalendarDate(weekdayDate(weekday), { weekday: style });
+  /** "Mon – Fri", "Tue, Thu" or "Mon – Wed, Sat". */
+  const daysText = (weekdays: readonly number[], style: "short" | "long") => {
+    const runs: number[][] = [];
+    for (const weekday of weekdays) {
+      const run = runs.at(-1);
+      const last = run?.at(-1);
+      if (run && last !== undefined && (last + 1) % 7 === weekday) run.push(weekday);
+      else runs.push([weekday]);
+    }
+    return runs
+      .map((run) =>
+        run.length > 2
+          ? `${weekdayName(run[0]!, style)} – ${weekdayName(run.at(-1)!, style)}`
+          : run.map((weekday) => weekdayName(weekday, style)).join(", ")
+      )
+      .join(", ");
+  };
+  /** "Edit: Dinner, Monday": the page repeats these buttons for every service. */
   const dayAction = (
-    action: "edit" | "removeServiceDay" | "addServiceDay",
+    action: "edit" | "addServiceDay",
     service: string,
-    weekday: number
+    weekdays: readonly number[]
   ) =>
     t("availabilityV2.schedules.dayAction", {
       action: t(`availabilityV2.schedules.${action}`),
       service,
-      day: format.formatCalendarDate(weekdayDate(weekday), { weekday: "long" }),
+      day: daysText(weekdays, "long"),
     });
   /** A narrow cell breaks at the dash, never between a time and its AM or PM. */
   const clock = (minute: number) =>
@@ -171,8 +196,7 @@ export function AvailabilitySchedulesPage() {
     scheduleId: string,
     venueServiceId: string,
     serviceName: string,
-    weekday: number,
-    existing: WeeklyScheduleService | null
+    { weekdays, service: existing }: ServiceDayGroup
   ) => {
     if (savingNow) return;
     const interval =
@@ -181,7 +205,10 @@ export function AvailabilitySchedulesPage() {
       scheduleId,
       venueServiceId,
       serviceName,
-      weekday,
+      groupDays: weekdays,
+      // Several days without the service: staff pick which ones get it.
+      weekdays: existing || weekdays.length === 1 ? weekdays : [],
+      running: existing !== null,
       times: editedTimesOf(existing ?? { opensAt: 1020, lastSeatingAt: 1290, closesAt: 1380 }),
       interval,
       fixedSeating: existing && "fixed" in existing.seating ? existing.seating : null,
@@ -202,6 +229,31 @@ export function AvailabilitySchedulesPage() {
     if (!scope.venueId || !v2) return;
     const next = serviceRowEdits(v2.config.weeklyScheduleServices, rows);
     setUnsaved(next && { venueId: scope.venueId, edits: next });
+  };
+
+  /** Writes `patch` to the ticked days, or takes the service off them, and closes the drawer. */
+  const setEditedDays = (patch: WeekdayServicePatch | null) => {
+    if (!effectiveConfig || !editingCell) return;
+    const { scheduleId, venueServiceId, weekdays } = editingCell;
+    const next = weekdays.reduce<readonly WeeklyScheduleService[]>(
+      (rows, weekday) =>
+        upsertWeekdayService(rows, scheduleId, venueServiceId, weekday, patch, () =>
+          crypto.randomUUID()
+        ),
+      effectiveConfig.weeklyScheduleServices
+    );
+    keepEdits(next);
+    setEditingCell(null);
+    // The row that opened the drawer may have split or joined another.
+    const edited = buildDefaultMatrix(
+      { ...effectiveConfig, weeklyScheduleServices: [...next] },
+      scheduleId
+    ).find((row) => row.venueServiceId === venueServiceId);
+    const row = groupServiceDays(edited?.days ?? {}).find((g) => g.weekdays.includes(weekdays[0]!));
+    focusAfter(
+      { kind: "firstIn", testId: `service-day-${venueServiceId}-${row?.weekdays[0]}` },
+      SETTLE_AFTER_RESTORE
+    );
   };
 
   const applyCellEdit = () => {
@@ -227,31 +279,7 @@ export function AvailabilitySchedulesPage() {
       bookingTypes,
       ...(rules ? { rules } : {}),
     };
-    const next = upsertWeekdayService(
-      effectiveConfig.weeklyScheduleServices,
-      editingCell.scheduleId,
-      editingCell.venueServiceId,
-      editingCell.weekday,
-      patch,
-      () => crypto.randomUUID()
-    );
-    keepEdits(next);
-    setEditingCell(null);
-  };
-
-  const removeCell = (scheduleId: string, venueServiceId: string, weekday: number) => {
-    if (savingNow) return;
-    if (!effectiveConfig) return;
-    keepEdits(
-      upsertWeekdayService(
-        effectiveConfig.weeklyScheduleServices,
-        scheduleId,
-        venueServiceId,
-        weekday,
-        null,
-        () => crypto.randomUUID()
-      )
-    );
+    setEditedDays(patch);
   };
 
   const handleSaveMatrix = async () => {
@@ -582,103 +610,68 @@ export function AvailabilitySchedulesPage() {
             {!activeSchedule || matrix.length === 0 ? (
               <EmptyState heading={t("availabilityV2.schedules.emptyVenue")} headingLevel={3} />
             ) : (
-              <div className={styles.matrixScroll}>
-                <table className={styles.matrix}>
-                  <thead>
-                    <tr>
-                      <th scope="col">{t("availabilityV2.schedules.service")}</th>
-                      {WEEKDAY_ORDER.map((d) => (
-                        <th key={d} scope="col">
-                          {format.formatCalendarDate(weekdayDate(d), { weekday: "short" })}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {matrix.map((row) => (
-                      <tr key={row.venueServiceId}>
-                        <td>
-                          <Text variant="body">{row.name}</Text>
-                        </td>
-                        {WEEKDAY_ORDER.map((d) => {
-                          const cell = row.days[d] ?? null;
-                          return (
-                            <td key={d}>
-                              <div className={styles.dayCell}>
-                                {cell ? (
-                                  <>
-                                    <Text variant="caption">{hoursText(cell)}</Text>
-                                    {cell.rules?.bufferMinutes ? (
-                                      <Text variant="caption" color="secondary">
-                                        {t("availabilityHub.serviceFields.minutes", {
-                                          minutes: cell.rules.bufferMinutes,
-                                        })}
-                                      </Text>
-                                    ) : null}
-                                    <div className={styles.rowActions}>
-                                      <Button
-                                        variant="secondary"
-                                        size="sm"
-                                        aria-disabled={savingNow}
-                                        aria-label={dayAction("edit", row.name, d)}
-                                        onClick={() =>
-                                          openCellEditor(
-                                            activeSchedule.id,
-                                            row.venueServiceId,
-                                            row.name,
-                                            d,
-                                            cell
-                                          )
-                                        }
-                                      >
-                                        {t("availabilityV2.schedules.edit")}
-                                      </Button>
-                                      <Button
-                                        variant="secondary"
-                                        size="sm"
-                                        aria-disabled={savingNow}
-                                        aria-label={dayAction("removeServiceDay", row.name, d)}
-                                        onClick={() =>
-                                          removeCell(activeSchedule.id, row.venueServiceId, d)
-                                        }
-                                      >
-                                        {t("availabilityV2.schedules.removeServiceDay")}
-                                      </Button>
-                                    </div>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Text variant="caption" color="secondary">
-                                      {t("availabilityV2.schedules.closed")}
-                                    </Text>
-                                    <Button
-                                      variant="secondary"
-                                      size="sm"
-                                      aria-disabled={savingNow}
-                                      aria-label={dayAction("addServiceDay", row.name, d)}
-                                      onClick={() =>
-                                        openCellEditor(
-                                          activeSchedule.id,
-                                          row.venueServiceId,
-                                          row.name,
-                                          d,
-                                          null
-                                        )
-                                      }
-                                    >
-                                      {t("availabilityV2.schedules.addServiceDay")}
-                                    </Button>
-                                  </>
-                                )}
-                              </div>
-                            </td>
-                          );
-                        })}
-                      </tr>
+              <ul className={styles.cardList}>
+                {matrix.map((row) => (
+                  <li key={row.venueServiceId} className={styles.serviceWeek}>
+                    <Heading level={3} size={6}>
+                      {row.name}
+                    </Heading>
+                    {groupServiceDays(row.days).map((group, _index, groups) => (
+                      <div
+                        key={group.weekdays[0]}
+                        data-testid={`service-day-${row.venueServiceId}-${group.weekdays[0]}`}
+                        className={styles.dayRow}
+                      >
+                        <div className={styles.cardMeta}>
+                          <Text variant="body">{daysText(group.weekdays, "short")}</Text>
+                          <Text variant="caption" color={group.service ? undefined : "secondary"}>
+                            {group.service
+                              ? hoursText(group.service)
+                              : t("availabilityV2.schedules.closed")}
+                          </Text>
+                          {group.service &&
+                          groups.some(
+                            (other) =>
+                              other !== group &&
+                              other.service &&
+                              hoursText(other.service) === hoursText(group.service!)
+                          ) ? (
+                            <Text variant="caption" color="secondary">
+                              {t("availabilityV2.schedules.sameHours")}
+                            </Text>
+                          ) : null}
+                          {group.service?.rules?.bufferMinutes ? (
+                            <Text variant="caption" color="secondary">
+                              {t("availabilityHub.serviceFields.minutes", {
+                                minutes: group.service.rules.bufferMinutes,
+                              })}
+                            </Text>
+                          ) : null}
+                        </div>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          aria-disabled={savingNow}
+                          aria-label={dayAction(
+                            group.service ? "edit" : "addServiceDay",
+                            row.name,
+                            group.weekdays
+                          )}
+                          onClick={() =>
+                            openCellEditor(activeSchedule.id, row.venueServiceId, row.name, group)
+                          }
+                        >
+                          {t(
+                            group.service
+                              ? "availabilityV2.schedules.edit"
+                              : "availabilityV2.schedules.addServiceDay"
+                          )}
+                        </Button>
+                      </div>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
 
@@ -752,15 +745,25 @@ export function AvailabilitySchedulesPage() {
         <Drawer
           open
           onClose={() => setEditingCell(null)}
-          title={`${editingCell.serviceName} · ${format.formatCalendarDate(weekdayDate(editingCell.weekday), { weekday: "short" })}`}
+          title={`${editingCell.serviceName} · ${daysText(editingCell.groupDays, "short")}`}
           footer={
             <div className={styles.drawerFooter}>
+              {editingCell.running && (
+                <Button
+                  variant="secondary"
+                  disabled={editingCell.weekdays.length === 0}
+                  onClick={() => setEditedDays(null)}
+                >
+                  {t("availabilityV2.schedules.removeServiceDay")}
+                </Button>
+              )}
               <Button variant="secondary" onClick={() => setEditingCell(null)}>
                 {t("availabilityV2.common.cancel")}
               </Button>
               <Button
                 variant="primary"
                 disabled={
+                  editingCell.weekdays.length === 0 ||
                   editedHoursOf(editingCell.times) === null ||
                   getServiceRulesDraftError(editingCell.partyRange, editingCell.durationRules) !==
                     null
@@ -773,6 +776,36 @@ export function AvailabilitySchedulesPage() {
           }
         >
           <Stack gap="md">
+            {editingCell.groupDays.length > 1 && (
+              <div
+                role="group"
+                aria-label={t("availabilityV2.schedules.days")}
+                aria-describedby="cell-days-hint"
+              >
+                <div className={styles.weekdayChips}>
+                  {editingCell.groupDays.map((weekday) => (
+                    <Checkbox
+                      key={weekday}
+                      label={weekdayName(weekday, "long")}
+                      checked={editingCell.weekdays.includes(weekday)}
+                      onCheckedChange={(checked) =>
+                        setEditingCell({
+                          ...editingCell,
+                          weekdays: editingCell.groupDays.filter((d) =>
+                            d === weekday ? checked : editingCell.weekdays.includes(d)
+                          ),
+                        })
+                      }
+                    />
+                  ))}
+                </div>
+                <Text id="cell-days-hint" variant="caption" color="secondary">
+                  {editingCell.weekdays.length === 0
+                    ? t("availabilityV2.schedules.daysNone")
+                    : editingCell.running && t("availabilityV2.schedules.daysHint")}
+                </Text>
+              </div>
+            )}
             <EditedTimesRow
               times={editingCell.times}
               onChange={(times) => setEditingCell({ ...editingCell, times })}
@@ -803,7 +836,7 @@ export function AvailabilitySchedulesPage() {
               />
             </div>
             <ServicePacingFields
-              idScope={`v2-${editingCell.venueServiceId}-${editingCell.weekday}`}
+              idScope={`v2-${editingCell.venueServiceId}-${editingCell.groupDays[0]}`}
               pacing={
                 editingCell.pacingCovers
                   ? { covers: editingCell.pacingCovers, windowMinutes: editingCell.pacingWindow }
@@ -820,7 +853,7 @@ export function AvailabilitySchedulesPage() {
               onBufferChange={(buffer) => setEditingCell({ ...editingCell, buffer })}
             />
             <ServicePartyAndDurationFields
-              idScope={`v2-${editingCell.venueServiceId}-${editingCell.weekday}`}
+              idScope={`v2-${editingCell.venueServiceId}-${editingCell.groupDays[0]}`}
               partyRange={editingCell.partyRange}
               onPartyRangeChange={(partyRange) => setEditingCell({ ...editingCell, partyRange })}
               durationRules={editingCell.durationRules}

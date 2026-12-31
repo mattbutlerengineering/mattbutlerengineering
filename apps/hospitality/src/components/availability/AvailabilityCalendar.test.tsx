@@ -301,6 +301,7 @@ describe("AvailabilityCalendar on a phone or tablet (agenda list)", () => {
     expect(within(rows[0]!).getByText("Wed, Oct 28")).toBeInTheDocument();
     expect(within(rows[3]!).getByText("Sat, Oct 31")).toBeInTheDocument();
     expect(within(rows[0]!).getByText("Weeknight")).toBeInTheDocument();
+    expect(screen.getByText("Earlier days this month are hidden.")).toBeInTheDocument();
   });
 
   it("lists every day of a month that does not contain today", () => {
@@ -309,6 +310,7 @@ describe("AvailabilityCalendar on a phone or tablet (agenda list)", () => {
     const rows = within(screen.getByRole("list")).getAllByRole("listitem");
     expect(rows).toHaveLength(31);
     expect(within(rows[0]!).getByText("Thu, Oct 1")).toBeInTheDocument();
+    expect(screen.queryByText("Earlier days this month are hidden.")).toBeNull();
   });
 
   it("opens the day drawer from a row and marks today", () => {
