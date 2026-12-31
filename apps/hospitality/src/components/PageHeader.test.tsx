@@ -247,6 +247,6 @@ describe("space between actions (#15345)", () => {
   it("sets a gap between several actions passed straight to the aside", () => {
     const rule = css.match(/\.aside:has\(> :nth-child\(2\)\)\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(rule).toMatch(/display:\s*flex/);
-    expect(rule).toMatch(/gap:\s*var\(--rialto-space-xs\)/);
+    expect(rule).toMatch(/gap:\s*var\(--rialto-space-sm\)/);
   });
 });

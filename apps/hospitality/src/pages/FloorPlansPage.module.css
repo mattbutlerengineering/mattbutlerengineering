@@ -97,7 +97,7 @@
 
 .cardActions {
   display: flex;
-  gap: var(--rialto-space-xs);
+  gap: var(--rialto-space-sm);
   position: absolute;
   top: var(--rialto-space-sm);
   right: var(--rialto-space-sm);

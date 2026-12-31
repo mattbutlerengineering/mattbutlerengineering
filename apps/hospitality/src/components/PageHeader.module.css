@@ -50,7 +50,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--rialto-space-xs);
+  gap: var(--rialto-space-sm);
 }
 
 /* Matches the mobile breakpoint in DashboardLayout.module.css */
