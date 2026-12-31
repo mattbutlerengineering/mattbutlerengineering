@@ -733,7 +733,7 @@ describe("DashboardLayout", () => {
 
     // Every address in the availability-hub route table (architecture.md "Address state").
     it.each([
-      ["/availability", ["Availability", "Overview"]],
+      ["/availability", ["Availability"]],
       ["/availability/hours", ["Availability", "Regular hours"]],
       ["/availability/seasonal", ["Availability", "Seasonal hours"]],
       ["/availability/seasonal/new", ["Availability", "Seasonal hours", "New seasonal hours"]],
@@ -742,9 +742,9 @@ describe("DashboardLayout", () => {
         "/availability/seasonal/compare",
         ["Availability", "Seasonal hours", "Edit one service across all hours"],
       ],
-      ["/availability/special-dates", ["Availability", "Special dates"]],
-      ["/availability/closures", ["Availability", "Closures and pauses"]],
-      ["/availability/floor-plans/fp-1", ["Availability", "Where guests sit", "Floor Plan"]],
+      ["/availability/special-dates", ["Availability", "Date exceptions"]],
+      ["/availability/closures", ["Availability", "Blocks"]],
+      ["/availability/floor-plans/fp-1", ["Availability", "Floor plans", "Floor Plan"]],
       ["/availability/calendar", ["Availability", "Calendar"]],
       ["/availability/booking-rules", ["Availability", "Booking rules"]],
       ["/availability/history", ["Availability", "History"]],

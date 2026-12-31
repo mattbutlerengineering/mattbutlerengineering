@@ -49,7 +49,7 @@ describe("AvailabilityRail", () => {
   it("is one labelled navigation landmark whose nodes are links to their addresses", () => {
     renderRail();
     const nav = screen.getByRole("navigation", { name: "Availability sections" });
-    expect(within(nav).getByRole("link", { name: "Overview" })).toHaveAttribute(
+    expect(within(nav).getByRole("link", { name: "Availability", exact: true })).toHaveAttribute(
       "href",
       "/availability"
     );
@@ -72,7 +72,7 @@ describe("AvailabilityRail", () => {
   it("heads each group, and leaves out a group with nothing in it", () => {
     renderRail();
     expect(screen.getByText("When you're open")).toBeInTheDocument();
-    expect(screen.getByText("Where guests sit")).toBeInTheDocument();
+    expect(screen.getByText("Floor plans")).toBeInTheDocument();
     expect(screen.queryByText("Views")).not.toBeInTheDocument();
   });
 

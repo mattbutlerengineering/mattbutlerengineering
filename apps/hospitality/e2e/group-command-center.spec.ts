@@ -78,9 +78,7 @@ for (const viewport of VIEWPORTS) {
       await mockGroupTonight(directEntryPage);
       await directEntryPage.goto("group");
 
-      await expect(
-        directEntryPage.getByRole("heading", { name: "Group Command Center" })
-      ).toBeVisible();
+      await expect(directEntryPage.getByRole("heading", { name: "All venues" })).toBeVisible();
       await expect(directEntryPage.getByTestId(`group-venue-card-${VENUE_SLUG}`)).toContainText(
         "E2E Test Bistro"
       );

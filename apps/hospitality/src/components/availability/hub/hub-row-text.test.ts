@@ -24,8 +24,8 @@ describe("hubRowTexts", () => {
     expect(hubRowTexts(rowsOf(venue()), TODAY, TEXT).map((r) => r.title)).toEqual([
       "Regular hours",
       "Seasonal hours",
-      "Special dates and holidays",
-      "Closures and pauses",
+      "Date exceptions",
+      "Blocks",
       "Booking rules",
     ]);
   });

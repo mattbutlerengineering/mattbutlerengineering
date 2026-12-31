@@ -46,31 +46,33 @@ Page `PageHeader`, section `level={2} size={5}`, subsection `level={3} size={6}`
 
 "Now" is filled where the three names differ today.
 
-| URL                          | Name                   | Owns                                | Now                                          |
-| ---------------------------- | ---------------------- | ----------------------------------- | -------------------------------------------- |
-| `/dashboard`                 | Dashboard              | trends: lapsing guests, turned away | crumb is the root "Home"                     |
-| `/timeline`                  | Timeline               | tonight's seating grid, walk-in     | es-MX title differs                          |
-| `/reservations`              | Reservations           | find and change a booking           |                                              |
-| `/waitlist`                  | Waitlist               | the queue                           | fr-CA apostrophe differs                     |
-| `/host`                      | Host stand             | seating at the door                 |                                              |
-| `/briefing`                  | Tonight's Service      | the pre-shift read                  | not sentence case (#15350)                   |
-| `/night`                     | The night in numbers   | the morning-after figures           |                                              |
-| `/guests`                    | Guests                 | guest records, recovery, regulars   |                                              |
-| `/activity`                  | Activity               | who changed what                    |                                              |
-| `/events`                    | Events                 | large-party requests                |                                              |
-| `/group`                     | All venues             | cross-venue figures                 | title "Group Command Center"                 |
-| `/availability`              | Availability           | what guests can book                |                                              |
-| `/availability/calendar`     | Calendar               | one month of hours                  | none                                         |
-| `/availability/floor-plans`  | Floor plans            | room layouts                        | crumb "Where guests sit", title "Floor Plan" |
-| `/availability/explain`      | Explain this day       | why a time is or is not bookable    |                                              |
-| `/availability/explain/walk` | Walk a request         | one request, gate by gate           | title "Walk a request through the gates"     |
-| `/help/availability`         | How availability works | the staff guide                     | crumb "Availability"                         |
-| `/terminology`               | Terminology            | the dashboard's words               |                                              |
-| `/menus`                     | Menus                  | menus and sold-out dishes           |                                              |
-| `/booking-widget`            | Booking widget         | the public link, QR and embed       |                                              |
-| `/settings`                  | Settings               | venue and personal configuration    |                                              |
-| `/profile`                   | Profile                | your own account                    |                                              |
-| `/admin`                     | Users                  | platform accounts                   | title and crumb "Admin"                      |
+| URL                          | Name                   | Owns                                | Now                      |
+| ---------------------------- | ---------------------- | ----------------------------------- | ------------------------ |
+| `/dashboard`                 | Dashboard              | trends: lapsing guests, turned away | crumb is the root "Home" |
+| `/timeline`                  | Timeline               | tonight's seating grid, walk-in     | es-MX title differs      |
+| `/reservations`              | Reservations           | find and change a booking           |                          |
+| `/waitlist`                  | Waitlist               | the queue                           | fr-CA apostrophe differs |
+| `/host`                      | Host stand             | seating at the door                 |                          |
+| `/briefing`                  | Tonight's Service      | the pre-shift read                  | feature name (#15350)    |
+| `/night`                     | The night in numbers   | the morning-after figures           |                          |
+| `/guests`                    | Guests                 | guest records, recovery, regulars   |                          |
+| `/activity`                  | Activity               | who changed what                    |                          |
+| `/events`                    | Events                 | large-party requests                |                          |
+| `/group`                     | All venues             | cross-venue figures                 |                          |
+| `/availability`              | Availability           | what guests can book                |                          |
+| `/availability/calendar`     | Calendar               | one month of hours                  | none                     |
+| `/availability/floor-plans`  | Floor plans            | room layouts                        |                          |
+| `/availability/exceptions`   | Date exceptions        | one-off changes to hours            |                          |
+| `/availability/blocks`       | Blocks                 | closures and channel pauses         |                          |
+| `/availability/explain`      | Explain this day       | why a time is or is not bookable    |                          |
+| `/availability/explain/walk` | Walk a request         | one request, gate by gate           |                          |
+| `/help/availability`         | How availability works | the staff guide                     |                          |
+| `/terminology`               | Terminology            | the dashboard's words               |                          |
+| `/menus`                     | Menus                  | menus and sold-out dishes           |                          |
+| `/booking-widget`            | Booking widget         | the public link, QR and embed       |                          |
+| `/settings`                  | Settings               | venue and personal configuration    |                          |
+| `/profile`                   | Profile                | your own account                    |                          |
+| `/admin`                     | Users                  | platform accounts                   |                          |
 
 ## New page checklist
 

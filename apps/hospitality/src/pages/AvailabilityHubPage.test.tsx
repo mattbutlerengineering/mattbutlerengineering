@@ -168,8 +168,8 @@ describe("AvailabilityHubPage", () => {
     expect(rows.map((h) => h.textContent)).toEqual([
       "Regular hours",
       "Seasonal hours",
-      "Special dates and holidays",
-      "Closures and pauses",
+      "Date exceptions",
+      "Blocks",
       "Booking rules",
     ]);
   });
@@ -186,9 +186,9 @@ describe("AvailabilityHubPage", () => {
       "/availability/seasonal/new"
     );
     expect(
-      hrefOf(within(row(3)).getByRole("link", { name: "Edit Special dates and holidays" }))
+      hrefOf(within(row(3)).getByRole("link", { name: "Edit Date exceptions" }))
     ).toBe("/availability/special-dates");
-    expect(hrefOf(within(row(4)).getByRole("link", { name: "View Closures and pauses" }))).toBe(
+    expect(hrefOf(within(row(4)).getByRole("link", { name: "View Blocks" }))).toBe(
       "/availability/closures"
     );
     expect(hrefOf(within(row(5)).getByRole("link", { name: "Edit Booking rules" }))).toBe(
@@ -284,7 +284,7 @@ describe("AvailabilityHubPage", () => {
     it("puts Resume on row 4 while online booking is paused, and asks once before it resumes", async () => {
       renderHub(paused());
       const resume = within(row(4)).getByRole("button", { name: "Resume online booking" });
-      expect(within(row(4)).getByRole("link", { name: "View Closures and pauses" })).toBeVisible();
+      expect(within(row(4)).getByRole("link", { name: "View Blocks" })).toBeVisible();
       fireEvent.click(resume);
       const dialog = await screen.findByRole("dialog");
       const confirm = within(dialog).getByRole("button", { name: /^Resume/ });
@@ -328,9 +328,9 @@ describe("AvailabilityHubPage", () => {
     renderHub(scopeOf({ isManager: false }));
     expect(screen.queryByRole("link", { name: /^(Edit|Add)/ })).not.toBeInTheDocument();
     expect(
-      within(row(3)).getByRole("link", { name: "View Special dates and holidays" })
+      within(row(3)).getByRole("link", { name: "View Date exceptions" })
     ).toBeVisible();
-    expect(within(row(4)).getByRole("link", { name: "View Closures and pauses" })).toBeVisible();
+    expect(within(row(4)).getByRole("link", { name: "View Blocks" })).toBeVisible();
     for (const n of [1, 2, 5]) expect(within(row(n)).queryByRole("link")).not.toBeInTheDocument();
     expect(within(row(1)).getByText(/^Dinner 5:00 PM–10:00 PM/)).toBeVisible();
     // Reading is not editing: a Host still checks a date and opens the calendar and the history.

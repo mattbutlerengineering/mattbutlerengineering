@@ -21,7 +21,7 @@ test.describe("Viewer role gate on floor plans", () => {
     await mockedPage.goto("floor-plans");
 
     await expect(mockedPage).toHaveURL(/\/availability$/);
-    await expect(mockedPage.getByRole("heading", { name: "Floor Plan", exact: true })).toHaveCount(
+    await expect(mockedPage.getByRole("heading", { name: "Floor plans", exact: true })).toHaveCount(
       0
     );
   });
@@ -38,7 +38,7 @@ test.describe("Viewer role gate on floor plans", () => {
     await mockedPage.goto("floor-plans");
     await expect(mockedPage).toHaveURL(/\/floor-plans$/);
     await expect(
-      mockedPage.getByRole("heading", { name: "Floor Plan", exact: true })
+      mockedPage.getByRole("heading", { name: "Floor plans", exact: true })
     ).toBeVisible();
 
     await mockedPage.goto("floor-plans/fp_e2e_001");

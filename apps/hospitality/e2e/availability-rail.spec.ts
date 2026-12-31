@@ -20,7 +20,7 @@ test.describe("Availability rail", () => {
     await page.setViewportSize(DESKTOP);
     await page.goto("availability");
     const nav = rail(page);
-    await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute(
+    await expect(nav.getByRole("link", { name: "Availability", exact: true })).toHaveAttribute(
       "aria-current",
       "page"
     );
@@ -34,7 +34,7 @@ test.describe("Availability rail", () => {
     ]) {
       await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
     }
-    await expect(nav.getByText("Where guests sit")).toBeVisible();
+    await expect(nav.getByText("Floor plans")).toBeVisible();
 
     await nav.getByRole("link", { name: "Blocks" }).click();
     await expect(page).toHaveURL(/\/availability\/blocks$/);
@@ -56,7 +56,9 @@ test.describe("Availability rail", () => {
     const toggle = page.getByRole("button", { name: "Open sidebar" });
     await toggle.click();
     // The drawer scrolls: the rail's first line shows on opening, its last one once scrolled to.
-    await expect(rail(page).getByRole("link", { name: "Overview" })).toBeInViewport();
+    await expect(
+      rail(page).getByRole("link", { name: "Availability", exact: true })
+    ).toBeInViewport();
     const history = rail(page).getByRole("link", { name: "History" });
     await history.scrollIntoViewIfNeeded();
     await expect(history).toBeInViewport();

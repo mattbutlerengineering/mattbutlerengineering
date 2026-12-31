@@ -39,8 +39,8 @@ describe("AvailabilityGuidePage", () => {
     expect(names.slice(0, 5)).toEqual([
       "Regular hours",
       "Seasonal hours",
-      "Special dates",
-      "Closures and pauses",
+      "Date exceptions",
+      "Blocks",
       "Booking rules",
     ]);
   });
