@@ -33,6 +33,7 @@ import { useRecoveryCases } from "../hooks/useRecoveryCases.js";
 import { useFormState } from "../hooks/use-form-state.js";
 import { GuestTable } from "../components/crm/GuestTable.js";
 import { GuestDrawer } from "../components/crm/GuestDrawer.js";
+import { RECENT_VISITS_LIMIT } from "../components/crm/recent-visits.js";
 import { GuestExportButton } from "../components/crm/GuestExportButton.js";
 import { RegularsClubPanel } from "../components/crm/RegularsClubPanel.js";
 import { RecoveryInbox } from "../components/recovery/RecoveryInbox.js";
@@ -284,7 +285,7 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
   const { data: guestReservations = [], isLoading: historyLoading } = useReservations({
     guestId: selectedGuestId ?? undefined,
     venueId: selectedVenueId ?? undefined,
-    limit: 10,
+    limit: RECENT_VISITS_LIMIT,
     enabled: !!selectedGuestId,
   });
 

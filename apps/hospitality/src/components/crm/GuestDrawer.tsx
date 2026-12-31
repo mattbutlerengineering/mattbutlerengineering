@@ -35,6 +35,7 @@ import { GuestCard } from "./GuestCard.js";
 import { createGuestDrawerChatAdapter } from "./guest-drawer-chat-adapter.js";
 import { createGuestFormSchema, DIETARY_RESTRICTION_OPTIONS } from "./guest-form-schema.js";
 import { dietaryRestrictionText } from "./guest-signals.js";
+import { recentVisits } from "./recent-visits.js";
 
 /* ── Reducer ────────────────────────────────── */
 
@@ -506,7 +507,7 @@ export function GuestDrawer({
                   <Text variant="label" color="secondary">
                     {t("crm.drawer.recent")}
                   </Text>
-                  {guestReservations.slice(0, 5).map((r: Reservation) => (
+                  {recentVisits(guestReservations).map((r) => (
                     <Text key={r.id} variant="caption" color="secondary">
                       {formatCalendarDate(r.date, {
                         month: "short",
