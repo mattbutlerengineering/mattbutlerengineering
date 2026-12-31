@@ -22,10 +22,6 @@ import { ChatPage } from "../pages/ChatPage.js";
 import React from "react";
 
 import { PHONE_QUERY, TABLET_QUERY } from "../breakpoints.js";
-vi.mock("./LocalePicker/index.js", () => ({
-  LocalePicker: () => <div data-testid="locale-picker" />,
-}));
-
 vi.mock("../pages/ChatPage.js", () => ({
   ChatPage: () => <h1>Chat</h1>,
 }));
@@ -343,6 +339,8 @@ describe("DashboardLayout", () => {
       renderLayout("/timeline");
 
       const who = screen.getByRole("group", { name: "Signed in as Jane Doe" });
+      // The language is chosen in Settings, and only there (#15351).
+      expect(screen.queryByRole("button", { name: /Language/ })).toBeNull();
       const signOutButton = screen.getByRole("button", { name: "Sign Out" });
       expect(who).toContainElement(signOutButton);
       await userEvent.setup().click(signOutButton);

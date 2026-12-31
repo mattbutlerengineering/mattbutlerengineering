@@ -64,7 +64,6 @@ import { BrokenPage } from "./error-page/BrokenPage.js";
 import { DashboardSidebar } from "./DashboardSidebar.js";
 import { CommandPalette } from "./CommandPalette.js";
 import { FeedbackControl } from "./FeedbackControl.js";
-import { LocalePicker } from "./LocalePicker/index.js";
 import { SignedInUser } from "./SignedInUser.js";
 import { SystemHealthBadge } from "./SystemHealthBadge.js";
 import { availabilityPath, readExplainAddress } from "./availability/availability-address.js";
@@ -106,6 +105,8 @@ export const ROUTE_LABEL_KEYS = {
   dashboard: "layout.routes.dashboard",
   group: "layout.routes.group",
   activity: "layout.routes.activity",
+  // `/profile` only redirects to Settings (#15351).
+  profile: "layout.routes.settings",
   // `/setup` and `/setup/hours` only redirect to the Availability hub (#10032).
   setup: "layout.routes.availability",
   chat: "layout.routes.chat",
@@ -669,7 +670,6 @@ function DashboardLayoutInner() {
                 footerSlot={
                   <>
                     <FeedbackControl />
-                    <LocalePicker variant="sidebar" />
                     <SignedInUser name={userName} onSignOut={() => void signOut()} />
                   </>
                 }
