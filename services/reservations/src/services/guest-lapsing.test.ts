@@ -57,6 +57,28 @@ describe("guestService.scanLapsedGuests", () => {
     expect(emit).toHaveBeenCalledWith("venue-1", lapsing);
   });
 
+  it("reads a Big Table event over several tables as one visit (#15293)", async () => {
+    const visit = (ago: number, eventId: string | null) => ({
+      startTime: new Date(Date.now() - ago * DAY_MS),
+      eventId,
+    });
+    const event = [visit(40, "evt_1"), visit(40, "evt_1"), visit(40, "evt_1")];
+    vi.mocked(prisma.guest.findMany).mockResolvedValue([
+      // Comes every 30 days, so 40 days away is not a lapse.
+      { ...lapsedGuest("monthly"), reservations: [visit(100, null), visit(70, null), ...event] },
+    ] as never);
+    vi.mocked(prisma.reservation.findMany).mockResolvedValue([]);
+
+    expect(await guestService.scanLapsedGuests("venue-1", vi.fn())).toEqual([]);
+    expect(prisma.guest.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          reservations: expect.objectContaining({ select: { startTime: true, eventId: true } }),
+        }),
+      })
+    );
+  });
+
   it("matches a booking typed without the venue's country code (#14400)", async () => {
     vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({
       settings: {

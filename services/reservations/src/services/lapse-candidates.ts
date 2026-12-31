@@ -81,6 +81,17 @@ function matchKeys(
   ];
 }
 
+/** A Big Table event is one visit however many tables it had, or the usual gap looks too short. */
+function oneVisitPerEvent<T extends { readonly eventId: string | null }>(visits: readonly T[]) {
+  const seen = new Set<string>();
+  return visits.filter(({ eventId }) => {
+    if (!eventId) return true;
+    if (seen.has(eventId)) return false;
+    seen.add(eventId);
+    return true;
+  });
+}
+
 /**
  * The guests a lapse scan looks at, with their completed visits. The one loader for the daily cron
  * and the on-demand list, so both leave out a guest who is already booked (#14393) or dined
@@ -88,7 +99,7 @@ function matchKeys(
  */
 export function findLapseCandidates(client: VenueTransactionClient, venueId: string) {
   return inVenueTransaction(client, venueId, async (tx) => {
-    const guests = await tx.guest.findMany({
+    const rows = await tx.guest.findMany({
       where: {
         venueId,
         visitCount: { gte: LAPSE_MIN_VISIT_COUNT },
@@ -103,11 +114,12 @@ export function findLapseCandidates(client: VenueTransactionClient, venueId: str
         unsubscribed: true,
         reservations: {
           where: { status: "COMPLETED" },
-          select: { startTime: true },
+          select: { startTime: true, eventId: true },
           orderBy: { startTime: "asc" },
         },
       },
     });
+    const guests = rows.map((g) => ({ ...g, reservations: oneVisitPerEvent(g.reservations) }));
     const avgFrequencyDays = new Map<string, number>();
     for (const g of guests) {
       const lapse = detectLapse(g.reservations.map((r) => r.startTime.toISOString()));

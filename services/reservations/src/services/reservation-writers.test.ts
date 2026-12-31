@@ -131,3 +131,34 @@ describe("reservation writers", () => {
     expect(stale).toEqual([]);
   });
 });
+
+/** Line numbers of inserts whose arguments never name `guestId` (#15293). */
+function unlinkedLines(source: string): number[] {
+  const file = ts.createSourceFile("writer.ts", source, ts.ScriptTarget.Latest, true);
+  const lines: number[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isCallExpression(node) &&
+      isReservationInsert(node.expression) &&
+      !node.arguments.some((arg) => /\bguestId\b/.test(arg.getText(file)))
+    ) {
+      lines.push(file.getLineAndCharacterOfPosition(node.getStart()).line + 1);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return lines;
+}
+
+describe("reservation writers link the guest profile", () => {
+  it("flags an insert without a guestId", () => {
+    expect(unlinkedLines("tx.reservation.create({ data: { guestEmail } });")).toEqual([1]);
+  });
+
+  it("names guestId at every insert, so no booking door drops the profile", () => {
+    const unlinked = ALLOWLIST.flatMap(({ file }) =>
+      unlinkedLines(readFileSync(join(srcDir, file), "utf8")).map((line) => `${file}:${line}`)
+    );
+    expect(unlinked).toEqual([]);
+  });
+});
