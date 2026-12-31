@@ -102,26 +102,24 @@ async function satLast(
 }
 
 /**
- * Last `OCCUPIED` sitting's reservationId per table, batched into one query
- * instead of one `tableEvent.findFirst` per joined table (mbe-auditor perf
- * audit: `updateStatus` put-back runs this for every table of a combined
- * booking on each clear-by-mistake).
+ * The booking that sat last at each table, in one query that reads one row per table. A plain
+ * `findMany` would load every sitting those tables ever had (#15480).
  */
-async function satLastMap(
+async function lastSittings(
   tx: Prisma.TransactionClient,
   tableIds: readonly string[]
 ): Promise<Map<string, string | null>> {
   if (tableIds.length === 0) return new Map();
-  const events = await tx.tableEvent.findMany({
-    where: { tableId: { in: [...tableIds] }, toStatus: "OCCUPIED" },
-    orderBy: { createdAt: "desc" },
-    select: { tableId: true, reservationId: true },
-  });
-  const latest = new Map<string, string | null>();
-  for (const event of events) {
-    if (!latest.has(event.tableId)) latest.set(event.tableId, event.reservationId);
-  }
-  return latest;
+  const sittings = await tx.$queryRaw<Array<{ tableId: string; reservationId: string | null }>>`
+    SELECT t.id AS "tableId", last.reservation_id AS "reservationId"
+    FROM unnest(${[...tableIds]}::text[]) AS t(id)
+    CROSS JOIN LATERAL (
+      SELECT reservation_id FROM table_events
+      WHERE table_id = t.id AND to_status = 'OCCUPIED'
+      ORDER BY created_at DESC
+      LIMIT 1
+    ) AS last`;
+  return new Map(sittings.map(({ tableId, reservationId }) => [tableId, reservationId]));
 }
 
 export const tableService = {
@@ -309,7 +307,7 @@ export const tableService = {
       // Put back, it returns to every table it sat at that nobody has used or cleaned since;
       // batched into one query rather than one per joined table.
       const joinedLastSitting = putBack
-        ? await satLastMap(tx, joinedTableIds)
+        ? await lastSittings(tx, joinedTableIds)
         : new Map<string, string | null>();
       for (const tableId of joinedTableIds) {
         if (putBack && joinedLastSitting.get(tableId) !== reservationId) continue;

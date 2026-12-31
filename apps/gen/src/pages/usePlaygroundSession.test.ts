@@ -1664,10 +1664,14 @@ describe("usePlaygroundSession", () => {
         genStreamState = { ...genStreamState, isStreaming: false };
         rerender();
         mockClear.mockClear();
+        mockClear.mockImplementationOnce(() => {
+          genStreamState = { ...genStreamState, spec: null };
+        });
 
         act(() => result.current.deleteSpec("held"));
 
         expect(mockClear).toHaveBeenCalled();
+        expect(result.current.displaySpec).toBeNull();
       });
 
       it("clears the streamed subtree when the row of a just-finished refine is deleted (#14786)", async () => {
