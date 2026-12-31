@@ -1272,7 +1272,6 @@
       "empty": "Aucune réservation",
       "unassigned": "Non attribuée",
       "cardLabel": "{{guest}} {{time}} · {{guests}} · {{table}} {{status}}",
-      "tableContext": "table {{table}}",
       "seated": "Installés"
     },
     "emptyNight": {
@@ -1565,7 +1564,7 @@
     "updated": "Mis à jour {{when}}",
     "kpi": {
       "covers": "Couverts",
-      "total": "Réservations",
+      "total": "Actives",
       "confirmed": "Confirmées",
       "pending": "En attente",
       "cancelled": "Annulées"
@@ -2726,8 +2725,12 @@
     "declineFormHeading": "Refuser ou demander des changements",
     "declineNoteLabel": "Note pour l’établissement (facultatif)",
     "declineNotePlaceholder": "Indiquez si vous souhaitez une autre heure, date ou configuration…",
-    "declineCancel": "Annuler",
+    "declineBack": "Retour",
     "declineConfirm": "Refuser la proposition",
+    "declineDialogTitle": "Refuser cette proposition ?",
+    "declineDialogDescription": "Cette action est définitive et ferme le lien de votre proposition. Si vous préférez ajuster les détails, revenez en arrière et choisissez Demander des changements.",
+    "declineDialogConfirm": "Oui, refuser la proposition",
+    "declineDialogCancel": "Garder la proposition",
     "requestChanges": "Demander des changements",
     "changesRequestedHeading": "Changements demandés",
     "changesRequestedDescription": "L’établissement a reçu votre demande et peut vous envoyer une proposition révisée. Elle comportera un nouveau lien; celui-ci est fermé.",
@@ -4202,8 +4205,8 @@
           "bodyPlain": "Un essai précédent a été enregistré. Les modifications faites ensuite n'ont pas été appliquées."
         }
       },
-      "open": "Ce soir",
-      "openOnDate": "Ce soir · {{date}}",
+      "open": "Fermer ou suspendre",
+      "openOnDate": "Fermer ou suspendre · {{date}}",
       "notSelectedDate": "Ces changements s'appliquent à ce soir, pas au {{date}}.",
       "chips": "Changements de ce soir",
       "pause": "Suspendre les réservations en ligne",

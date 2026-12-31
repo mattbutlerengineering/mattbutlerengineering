@@ -5,7 +5,7 @@ import { loadStripe } from "@stripe/stripe-js/pure";
 import type { Stripe, StripeElementsOptions } from "@stripe/stripe-js";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Button, Card, Stack, Text, TextArea } from "@mattbutlerengineering/rialto";
+import { Button, Card, ConfirmDialog, Stack, Text, TextArea } from "@mattbutlerengineering/rialto";
 import {
   ApiClientError,
   type ProposalAcceptResult,
@@ -67,6 +67,7 @@ export function ProposalAccept({
   const [due, setDue] = useState<PaymentDue | null>(null);
   const [error, setError] = useState<Failure | null>(null);
   const [declining, setDeclining] = useState(false);
+  const [confirmDeclineOpen, setConfirmDeclineOpen] = useState(false);
   const [declineNote, setDeclineNote] = useState("");
   const [answering, setAnswering] = useState<Answer | null>(null);
   const acceptingRef = useRef(false);
@@ -113,6 +114,7 @@ export function ProposalAccept({
       } finally {
         decliningRef.current = false;
         setAnswering(null);
+        setConfirmDeclineOpen(false);
       }
     },
     [onDecline, declineNote, reloadOnly, t]
@@ -155,12 +157,12 @@ export function ProposalAccept({
                   setError(null);
                 }}
               >
-                {t("proposalPage.declineCancel")}
+                {t("proposalPage.declineBack")}
               </Button>
               <Button
                 variant="secondary"
                 disabled={answering !== null}
-                onClick={() => void submitAnswer("decline")}
+                onClick={() => setConfirmDeclineOpen(true)}
               >
                 {answering === "decline"
                   ? t("proposalPage.declining")
@@ -194,6 +196,19 @@ export function ProposalAccept({
           ) : null}
         </div>
       )}
+      <ConfirmDialog
+        open={confirmDeclineOpen}
+        variant="destructive"
+        title={t("proposalPage.declineDialogTitle")}
+        description={t("proposalPage.declineDialogDescription")}
+        confirmLabel={t("proposalPage.declineDialogConfirm")}
+        cancelLabel={t("proposalPage.declineDialogCancel")}
+        isPending={answering === "decline"}
+        onConfirm={() => void submitAnswer("decline")}
+        onCancel={() => {
+          if (answering === null) setConfirmDeclineOpen(false);
+        }}
+      />
     </Stack>
   );
 }
