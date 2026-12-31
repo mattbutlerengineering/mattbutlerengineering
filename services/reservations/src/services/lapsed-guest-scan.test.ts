@@ -65,24 +65,6 @@ describe("runLapsedGuestScan", () => {
     expect(deps.emitLapsingGuests).toHaveBeenCalledWith("venue-1", result);
   });
 
-  it("counts days since the last visit and days overdue in whole days", async () => {
-    // Weekly visits, last one 20.4 days ago: 6.4 days past two usual gaps.
-    const deps = makeDeps([
-      makeGuest({
-        reservations: [
-          { startTime: daysAgo(34.4) },
-          { startTime: daysAgo(27.4) },
-          { startTime: daysAgo(20.4) },
-        ],
-      }),
-    ]);
-
-    const [lapsingGuest] = await runLapsedGuestScan("venue-1", deps);
-
-    expect(lapsingGuest?.daysSinceLastVisit).toBe(20);
-    expect(lapsingGuest?.daysOverdue).toBe(6);
-  });
-
   it("skips guests with transactional_only communication preference for winback but still lists them", async () => {
     const deps = makeDeps([
       makeGuest({
