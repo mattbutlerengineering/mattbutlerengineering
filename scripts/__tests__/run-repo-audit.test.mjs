@@ -389,6 +389,7 @@ describe("REPO_AUDIT_CHECKS is the audit's source of truth", () => {
       "check-observability-coverage",
       "check-adr-index",
       "check-kb",
+      "check-next-steps-package-refs",
       "check-visual-regression",
     ]);
   });
