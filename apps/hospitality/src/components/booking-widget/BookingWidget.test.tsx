@@ -1596,6 +1596,7 @@ describe("BookingWidget", () => {
 
       const heading = await screen.findByRole("heading", { name: "Reservation Confirmed!" });
       await waitFor(() => expect(heading).toHaveFocus());
+      expect(screen.getAllByRole("heading")[0]).toBe(heading);
     });
 
     it("moves focus to the time step's heading when the hold expires on details", async () => {

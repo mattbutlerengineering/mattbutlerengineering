@@ -453,9 +453,11 @@ export function BookingWidget({
       {/* Header */}
       <div ref={headerRef} className={styles.header}>
         <WidgetLocalePicker />
-        <Text variant="display" as="h2" align="center">
-          {t("bookingWidget.title")}
-        </Text>
+        {state !== "confirmation" && (
+          <Text variant="display" as="h2" align="center">
+            {t("bookingWidget.title")}
+          </Text>
+        )}
         {state !== "confirmation" && !isWaitlistState && (
           <Text
             ref={stepHeadingRef}

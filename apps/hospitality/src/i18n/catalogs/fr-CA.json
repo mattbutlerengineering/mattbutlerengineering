@@ -554,7 +554,8 @@
       "connecting": "Connexion de votre navigateur à Identité",
       "signIn": "Se connecter",
       "busy": "Direction la connexion",
-      "caption": "Gérez les réservations, les clients et les plans de salle"
+      "caption": "Gérez les réservations, les clients et les plans de salle",
+      "guestHint": "Vous venez pour une réservation? Utilisez le lien dans votre courriel de confirmation."
     },
     "callback": {
       "label": "Vérification de votre connexion",
@@ -5651,6 +5652,8 @@
   "menus": {
     "title": "Menus",
     "description": "Composez les menus que lisent les convives et marquez les plats épuisés pendant le service.",
+    "viewAsGuest": "Voir comme un client",
+    "viewAsGuestLabel": "Voir comme un client (s’ouvre dans un nouvel onglet)",
     "newButton": "Nouveau menu",
     "emptyHeading": "Aucun menu pour le moment",
     "emptyDescription": "Créez votre premier menu, ajoutez des sections et des plats, puis passez-le à Actif pour le publier.",

@@ -31,6 +31,13 @@
   min-inline-size: 0;
 }
 
+/* A phone has no width to spare for a second inset inside the card's own padding. */
+@media (max-width: 639px) {
+  .cardInset {
+    padding: 0;
+  }
+}
+
 .form {
   margin: 0;
 }

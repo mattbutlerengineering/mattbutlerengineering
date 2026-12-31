@@ -554,7 +554,8 @@
       "connecting": "Conectando tu navegador con Identidad",
       "signIn": "Iniciar sesión",
       "busy": "Yendo al inicio de sesión",
-      "caption": "Administra reservas, clientes y planos de sala"
+      "caption": "Administra reservas, clientes y planos de sala",
+      "guestHint": "¿Vienes por una reserva? Usa el enlace de tu correo de confirmación."
     },
     "callback": {
       "label": "Verificando tu inicio de sesión",
@@ -5651,6 +5652,8 @@
   "menus": {
     "title": "Menús",
     "description": "Arma los menús que leen los comensales y marca los platillos agotados durante el servicio.",
+    "viewAsGuest": "Ver como cliente",
+    "viewAsGuestLabel": "Ver como cliente (se abre en otra pestaña)",
     "newButton": "Nuevo menú",
     "emptyHeading": "Aún no hay menús",
     "emptyDescription": "Crea tu primer menú, agrega secciones y platillos, y ponlo en Activo para publicarlo.",

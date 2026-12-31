@@ -41,3 +41,18 @@
   align-items: center;
   gap: var(--rialto-space-xs);
 }
+
+.menuState {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-md);
+}
+
+.guestLink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  color: var(--rialto-accent);
+  text-decoration: underline;
+}

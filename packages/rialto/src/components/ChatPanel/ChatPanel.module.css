@@ -503,17 +503,26 @@
   min-inline-size: 0;
 }
 
+/* The field asks for a readable line. Where the buttons leave it less, they move below it. */
 .inputBar {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: flex-end;
   gap: var(--rialto-space-xs);
   padding: var(--rialto-space-sm) var(--rialto-space-md) var(--rialto-space-md);
 }
 
+.inputActions {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--rialto-space-xs);
+}
+
 /* The composer grows with its text: a hidden copy of the text shares the textarea's cell, so the
    cell is as tall as the copy and the textarea stretches to it. */
 .composer {
-  flex: 1;
+  flex: 1 1 16rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;

@@ -40,6 +40,11 @@ test.describe("Chat page viewport fit", () => {
       await page.evaluate(() => document.fonts.ready);
 
       await expect.poll(() => fit(input)).toEqual(FITS);
+
+      // On a phone the buttons sit below the field, so the hint has the full width (#15355).
+      const field = (await input.boundingBox())!;
+      const send = (await page.getByRole("button", { name: "Send", exact: true }).boundingBox())!;
+      expect(send.y >= field.y + field.height).toBe(viewport.width < 640);
     });
   }
 
