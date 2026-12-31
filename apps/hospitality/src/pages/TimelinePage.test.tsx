@@ -2347,7 +2347,7 @@ describe("TimelinePage", () => {
       renderPage();
       const stats = screen.getByTestId("timeline-stats");
       expect(within(stats).getByText(/Covers, unavailable/)).toHaveClass("srOnly");
-      expect(within(stats).getByText(/^Reservations — · Covers —/)).toHaveAttribute(
+      expect(within(stats).getByText(/^Reservations — · Covers —/).parentElement).toHaveAttribute(
         "aria-hidden",
         "true"
       );

@@ -805,16 +805,18 @@ function LiveTimelinePage() {
               </Text>
             </div>
             {viewport === "phone" ? (
-              <Text variant="caption" color="secondary">
-                <Text aria-hidden={statsReady ? undefined : true}>
-                  {totals.map(([label, value]) => `${label} ${value ?? "—"}`).join(" · ")}
-                </Text>
+              <>
+                <div aria-hidden={statsReady ? undefined : true}>
+                  <Text variant="caption" color="secondary">
+                    {totals.map(([label, value]) => `${label} ${value ?? "—"}`).join(" · ")}
+                  </Text>
+                </div>
                 {!statsReady && (
-                  <Text className={styles.srOnly}>
+                  <Text variant="caption" className={styles.srOnly}>
                     {totals.map(([label]) => t("kpi.unavailable", { label })).join(" · ")}
                   </Text>
                 )}
-              </Text>
+              </>
             ) : (
               totals.map(([label, value]) => <KpiStat key={label} label={label} value={value} />)
             )}
