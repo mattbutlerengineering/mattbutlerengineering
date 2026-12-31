@@ -11,13 +11,13 @@
 
 .centered {
   width: 100%;
-  max-inline-size: 28rem;
+  max-inline-size: 40rem;
   min-block-size: 60vh;
 }
 
 .column {
   width: 100%;
-  max-inline-size: 28rem;
+  max-inline-size: 40rem;
   min-inline-size: 0;
 }
 
