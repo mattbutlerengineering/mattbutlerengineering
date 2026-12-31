@@ -542,6 +542,17 @@ describe("createAgentTools", () => {
       expect(result).toEqual({ reservations: mockRes.data });
     });
 
+    it("reads every page of a busy date", async () => {
+      api.reservations.list
+        .mockResolvedValueOnce({ data: [{ id: "r1" }], pagination: { hasNext: true } })
+        .mockResolvedValueOnce({ data: [{ id: "r101" }], pagination: { hasNext: false } });
+
+      const tools = createAgentTools(log, api as never, { venueId: "v1" });
+      const result = await tools.lookup_reservation!.execute!({ date: "2026-05-18" }, toolCtx);
+
+      expect(result).toEqual({ reservations: [{ id: "r1" }, { id: "r101" }] });
+    });
+
     it.each([{}, { guestName: "  " }])(
       "asks for a name or a date instead of reading the oldest bookings (%j) (#14795)",
       async (input) => {
