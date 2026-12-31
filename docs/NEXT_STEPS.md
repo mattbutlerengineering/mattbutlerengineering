@@ -8,10 +8,9 @@
 
 - [x] Monorepo setup (Turborepo + pnpm)
 - [x] Shared configs (TypeScript, ESLint, Prettier)
-- [x] packages/ui (Button, Card components)
 - [x] packages/auth (OIDC React provider, Fastify JWT middleware)
 - [x] packages/types (shared TypeScript types)
-- [x] packages/shared-layout (Header, Footer, Sidebar, AppLayout)
+- [x] packages/rialto (design system; superseded the original "ui" and "shared-layout" packages, now removed)
 - [x] packages/api-client (typed API client)
 - [x] apps/marketing (landing page)
 - [x] apps/hospitality (hospitality app)
@@ -103,7 +102,6 @@ See `docs/ARCHITECTURE.md` for detailed diagrams.
 
 - [ ] apps/docs - documentation site (Astro or Docusaurus)
 - [ ] Email service integration (Resend or SendGrid)
-- [ ] Error tracking (Sentry)
 - [ ] Analytics (Plausible)
 - [ ] Dependabot for dependency updates
 
