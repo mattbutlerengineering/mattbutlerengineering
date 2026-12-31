@@ -3390,6 +3390,7 @@
     "calendar": {
       "label": "Availability calendar",
       "cellName": "{{date}}: {{details}}",
+      "earlierHidden": "Earlier days this month are hidden.",
       "loadingDay": "loading",
       "serviceNotRunning": "No {{name}}",
       "services_one": "{{count}} service",

@@ -3456,6 +3456,7 @@
     "calendar": {
       "label": "Calendrier de disponibilité",
       "cellName": "{{date}} : {{details}}",
+      "earlierHidden": "Les jours précédents de ce mois sont masqués.",
       "loadingDay": "chargement",
       "serviceNotRunning": "Pas de {{name}}",
       "services_one": "{{count}} service",

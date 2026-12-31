@@ -357,7 +357,7 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
     );
   const pageHeader = (actions: ReactNode, description?: ReactNode) => (
     <PageHeader
-      title={t("availability.title")}
+      title={t("availabilityHub.routes.calendar")}
       description={description ?? t("availability.description")}
       asideBesideTitle
       aside={

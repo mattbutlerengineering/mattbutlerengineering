@@ -355,7 +355,7 @@ describe("AvailabilityPage", () => {
     expect(daysHook).toHaveBeenCalledWith(
       expect.objectContaining({ venueId: "venue-1", from: "2026-09-28", to: "2026-11-01" })
     );
-    expect(screen.getByRole("heading", { level: 1, name: "Availability" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Calendar" })).toBeInTheDocument();
     expect(
       screen.getByRole("grid", { name: "Availability calendar, October 2026" })
     ).toBeInTheDocument();
