@@ -4,8 +4,8 @@ import { parseStrictNumber } from "../../utils/strict-number.js";
 
 /**
  * The venue-wide limits on when and how large a guest can book (`Venue.settings`): how far ahead
- * (`maxAdvanceBooking`, days), the least notice (`minAdvanceBooking`, hours) and the largest party
- * online (`maxPartySize`). Onboarding sets them once; Availability → Booking rules edits them.
+ * (`maxAdvanceBooking`, days), the least notice (`minAdvanceBooking`, hours), the largest party
+ * online (`maxPartySize`) and how long a booking lasts (`defaultReservationDuration`, minutes). Onboarding sets them once; Availability → Booking rules edits them.
  * Pure, no React. The form keeps text so an empty field means "not set".
  */
 
@@ -13,6 +13,8 @@ export interface BookingRulesForm {
   readonly daysAhead: string;
   readonly noticeHours: string;
   readonly largestParty: string;
+  /** Minutes a party of 3 to 4 holds its table; other sizes scale around it (slot-rules.ts). */
+  readonly bookingLength: string;
   /** Kitchen pacing, `pacingRules[0]`: most covers that may start in one window. */
   readonly pacingCovers: string;
   /** The window in minutes; empty = the seating interval (the engine's default). */
@@ -23,11 +25,13 @@ export type BookingRulesField = keyof BookingRulesForm;
 
 /** What the service applies when a rule is not set (slot-rules.ts, the booking widget). */
 export const UNSET_LARGEST_PARTY = 8;
+export const UNSET_BOOKING_LENGTH = 90;
 
 const LIMITS: Record<BookingRulesField, { readonly min: number; readonly max: number }> = {
   daysAhead: { min: 0, max: 730 },
   noticeHours: { min: 0, max: 720 },
   largestParty: { min: 1, max: 100 },
+  bookingLength: { min: 15, max: 480 },
   pacingCovers: { min: 1, max: 1000 },
   pacingMinutes: { min: 5, max: 240 },
 };
@@ -39,6 +43,7 @@ export function toBookingRulesForm(settings: VenueSettings | null | undefined): 
     daysAhead: text(settings?.maxAdvanceBooking),
     noticeHours: text(settings?.minAdvanceBooking),
     largestParty: text(settings?.maxPartySize),
+    bookingLength: text(settings?.defaultReservationDuration),
     pacingCovers: text(settings?.pacingRules?.[0]?.maxCoversPerSlot),
     pacingMinutes: text(settings?.pacingRules?.[0]?.timeWindowMinutes),
   };
@@ -62,7 +67,7 @@ export function invalidBookingRules(form: BookingRulesForm): readonly BookingRul
 }
 
 /**
- * `settings` with the three rules from the form, every other key kept (the profile, the theme,
+ * `settings` with the rules from the form, every other key kept (the profile, the theme,
  * deposits). An empty field removes its key, so the service's default applies again.
  */
 export function withBookingRules(
@@ -74,6 +79,7 @@ export function withBookingRules(
     minAdvanceBooking: _b,
     maxPartySize: _c,
     pacingRules: _d,
+    defaultReservationDuration: _e,
     ...rest
   } = settings ?? {};
   const set = (key: string, raw: string) => (raw.trim() === "" ? {} : { [key]: Number(raw) });
@@ -97,10 +103,11 @@ export function withBookingRules(
     ...set("maxAdvanceBooking", form.daysAhead),
     ...set("minAdvanceBooking", form.noticeHours),
     ...set("maxPartySize", form.largestParty),
+    ...set("defaultReservationDuration", form.bookingLength),
   };
 }
 
-/** Patch payload for the four booking-rule keys only (`null` clears a rule server-side). */
+/** Patch payload for the booking-rule keys only (`null` clears a rule server-side). */
 export function bookingRulesPatch(
   settings: VenueSettings | null | undefined,
   form: BookingRulesForm
@@ -124,6 +131,7 @@ export function bookingRulesPatch(
     maxAdvanceBooking: numOrNull(form.daysAhead),
     minAdvanceBooking: numOrNull(form.noticeHours),
     maxPartySize: numOrNull(form.largestParty),
+    defaultReservationDuration: numOrNull(form.bookingLength),
   };
 }
 

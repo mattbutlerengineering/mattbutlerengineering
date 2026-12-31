@@ -3,7 +3,7 @@ import { useState, useCallback, useEffect, useId, useMemo, useRef } from "react"
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, Input, Select, Stack, Text } from "@mattbutlerengineering/rialto";
-import { suggestTables } from "@mbe/availability";
+import { estimateDuration, suggestTables } from "@mbe/availability";
 import type {
   Guest,
   Occasion,
@@ -44,6 +44,8 @@ interface WalkInDialogProps {
   reservations?: readonly Reservation[];
   /** Tables staff paused right now: never suggested or preselected, still there to pick (#14413). */
   pausedTableIds?: ReadonlySet<string>;
+  /** How long a party of this size seated at `start` stays; the standard lengths when not given. */
+  stayMinutes?: (start: Date, partySize: number) => number;
   /** Rejects on failure — the dialog owns showing it (architecture § Dialog contracts). */
   onConfirm: (data: WalkInRequest) => Promise<void>;
   onClose: () => void;
@@ -57,6 +59,7 @@ const PARTY_SIZE_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8];
 
 const NONE_PAUSED: ReadonlySet<string> = new Set();
 const NO_COMBINATIONS: readonly TableCombination[] = [];
+const standardStay = (_start: Date, partySize: number) => estimateDuration(partySize);
 
 /** The id of the first table or join that fits and has nothing paused. */
 function findBestPlace(
@@ -82,6 +85,7 @@ export function WalkInDialog({
   venueId,
   reservations,
   pausedTableIds = NONE_PAUSED,
+  stayMinutes = standardStay,
   onConfirm,
   onClose,
 }: WalkInDialogProps) {
@@ -100,7 +104,8 @@ export function WalkInDialog({
       suggestTables({
         tables,
         partySize: 2,
-        at: new Date(),
+        at: openedAt,
+        durationMinutes: stayMinutes(openedAt, 2),
         bookings,
         blockedTableIds: pausedTableIds,
         limit: 1,
@@ -173,11 +178,21 @@ export function WalkInDialog({
         tables,
         partySize,
         at: openedAt,
+        durationMinutes: stayMinutes(openedAt, partySize),
         bookings: suggestBookings,
         blockedTableIds: pausedTableIds,
         preference: { seatingPreference, preferredTableId: usualTableId },
       }),
-    [tables, partySize, openedAt, suggestBookings, pausedTableIds, seatingPreference, usualTableId]
+    [
+      tables,
+      partySize,
+      openedAt,
+      stayMinutes,
+      suggestBookings,
+      pausedTableIds,
+      seatingPreference,
+      usualTableId,
+    ]
   );
 
   const chosenPlace = places.find(({ id }) => id === chosen.id);
@@ -213,6 +228,7 @@ export function WalkInDialog({
         tables,
         partySize: size,
         at: openedAt,
+        durationMinutes: stayMinutes(openedAt, size),
         bookings: suggestBookings,
         blockedTableIds: pausedTableIds,
         preference: { seatingPreference, preferredTableId: usualTableId },
@@ -225,6 +241,7 @@ export function WalkInDialog({
       tables,
       combinations,
       openedAt,
+      stayMinutes,
       suggestBookings,
       pausedTableIds,
       seatingPreference,

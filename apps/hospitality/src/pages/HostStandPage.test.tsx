@@ -43,8 +43,9 @@ vi.mock("../hooks/usePresence.js", () => ({
   },
 }));
 
+const venue = vi.hoisted(() => ({ current: undefined as unknown }));
 vi.mock("../contexts/VenueContext.js", () => ({
-  useVenue: () => ({ selectedVenueId: "v1" }),
+  useVenue: () => ({ selectedVenueId: "v1", selectedVenue: venue.current }),
 }));
 const role = vi.hoisted(() => ({ isManager: true }));
 vi.mock("../hooks/useIsManager.js", () => ({ useIsHost: () => !role.isManager }));
@@ -1102,6 +1103,35 @@ describe("HostStandPage", () => {
       const strip = screen.getByTestId("suggested-tables");
       expect(strip).toHaveTextContent(/T4.*Booked table/);
       expect(strip).not.toHaveTextContent(/usual/i);
+    });
+
+    it("does not suggest a table booked again before the venue's stay ends (#15398)", () => {
+      // A party of 3 or 4 stays 120 minutes here, and T4 is booked again in 110.
+      venue.current = { id: "v1", settings: { defaultReservationDuration: 120 } };
+      try {
+        h.tables.mockReturnValue(ok([t6, t4, t2]));
+        h.waitlist.mockReturnValue(ok([maya]));
+        h.reservations.mockReturnValue({
+          ...ok([
+            {
+              id: "r1",
+              date: "2026-12-15",
+              startTime: new Date(Date.now() + 110 * 60_000).toISOString(),
+              endTime: new Date(Date.now() + 200 * 60_000).toISOString(),
+              partySize: 4,
+              status: "CONFIRMED",
+              guestName: "Grace",
+              tableId: "t4",
+            },
+          ]),
+          isFromCache: false,
+          lastSyncedAt: undefined,
+        });
+        renderPage();
+        expect(screen.getByTestId("canvas").dataset.suggested).toBe("1:t6");
+      } finally {
+        venue.current = undefined;
+      }
     });
 
     it("does not suggest a table staff paused (#14413)", () => {
