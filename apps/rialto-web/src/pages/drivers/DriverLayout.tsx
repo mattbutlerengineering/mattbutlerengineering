@@ -25,7 +25,7 @@ export function DriverLayout({ title, breadcrumbs, actions, children }: DriverLa
 
   return (
     <div className={styles.page}>
-      <header className={styles.header}>
+      <header className={styles.header} data-theme="dark">
         <div className={styles.atmosphere} />
         <div className={styles.grain} />
         <div className={styles.headerInner}>

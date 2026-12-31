@@ -155,6 +155,7 @@
       "daysAhead": "Días de anticipación",
       "noticeHours": "Aviso mínimo",
       "largestParty": "Grupo más grande en línea",
+      "bookingLength": "Duración de la reservación",
       "pacingCovers": "Límite de ritmo",
       "pacingMinutes": "Ventana de ritmo",
       "service": "Servicio",
@@ -397,13 +398,10 @@
       "intro": "Ya llenamos nuestros valores recomendados. Consérvalos o cámbialos.",
       "durationLabel": "Duración predeterminada de la reserva (minutos)",
       "defaultPlaceholder": "Predeterminado: {{value}}",
-      "durationHint": "Si lo dejas en blanco, se usan {{value}} minutos",
+      "durationHint": "Para un grupo de 3 o 4. Los grupos más pequeños tienen menos tiempo y los más grandes, más. Si lo dejas en blanco, se usan {{value}} minutos",
       "maxPartyHint": "Si lo dejas en blanco, se usan {{value}} invitados",
       "advanceHint": "Si lo dejas en blanco, los invitados pueden reservar cualquier fecha futura",
       "advanceNoLimit": "Sin límite",
-      "errors": {
-        "durationInvalid": "La duración debe ser un número positivo"
-      },
       "reset": "Restablecer los recomendados"
     },
     "floorPlan": {
@@ -4317,10 +4315,13 @@
       "largestParty": "Grupo más grande en línea",
       "partyDefault": "{{count}}",
       "largestPartyHint": "A los grupos más grandes se les muestra tu teléfono.",
+      "bookingLength": "Duración de la reservación (minutos)",
+      "bookingLengthHint": "Para un grupo de 3 o 4. Uno o dos clientes tienen 15 minutos menos y los grupos más grandes, más. Las duraciones propias de un servicio van primero.",
       "invalid": {
         "daysAhead": "Usa un número entero de días de 0 a 730.",
         "noticeHours": "Usa un número entero de horas de 0 a 720.",
         "largestParty": "Usa un número entero de 1 a 100.",
+        "bookingLength": "Usa un número entero de minutos de 15 a 480.",
         "pacingCovers": "Usa un número entero de cubiertos de 1 a 1000.",
         "pacingMinutes": "Usa un número entero de minutos de 5 a 240.",
         "pacingNeedsCap": "Define un límite para usar una ventana."

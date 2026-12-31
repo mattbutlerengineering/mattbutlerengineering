@@ -37,7 +37,7 @@
    nav as it scrolls away. */
 .floatingControls {
   position: absolute;
-  z-index: 1;
+  z-index: var(--rialto-z-local);
   top: calc(var(--rialto-space-3xl) + var(--rialto-space-md));
   inset-inline-start: var(--rialto-space-md);
   display: flex;
@@ -58,9 +58,9 @@
   color: var(--rialto-text-secondary);
   cursor: pointer;
   transition:
-    border-color 0.15s cubic-bezier(0.2, 0, 0, 1),
-    color 0.15s cubic-bezier(0.2, 0, 0, 1),
-    box-shadow 0.15s cubic-bezier(0.2, 0, 0, 1);
+    border-color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    box-shadow var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .controlButton:hover {
@@ -73,6 +73,7 @@
   height: var(--demo-controls-block-size);
   padding: 0 var(--rialto-space-xl) 0 var(--rialto-space-sm);
   appearance: none;
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- inline SVG data URI cannot resolve CSS custom properties */
   background: var(--rialto-surface-elevated)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239e9890' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
     no-repeat right var(--rialto-space-sm) center;
@@ -85,8 +86,8 @@
   font-size: var(--rialto-text-xs);
   cursor: pointer;
   transition:
-    border-color 0.15s cubic-bezier(0.2, 0, 0, 1),
-    color 0.15s cubic-bezier(0.2, 0, 0, 1);
+    border-color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    color var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .vibeSelect:hover {

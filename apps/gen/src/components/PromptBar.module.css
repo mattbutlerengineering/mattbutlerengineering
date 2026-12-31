@@ -37,9 +37,9 @@
   line-height: 1.5;
   outline: none;
   transition:
-    border-color 150ms var(--rialto-ease-precision),
-    background-color 150ms var(--rialto-ease-precision),
-    box-shadow 150ms var(--rialto-ease-precision);
+    border-color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    background-color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    box-shadow var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .input:focus {

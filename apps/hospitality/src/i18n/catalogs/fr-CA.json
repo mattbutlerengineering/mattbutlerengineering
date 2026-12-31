@@ -155,6 +155,7 @@
       "daysAhead": "Jours à l'avance",
       "noticeHours": "Préavis minimal",
       "largestParty": "Plus grand groupe en ligne",
+      "bookingLength": "Durée de la réservation",
       "pacingCovers": "Plafond de cadence",
       "pacingMinutes": "Fenêtre de cadence",
       "service": "Service",
@@ -397,13 +398,10 @@
       "intro": "Nos valeurs recommandées sont déjà remplies. Gardez-les ou modifiez-les.",
       "durationLabel": "Durée de réservation par défaut (minutes)",
       "defaultPlaceholder": "Par défaut : {{value}}",
-      "durationHint": "Si laissé vide, la valeur par défaut est de {{value}} minutes",
+      "durationHint": "Pour un groupe de 3 ou 4. Les petits groupes ont moins de temps, les plus grands en ont plus. Si laissé vide, la valeur par défaut est de {{value}} minutes",
       "maxPartyHint": "Si laissé vide, la valeur par défaut est de {{value}} convives",
       "advanceHint": "Si laissé vide, les clients peuvent réserver n’importe quelle date à venir",
       "advanceNoLimit": "Aucune limite",
-      "errors": {
-        "durationInvalid": "La durée doit être un nombre positif"
-      },
       "reset": "Rétablir les valeurs recommandées"
     },
     "floorPlan": {
@@ -4317,10 +4315,13 @@
       "largestParty": "Plus grand groupe en ligne",
       "partyDefault": "{{count}}",
       "largestPartyHint": "Les groupes plus grands voient votre numéro de téléphone.",
+      "bookingLength": "Durée de la réservation (minutes)",
+      "bookingLengthHint": "Pour un groupe de 3 ou 4. Une ou deux personnes ont 15 minutes de moins, les groupes plus grands ont plus de temps. Les durées propres à un service passent en premier.",
       "invalid": {
         "daysAhead": "Indiquez un nombre entier de jours entre 0 et 730.",
         "noticeHours": "Indiquez un nombre entier d’heures entre 0 et 720.",
         "largestParty": "Indiquez un nombre entier entre 1 et 100.",
+        "bookingLength": "Utilisez un nombre entier de minutes de 15 à 480.",
         "pacingCovers": "Utilisez un nombre entier de couverts de 1 à 1000.",
         "pacingMinutes": "Utilisez un nombre entier de minutes de 5 à 240.",
         "pacingNeedsCap": "Définissez une limite pour utiliser une plage."

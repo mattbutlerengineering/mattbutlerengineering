@@ -22,6 +22,7 @@ const FIELD_LABEL_KEYS = {
   daysAhead: "formChat.fields.daysAhead",
   noticeHours: "formChat.fields.noticeHours",
   largestParty: "formChat.fields.largestParty",
+  bookingLength: "formChat.fields.bookingLength",
   pacingCovers: "formChat.fields.pacingCovers",
   pacingMinutes: "formChat.fields.pacingMinutes",
   service: "formChat.fields.service",

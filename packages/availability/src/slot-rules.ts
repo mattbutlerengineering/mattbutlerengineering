@@ -6,12 +6,24 @@ import { partyFitsTable, type DurationRule, type VenueSettings } from "@mbe/type
  * the same way (ADR-030). Pure: the current instant is always an argument.
  */
 
-const DEFAULT_DURATION_RULES: DurationRule[] = [
-  { minPartySize: 1, maxPartySize: 2, durationMinutes: 75 },
-  { minPartySize: 3, maxPartySize: 4, durationMinutes: 90 },
-  { minPartySize: 5, maxPartySize: 6, durationMinutes: 105 },
-  { minPartySize: 7, maxPartySize: 10, durationMinutes: 120 },
-];
+/** What a party of 3 to 4 gets when the venue has not set its own booking length. */
+const DEFAULT_DURATION = 90; // minutes
+const MIN_DURATION = 15; // minutes
+
+/** The standard lengths, scaled around the venue's own `defaultReservationDuration` (#15398). */
+function standardDurationRules(settings?: EngineSettings | null): DurationRule[] {
+  const length = settings?.defaultReservationDuration || DEFAULT_DURATION;
+  return [
+    {
+      minPartySize: 1,
+      maxPartySize: 2,
+      durationMinutes: Math.max(MIN_DURATION, length - 15),
+    },
+    { minPartySize: 3, maxPartySize: 4, durationMinutes: length },
+    { minPartySize: 5, maxPartySize: 6, durationMinutes: length + 15 },
+    { minPartySize: 7, maxPartySize: 10, durationMinutes: length + 30 },
+  ];
+}
 
 export const DEFAULT_SLOT_INTERVAL = 15; // minutes
 
@@ -77,26 +89,37 @@ function passesThreshold(value: Date, threshold: DateThreshold): boolean {
   return "lt" in threshold ? value < threshold.lt : value > threshold.gt;
 }
 
-export function estimateDuration(partySize: number, settings?: EngineSettings | null): number {
-  // An empty array is treated as unset: reduce() below needs at least one rule.
-  const configured = settings?.durationRules;
-  const rules = configured && configured.length > 0 ? configured : DEFAULT_DURATION_RULES;
+/** The rule for this party size, or null when the rules have none. */
+function matchingRule(partySize: number, rules: readonly DurationRule[]): number | null {
   const rule = rules.find((r) => partySize >= r.minPartySize && partySize <= r.maxPartySize);
+  return rule?.durationMinutes ?? null;
+}
 
-  if (rule) return rule.durationMinutes;
+/** The largest rule, plus 15 minutes for every two guests past it. */
+function extendLargestRule(partySize: number, rules: readonly DurationRule[]): number {
+  const largest = rules.reduce((max, r) => (r.maxPartySize > max.maxPartySize ? r : max));
+  return largest.durationMinutes + Math.ceil((partySize - largest.maxPartySize) / 2) * 15;
+}
 
-  if (settings?.defaultReservationDuration) {
-    return settings.defaultReservationDuration;
-  }
+/**
+ * How long a party holds its table: the venue's own rule for that size, else the standard lengths
+ * around the venue's booking length.
+ */
+export function estimateDuration(partySize: number, settings?: EngineSettings | null): number {
+  const standardRules = standardDurationRules(settings);
+  const standard = () =>
+    matchingRule(partySize, standardRules) ?? extendLargestRule(partySize, standardRules);
 
-  const largestRule = rules.reduce((max, r) => (r.maxPartySize > max.maxPartySize ? r : max));
+  // An empty array is treated as unset.
+  const own = settings?.durationRules ?? [];
+  if (own.length === 0) return standard();
+  const matched = matchingRule(partySize, own);
+  if (matched !== null) return matched;
   // Below or between the venue's rules: the standard lengths, which cover every small party.
-  if (rules !== DEFAULT_DURATION_RULES && partySize < largestRule.maxPartySize) {
-    return estimateDuration(partySize);
-  }
-  const extraGuests = partySize - largestRule.maxPartySize;
-  const extraTime = Math.ceil(extraGuests / 2) * 15;
-  return largestRule.durationMinutes + extraTime;
+  if (partySize < Math.max(...own.map((r) => r.maxPartySize))) return standard();
+  // Larger than all of them: never less than a smaller party gets.
+  const extended = extendLargestRule(partySize, own);
+  return settings?.defaultReservationDuration ? Math.max(extended, standard()) : extended;
 }
 
 /**
@@ -115,7 +138,12 @@ export function estimateDurationForService(
   if (rules.length === 0 || !(covered || largerThanAll)) {
     return estimateDuration(partySize, settings);
   }
-  return estimateDuration(partySize, { ...settings, durationRules: [...rules] });
+  // The service's lengths come before the venue's own, for a party larger than all of them too.
+  return estimateDuration(partySize, {
+    ...settings,
+    durationRules: [...rules],
+    defaultReservationDuration: undefined,
+  });
 }
 
 export function filterSuitableTables<T extends TableFilter>(

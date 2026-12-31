@@ -9,7 +9,7 @@
   margin-bottom: var(--rialto-space-sm);
 }
 
-@media (max-width: 480px) {
+@media (max-width: 639px) {
   /* Heading size1 overflows a 360px viewport once the display font loads. */
   h1.heading {
     font-size: var(--rialto-text-3xl);

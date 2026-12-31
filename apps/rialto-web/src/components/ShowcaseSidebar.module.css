@@ -10,7 +10,7 @@
   border-inline-end: 1px solid var(--rialto-border);
   overflow: hidden;
   position: relative;
-  z-index: 1;
+  z-index: var(--rialto-z-local);
   flex-shrink: 0;
 }
 
@@ -31,7 +31,7 @@
   width: 100%;
   height: var(--rialto-input-sm-height);
   padding-inline: var(--rialto-space-sm);
-  padding-inline-start: 36px;
+  padding-inline-start: calc(var(--rialto-space-xl) + var(--rialto-space-2xs));
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-sm);
   line-height: var(--rialto-leading-normal);
@@ -41,8 +41,8 @@
   border-radius: var(--rialto-radius-default);
   outline: none;
   transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
+    border-color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    box-shadow var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .searchInput::placeholder {
@@ -116,8 +116,8 @@
   color: var(--rialto-text-tertiary);
   cursor: pointer;
   transition:
-    color 0.15s ease,
-    background-color 0.15s ease;
+    color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    background-color var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .clearButton:hover {
@@ -162,7 +162,7 @@
   border: none;
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--rialto-duration-standard) var(--rialto-ease-precision);
   text-align: start;
 }
 
@@ -175,7 +175,7 @@
   box-shadow: var(--rialto-shadow-focus);
   border-radius: var(--rialto-radius-sharp);
   position: relative;
-  z-index: 1;
+  z-index: var(--rialto-z-local);
 }
 
 /* ── Chevron ─────────────────────────────────── */
@@ -185,7 +185,7 @@
   align-items: center;
   flex-shrink: 0;
   color: var(--rialto-text-tertiary);
-  transition: transform 0.2s ease;
+  transition: transform var(--rialto-duration-slow) var(--rialto-ease-precision);
 }
 
 .chevronExpanded {
@@ -233,8 +233,8 @@
 
 .navLink {
   display: block;
-  padding: 6px var(--rialto-space-sm);
-  padding-inline-start: 36px;
+  padding: calc(var(--rialto-space-2xs) * 1.5) var(--rialto-space-sm);
+  padding-inline-start: calc(var(--rialto-space-xl) + var(--rialto-space-2xs));
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-sm);
   line-height: var(--rialto-leading-normal);
@@ -247,9 +247,9 @@
   cursor: pointer;
   border-inline-start: 2px solid transparent;
   transition:
-    color 0.15s ease,
-    background-color 0.15s ease,
-    border-color 0.15s ease;
+    color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    background-color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    border-color var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .navLink:hover {
@@ -262,7 +262,7 @@
   box-shadow: var(--rialto-shadow-focus);
   border-radius: var(--rialto-radius-sharp);
   position: relative;
-  z-index: 1;
+  z-index: var(--rialto-z-local);
 }
 
 /* ── Coming soon state ──────────────────────── */
@@ -315,14 +315,14 @@
 
 .comingSoonBadge {
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--rialto-tracking-wide);
   text-transform: uppercase;
   color: var(--rialto-text-tertiary);
   background: var(--rialto-surface-matte);
   border-radius: var(--rialto-radius-sharp);
-  padding: 1px 5px;
+  padding: 1px var(--rialto-space-2xs);
   line-height: 1.6;
   pointer-events: none;
 }
@@ -351,16 +351,16 @@
     position: fixed;
     inset-block-start: 0;
     inset-inline-start: 0;
-    z-index: 200;
+    z-index: var(--rialto-z-toast);
     width: 280px;
     max-width: 80vw;
     height: 100dvh;
     /* The sticky header paints above this drawer. Keep the filter and the
        close control below that bar instead of underneath it. */
     padding-block-start: var(--rialto-space-3xl);
-    box-shadow: var(--rialto-shadow-lg, 0 8px 24px rgba(0, 0, 0, 0.2));
+    box-shadow: var(--rialto-shadow-lg);
     transform: translateX(-100%);
-    transition: transform 0.25s var(--rialto-ease-precision);
+    transition: transform var(--rialto-duration-slow) var(--rialto-ease-precision);
   }
 
   .mobileClose {
@@ -376,7 +376,7 @@
     display: block;
     position: fixed;
     inset: 0;
-    z-index: 199;
-    background: rgba(0, 0, 0, 0.4);
+    z-index: calc(var(--rialto-z-toast) - 1);
+    background: var(--rialto-overlay);
   }
 }

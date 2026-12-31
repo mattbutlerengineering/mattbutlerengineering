@@ -5,6 +5,7 @@ import { useTableCombinations } from "../hooks/useTableCombinations.js";
 import { placeOfTable, type SeatingPlace } from "../utils/seating.js";
 import { useTranslation } from "react-i18next";
 import type { PresenceMarker, Reservation, Table, TableStatus, WaitlistEntry } from "@mbe/types";
+import { stayMinutesAt } from "../utils/stay-minutes.js";
 import { suggestTables } from "@mbe/availability";
 import {
   Button,
@@ -598,6 +599,11 @@ export function HostStandPage() {
       tables: planTables,
       partySize,
       at: now,
+      durationMinutes: stayMinutesAt(
+        { config: tonight.config, settings: selectedVenue?.settings, timeZone: fmt.timeZone },
+        now,
+        partySize
+      ),
       bookings,
       blockedTableIds: pausedTableIds,
       preference:
@@ -608,7 +614,16 @@ export function HostStandPage() {
             }
           : undefined,
     });
-  }, [activeParty, planTables, reservations.data, now, pausedTableIds]);
+  }, [
+    activeParty,
+    planTables,
+    reservations.data,
+    now,
+    pausedTableIds,
+    tonight.config,
+    selectedVenue?.settings,
+    fmt.timeZone,
+  ]);
 
   const floorPlanSuggestions = useMemo(
     () =>

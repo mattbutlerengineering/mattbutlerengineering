@@ -207,23 +207,23 @@ describe("AcmmPage", () => {
     const css = readFileSync(join(__dirname, "AcmmPage.module.css"), "utf8");
     const containerRule = css.match(/\.container\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(containerRule).toMatch(/max-width:\s*56rem/);
-    expect(containerRule).toMatch(/padding:\s*2rem\s+1rem/);
+    expect(containerRule).toMatch(/padding:\s*var\(--rialto-space-xl\)\s+var\(--rialto-space-md\)/);
 
     const headerRule = css.match(/\.header\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(headerRule).toMatch(/text-align:\s*center/);
-    expect(headerRule).toMatch(/margin-bottom:\s*2\.5rem/);
+    expect(headerRule).toMatch(/margin-bottom:\s*var\(--rialto-space-2xl\)/);
 
     const h1Rule = css.match(/\.container\s+h1\s*\{([^}]*)\}/)?.[1] ?? "";
-    expect(h1Rule).toMatch(/font-size:\s*1\.75rem/);
+    expect(h1Rule).toMatch(/font-size:\s*var\(--rialto-text-xl\)/);
 
     const levelNumberRule = css.match(/\.levelNumber\s*\{([^}]*)\}/)?.[1] ?? "";
-    expect(levelNumberRule).toMatch(/font-size:\s*3rem/);
-    expect(levelNumberRule).toMatch(/font-weight:\s*800/);
+    expect(levelNumberRule).toMatch(/font-size:\s*var\(--rialto-text-3xl\)/);
+    expect(levelNumberRule).toMatch(/font-weight:\s*var\(--rialto-weight-medium\)/);
     expect(levelNumberRule).toMatch(/color:\s*var\(--rialto-accent\)/);
 
     const wsNameRule = css.match(/\.wsName\s*\{([^}]*)\}/)?.[1] ?? "";
-    expect(wsNameRule).toMatch(/font-size:\s*1\.25rem/);
-    expect(wsNameRule).toMatch(/font-weight:\s*600/);
+    expect(wsNameRule).toMatch(/font-size:\s*var\(--rialto-text-md\)/);
+    expect(wsNameRule).toMatch(/font-weight:\s*var\(--rialto-weight-medium\)/);
   });
 
   it("shows criteria met/total and coverage percent", async () => {

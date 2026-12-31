@@ -148,7 +148,7 @@
   gap: var(--rialto-space-xs);
 }
 
-@media (max-width: 40rem) {
+@media (max-width: 639px) {
   .policyRow {
     grid-template-columns: 1fr;
   }

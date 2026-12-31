@@ -7,7 +7,7 @@
   max-width: 60rem;
 }
 
-@media (max-width: 48rem) {
+@media (max-width: 767px) {
   .flow {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -27,7 +27,7 @@
   top: var(--rialto-space-xl);
 }
 
-@media (max-width: 48rem) {
+@media (max-width: 767px) {
   .rail {
     position: static;
   }

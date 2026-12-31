@@ -1,12 +1,12 @@
 .container {
   max-width: 56rem;
   margin: 0 auto;
-  padding: 2rem 1rem;
+  padding: var(--rialto-space-xl) var(--rialto-space-md);
 }
 
 .header {
   text-align: center;
-  margin-bottom: 2.5rem;
+  margin-bottom: var(--rialto-space-2xl);
 }
 
 /* Heading defaults to the display scale (~4.3rem) sized for hero sections;
@@ -16,18 +16,18 @@
    so the loading/error states, which render the same heading without the
    .header wrapper, are covered too. */
 .container h1 {
-  font-size: 1.75rem;
-  margin-bottom: 0.5rem;
+  font-size: var(--rialto-text-xl);
+  margin-bottom: var(--rialto-space-xs);
 }
 
 .subtitle {
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--rialto-space-xs);
   color: var(--rialto-text-secondary);
 }
 
 .meta {
   margin-top: var(--rialto-space-xs);
-  font-size: 0.875rem;
+  font-size: var(--rialto-text-sm);
   color: var(--rialto-text-secondary);
 }
 
@@ -39,7 +39,7 @@
 .error {
   color: var(--rialto-error);
   text-align: center;
-  margin-top: 2rem;
+  margin-top: var(--rialto-space-xl);
 }
 
 .loading {
@@ -72,13 +72,13 @@
 .levelDisplay {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--rialto-space-md);
   min-width: 0;
 }
 
 .levelDisplay .levelNumber {
-  font-size: 3rem;
-  font-weight: 800;
+  font-size: var(--rialto-text-3xl);
+  font-weight: var(--rialto-weight-medium);
   line-height: 1;
   color: var(--rialto-accent);
   flex-shrink: 0;
@@ -89,15 +89,15 @@
 }
 
 .levelDisplay .wsName {
-  font-size: 1.25rem;
-  font-weight: 600;
+  font-size: var(--rialto-text-md);
+  font-weight: var(--rialto-weight-medium);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .levelDisplay .wsLevel {
-  font-size: 0.875rem;
+  font-size: var(--rialto-text-sm);
   color: var(--rialto-text-secondary);
 }
 
@@ -125,7 +125,7 @@
   height: 100%;
   background: var(--rialto-accent);
   border-radius: var(--rialto-radius-round);
-  transition: width 0.3s ease;
+  transition: width var(--rialto-duration-slow) var(--rialto-ease-precision);
 }
 
 .wsDetails {
@@ -146,7 +146,7 @@
   font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--rialto-tracking-wide);
   color: var(--rialto-text-tertiary);
 }
 
@@ -171,7 +171,7 @@
   font-size: var(--rialto-text-xs);
   font-family: var(--rialto-font-mono);
   color: var(--rialto-text-secondary);
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .criteriaList {

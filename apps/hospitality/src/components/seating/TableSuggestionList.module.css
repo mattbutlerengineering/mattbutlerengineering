@@ -28,7 +28,7 @@
   min-height: 2.25rem;
   white-space: normal;
   overflow-wrap: anywhere;
-  text-align: left;
+  text-align: start;
 }
 
 .optionText {

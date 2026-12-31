@@ -181,6 +181,7 @@ describe("BookingRulesRoute", () => {
           maxAdvanceBooking: 60,
           minAdvanceBooking: null,
           maxPartySize: null,
+          defaultReservationDuration: null,
         },
       },
     });
@@ -208,6 +209,7 @@ describe("BookingRulesRoute", () => {
           maxAdvanceBooking: 30,
           minAdvanceBooking: null,
           maxPartySize: null,
+          defaultReservationDuration: null,
         },
       },
     });

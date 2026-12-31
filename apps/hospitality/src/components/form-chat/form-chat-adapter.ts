@@ -47,7 +47,14 @@ export const FORM_PATCH_FIELDS: Readonly<Record<FormId, readonly string[]>> = {
     "seatingPreference",
   ],
   guest: ["name", "email", "phone", "notes", "tags", "dietaryRestrictions"],
-  bookingRules: ["daysAhead", "noticeHours", "largestParty", "pacingCovers", "pacingMinutes"],
+  bookingRules: [
+    "daysAhead",
+    "noticeHours",
+    "largestParty",
+    "bookingLength",
+    "pacingCovers",
+    "pacingMinutes",
+  ],
   regularHours: ["service", "opens", "lastSeating", "closes", "days"],
   seasonalHours: [
     "service",
