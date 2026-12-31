@@ -47,7 +47,8 @@ describe("PROJECTS", () => {
     const hospitality = PROJECTS.find((p) => p.title === "Hospitality Platform");
     expect(hospitality).toBeDefined();
     expect(hospitality!.stack).toContain("Auth0");
-    expect(hospitality!.stack).toContain("PWA");
+    // Hospitality ships no manifest and no service worker (#15544).
+    expect(hospitality!.stack).not.toContain("PWA");
     expect(hospitality!.href).toBe("/hospitality/?ref=marketing");
   });
 
