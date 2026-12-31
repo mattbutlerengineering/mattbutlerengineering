@@ -3,6 +3,7 @@ import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-
 // "/pure" does not inject js.stripe.com on import; only loadStripe() does, at the payment step.
 import { loadStripe } from "@stripe/stripe-js/pure";
 import type { Stripe, StripeElementsOptions } from "@stripe/stripe-js";
+import { ApiClientError } from "@mbe/api-client";
 import type { createApiClient } from "@mbe/api-client";
 import { Button, Alert, Text } from "@mattbutlerengineering/rialto";
 import type { EffectiveDepositPolicy } from "./effectiveDepositPolicy";
@@ -74,6 +75,8 @@ export interface PaymentStepProps {
   finalizing?: boolean;
   /** Why confirming after payment failed, shown beside the payment form. */
   finalizeError?: string | null;
+  /** The hold already has a deposit, perhaps authorised before a reload (#15455). */
+  onDepositExists?: () => void;
 }
 
 interface PaymentFormProps {
@@ -244,6 +247,7 @@ export function PaymentStep({
   onCancel,
   finalizing = false,
   finalizeError = null,
+  onDepositExists,
 }: PaymentStepProps) {
   const [containerEl, setContainerEl] = useState<HTMLDivElement | null>(null);
   const [fetchState, setFetchState] = useState<{
@@ -279,7 +283,9 @@ export function PaymentStep({
   const onIntentCreatedRef = useRef(onIntentCreated);
   const onHoldExtendedRef = useRef(onHoldExtended);
   const guestRef = useRef(guest);
+  const onDepositExistsRef = useRef(onDepositExists);
   useEffect(() => {
+    onDepositExistsRef.current = onDepositExists;
     onIntentCreatedRef.current = onIntentCreated;
     onHoldExtendedRef.current = onHoldExtended;
     guestRef.current = guest;
@@ -328,6 +334,7 @@ export function PaymentStep({
           inFlightRef.current = null;
         }
         if (cancelled) return;
+        if (err instanceof ApiClientError && err.statusCode === 409) onDepositExistsRef.current?.();
         setFetchState({ key: requestKey, failure: { source: "deposit", error: err } });
       });
 
