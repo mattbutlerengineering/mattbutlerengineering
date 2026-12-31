@@ -156,6 +156,42 @@ describe("TimeUpgradeStatusBar (#13124)", () => {
     expect(screen.getByTestId("time-upgrade-status-bar")).toHaveTextContent("0 moved");
   });
 
+  it("shows while time upgrades are off only if something is left to see", () => {
+    mocks.settings = { ...mocks.settings!, timeUpgradeMode: "DISABLED", activeAuthorizations: 0 };
+    const { unmount } = renderBar();
+    expect(screen.queryByTestId("time-upgrade-status-bar")).toBeNull();
+    unmount();
+
+    mocks.settings = { ...mocks.settings!, failedNotifications: 1 };
+    const failed = renderBar();
+    expect(screen.getByTestId("time-upgrade-status-bar")).toBeInTheDocument();
+    failed.unmount();
+
+    mocks.settings = { ...mocks.settings!, failedNotifications: 0 };
+    mocks.changesError = new Error("down");
+    const unread = renderBar();
+    expect(screen.getByTestId("time-upgrade-status-bar")).toBeInTheDocument();
+    unread.unmount();
+
+    mocks.changesError = null;
+    mocks.changes = [{ authorizationId: "auth-1", status: "CONSUMED", consistent: true }];
+    renderBar();
+    expect(screen.getByTestId("time-upgrade-status-bar")).toHaveTextContent("1 moved");
+  });
+
+  it("stays, with focus on its other button, after a pause leaves nothing to see", async () => {
+    const user = userEvent.setup();
+    mocks.settings = { ...mocks.settings!, activeAuthorizations: 0 };
+    mocks.mutateAsync.mockImplementationOnce(async () => {
+      mocks.settings = { ...mocks.settings!, timeUpgradeMode: "DISABLED" };
+    });
+    renderBar();
+    await user.click(screen.getByTestId("timeline-time-upgrade-pause"));
+
+    await waitFor(() => expect(screen.getByTestId("time-upgrade-changes-trigger")).toHaveFocus());
+    expect(screen.queryByTestId("timeline-time-upgrade-pause")).toBeNull();
+  });
+
   it("opens drawer showing empty state when no changes exist", async () => {
     const user = userEvent.setup();
     renderBar();

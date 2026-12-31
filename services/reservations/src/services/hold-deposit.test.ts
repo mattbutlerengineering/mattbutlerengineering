@@ -134,6 +134,27 @@ describe("createHoldDepositVoider", () => {
     expect(payments.cancelPaymentIntent).not.toHaveBeenCalled();
   });
 
+  it("treats a payment as released when Stripe has lost it, but not when Stripe cannot say", async () => {
+    deposits.getByHoldId.mockResolvedValue(deposit({ status: "refunded" }));
+    deposits.getById.mockResolvedValue(deposit({ status: "refunded" }));
+    const sweep = () => voider.onHoldsExpiring([{ id: "hold-1", venueId: "venue-1" }]);
+    const stripeError = (code: string) =>
+      new StripeOperationError({ code }, "StripeInvalidRequestError", false);
+
+    payments.retrievePaymentIntent.mockRejectedValueOnce(stripeError("lock_timeout"));
+    expect(await sweep()).toEqual([]);
+
+    // The cancel is refused and the payment is still there.
+    payments.retrievePaymentIntent.mockResolvedValue({ status: "requires_capture" });
+    payments.cancelPaymentIntent.mockRejectedValueOnce(
+      stripeError("payment_intent_unexpected_state")
+    );
+    expect(await sweep()).toEqual([]);
+
+    payments.retrievePaymentIntent.mockRejectedValueOnce(stripeError("resource_missing"));
+    expect(await sweep()).toEqual(["hold-1"]);
+  });
+
   it("does nothing for an expiring hold that has no deposit", async () => {
     deposits.getByHoldId.mockResolvedValueOnce(null);
 

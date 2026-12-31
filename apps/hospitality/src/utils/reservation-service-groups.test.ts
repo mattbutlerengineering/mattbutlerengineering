@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Reservation } from "@mbe/types";
-import { activeCovers, groupForService } from "./reservation-service-groups.js";
+import { dayTotals, groupForService } from "./reservation-service-groups.js";
 
 function res(id: string, startTime: string, overrides: Partial<Reservation> = {}): Reservation {
   return {
@@ -86,16 +86,16 @@ describe("groupForService", () => {
   });
 });
 
-describe("activeCovers", () => {
-  it("adds up the guests still expected or already dined, never cancelled or no-show parties", () => {
+describe("dayTotals", () => {
+  it("counts the parties and guests still expected or already dined, never cancelled or no-show", () => {
     expect(
-      activeCovers([
+      dayTotals([
         res("a", "2026-06-15T18:00:00Z", { partySize: 4 }),
         res("b", "2026-06-15T18:00:00Z", { partySize: 3, status: "PENDING" }),
         res("c", "2026-06-15T18:00:00Z", { partySize: 2, status: "COMPLETED" }),
         res("d", "2026-06-15T18:00:00Z", { partySize: 6, status: "CANCELLED" }),
         res("e", "2026-06-15T18:00:00Z", { partySize: 5, status: "NO_SHOW" }),
       ])
-    ).toBe(9);
+    ).toEqual({ bookings: 3, covers: 9 });
   });
 });

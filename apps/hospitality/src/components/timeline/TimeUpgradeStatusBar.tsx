@@ -13,6 +13,7 @@ import {
 } from "@mattbutlerengineering/rialto";
 import type { Reservation, Table, TimeUpgradeChangeSummary, TimeUpgradeMode } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { UNLESS_COVERED, useFocusAfter } from "../../hooks/useFocusAfter.js";
 import { useSSEEventListener } from "../../hooks/useSSESync.js";
 import {
   TIME_UPGRADE_CHANGES_QUERY_KEY,
@@ -89,6 +90,9 @@ export function TimeUpgradeStatusBar({
     venueId: string;
     message: string;
   } | null>(null);
+  // A pause takes its own button away, so the bar stays to hold the focus.
+  const [pausedVenueId, setPausedVenueId] = useState<string | null>(null);
+  const { focusAfter } = useFocusAfter();
   const pauseError = pauseErrorState?.venueId === venueId ? pauseErrorState.message : null;
 
   const settingsQuery = useVenueTimeUpgradeSettings({ venueId });
@@ -129,14 +133,25 @@ export function TimeUpgradeStatusBar({
 
   const settings = settingsQuery.data;
   const changes = changesQuery.data ?? [];
+  const nothingToSee =
+    settings.timeUpgradeMode === "DISABLED" &&
+    pausedVenueId !== venueId &&
+    !changesQuery.error &&
+    changes.length === 0 &&
+    settings.activeAuthorizations + settings.pendingNotifications + settings.failedNotifications ===
+      0;
+  if (nothingToSee) return null;
+
   const movedCount = changes.filter((c) => c.status === "CONSUMED").length;
   const inconsistentCount = changes.filter((c) => !c.consistent).length;
 
   const handlePause = async () => {
     setPauseErrorState(null);
+    setPausedVenueId(venueId);
     try {
       await setModeMutation.mutateAsync({ venueId, mode: "DISABLED" });
       toast({ title: t("timeUpgrades.settings.pausedToast"), variant: "success" });
+      focusAfter({ kind: "testId", testId: "time-upgrade-changes-trigger" }, UNLESS_COVERED);
     } catch (err) {
       setPauseErrorState({ venueId, message: describeApiError(err).detail });
     }

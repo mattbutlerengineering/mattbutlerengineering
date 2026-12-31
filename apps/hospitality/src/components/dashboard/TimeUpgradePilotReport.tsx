@@ -84,6 +84,7 @@ export function TimeUpgradePilotReport({ venueId, date, locale }: TimeUpgradePil
     report.directFills === 0 &&
     report.subsequentReservations === 0 &&
     report.completedCovers.total === 0;
+  if (isEmpty && report.timeUpgradeMode === "DISABLED") return null;
 
   return (
     <section

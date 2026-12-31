@@ -44,7 +44,7 @@ import { PageHeader } from "../components/PageHeader";
 import { deviceDate } from "../utils/service-day.js";
 import { ChipBeside } from "../resource-identity/ChipBeside.js";
 import { identityProps } from "../resource-identity/identity-props.js";
-import { activeCovers, groupForService } from "../utils/reservation-service-groups.js";
+import { dayTotals, groupForService } from "../utils/reservation-service-groups.js";
 import styles from "./ReservationsPage.module.css";
 
 /* ── URL filter schema ──────────────────────── */
@@ -268,7 +268,7 @@ export function ReservationsPage() {
     () => [...groups.hours.flatMap((hour) => hour.reservations), ...groups.inactive],
     [groups]
   );
-  const covers = useMemo(() => activeCovers(data ?? []), [data]);
+  const covers = useMemo(() => dayTotals(data ?? []).covers, [data]);
   // The status menu carries each status's count, so a phone (which drops the three status
   // cards) still sees where the night's parties are before it filters.
   const statusCounts = useMemo(() => {

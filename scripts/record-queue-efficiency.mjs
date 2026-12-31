@@ -18,7 +18,7 @@ import { dirname } from "node:path";
 import { createGhClient } from "@mbe/gh-client";
 import { collectQueueEfficiency, readMergedAiPrsPaged } from "./collect-queue-efficiency.mjs";
 import { buildQueueEfficiencyProcessEntry } from "./optimize-implement-queue.mjs";
-import { resolvePath } from "./metrics-store.mjs";
+import { read, resolvePath } from "./metrics-store.mjs";
 
 /**
  * The 343-PR `pr list` search measured ~20s, over gh-client's 15s default
@@ -98,7 +98,8 @@ function collectWithRetry(collect, sleep) {
 export function recordQueueEfficiency({
   now = new Date(),
   readPrs = () => readMergedAiPrsPaged(createGhClient({ timeoutMs: LIST_TIMEOUT_MS }), now),
-  collect = () => collectQueueEfficiency(readPrs, undefined, now),
+  collect = () =>
+    collectQueueEfficiency(readPrs, undefined, now, undefined, () => read("process-metrics")),
   sleep = blockingSleep,
 } = {}) {
   return buildQueueEfficiencyProcessEntry(

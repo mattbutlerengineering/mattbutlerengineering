@@ -31,13 +31,16 @@ function isAlreadySettledSetupIntentError(err: unknown): boolean {
   );
 }
 
+const isMissingFromStripe = (err: unknown): boolean =>
+  err instanceof StripeOperationError && err.code === "resource_missing";
+
 async function isAlreadyCanceledPaymentIntentError(
   err: unknown,
   paymentIntentId: string,
   payments: HoldDepositVoiderDeps["payments"]
 ): Promise<boolean> {
+  if (isMissingFromStripe(err)) return true;
   if (!(err instanceof StripeOperationError)) return false;
-  if (err.code === "resource_missing") return true;
   if (err.code !== "payment_intent_unexpected_state" || !payments.retrievePaymentIntent) {
     return false;
   }
@@ -83,7 +86,16 @@ export function createHoldDepositVoider(deps: HoldDepositVoiderDeps): HoldDeposi
     if (deposit.status === "refunded" && deposit.stripePaymentIntentId) {
       // refund() marks the row before Stripe answers, and puts it back if Stripe refuses. The caller
       // may delete the hold next, which hides the row from that, so ask Stripe itself (#15308).
-      const intent = await deps.payments.retrievePaymentIntent?.(deposit.stripePaymentIntentId);
+      const intent = await deps.payments
+        .retrievePaymentIntent?.(deposit.stripePaymentIntentId)
+        .catch((err: unknown) => {
+          if (!isMissingFromStripe(err)) throw err;
+          deps.logger.warn(
+            { err, depositId, paymentIntentId: deposit.stripePaymentIntentId },
+            "refunded hold payment intent missing in Stripe during void"
+          );
+          return null;
+        });
       if (intent?.status === "requires_capture") {
         await cancelIntent(depositId, deposit.stripePaymentIntentId);
       }
