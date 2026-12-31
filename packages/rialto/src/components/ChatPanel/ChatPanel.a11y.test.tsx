@@ -37,6 +37,13 @@ const rule = (selector: string) =>
   new RegExp(`(?:^|\\n)\\${selector} \\{([^}]*)\\}`).exec(css)?.[1] ?? "";
 
 describe("ChatPanel accessibility (#11442)", () => {
+  it("gives every toolbar button a 44px touch height (#15335)", () => {
+    expect(css).toMatch(/@media \(pointer: coarse\) \{\s*\.newChat \{\s*min-block-size: 44px;/);
+    for (const button of ["toolbarButton", "incognitoToggle"]) {
+      expect(css).toMatch(new RegExp(`\\.${button}[^{}]*\\{\\s*composes: newChat;`));
+    }
+  });
+
   it.each([".confirmButton", ".sendButton"])(
     "%s puts the on-accent text token on the accent fill",
     (selector) => {

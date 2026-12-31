@@ -47,12 +47,13 @@ export const RESPONSIVE_PROBE = () => {
     .slice(0, 8)
     .map(label);
 
+  // Links count: a page whose only controls are links (a menu, an expired hold) was still measured.
+  const interactive = all.filter((el) =>
+    el.matches("button, a[href], [role=button], input:not([type=hidden]), select, [role=tab]")
+  );
   const small = vw <= 1024;
   const tapTargets = small
-    ? all
-        .filter((el) =>
-          el.matches("button, a[href], [role=button], input:not([type=hidden]), select, [role=tab]")
-        )
+    ? interactive
         .filter((el) => {
           const r = el.getBoundingClientRect();
           // Text links and buttons may be narrow; only icon-only controls need 44px across.
@@ -85,9 +86,11 @@ export const RESPONSIVE_PROBE = () => {
     .filter(({ r }) => r.height >= 20);
   const uneven: string[] = [];
   const used = new Set<Element>();
-  for (const a of controls) {
+  // Absolutely placed controls (tables drawn to scale on a floor plan) are not laid out in rows.
+  const inFlow = controls.filter(({ el }) => getComputedStyle(el).position !== "absolute");
+  for (const a of inFlow) {
     if (used.has(a.el)) continue;
-    const row = controls.filter(
+    const row = inFlow.filter(
       (b) => b.row === a.row && Math.abs(b.r.top + b.r.height / 2 - (a.r.top + a.r.height / 2)) < 6
     );
     row.forEach((b) => used.add(b.el));
@@ -136,5 +139,6 @@ export const RESPONSIVE_PROBE = () => {
     uneven: uneven.slice(0, 10),
     smallText,
     controlHeights,
+    interactiveCount: interactive.length,
   };
 };

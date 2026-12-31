@@ -7,6 +7,15 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+describe("Steps text sizes", () => {
+  it("takes every size from the type scale, so a surface can raise its smallest text (#15335)", () => {
+    const css = readFileSync(path.join(__dirname, "Steps.module.css"), "utf8");
+    const sizes = [...css.matchAll(/font-size:\s*([^;]+);/g)].map((m) => m[1]);
+    expect(sizes.length).toBeGreaterThan(0);
+    expect(sizes.filter((size) => !size?.startsWith("var(--rialto-text-"))).toEqual([]);
+  });
+});
+
 describe("Steps label collision", () => {
   const css = readFileSync(path.join(__dirname, "Steps.module.css"), "utf8");
 

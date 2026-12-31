@@ -128,3 +128,11 @@
   color: var(--rialto-text-primary);
   text-decoration: underline;
 }
+
+@media (pointer: coarse) {
+  .menuLink {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+}
