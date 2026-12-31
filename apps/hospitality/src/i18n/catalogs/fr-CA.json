@@ -115,7 +115,7 @@
         "description": "Indiquez le nom de l'horaire, la plage de dates et les heures du service."
       },
       "specialDates": {
-        "title": "Réglage des dates spéciales?",
+        "title": "Réglage des exceptions de date?",
         "description": "Indiquez les dates à fermer et tout message à partager avec les clients."
       },
       "closeVenue": {
@@ -669,7 +669,7 @@
       "settings": "Paramètres",
       "terminology": "Terminologie",
       "help": "Aide",
-      "admin": "Administration",
+      "admin": "Utilisateurs",
       "dashboard": "Tableau de bord",
       "group": "Tous les établissements",
       "hours": "Disponibilité",
@@ -743,7 +743,7 @@
       "applied_other": "{{count}} changements appliqués"
     },
     "list": {
-      "title": "Plan de salle",
+      "title": "Plans de salle",
       "description": "Concevez et gérez l'agencement de votre établissement",
       "newButton": "Nouveau plan de salle",
       "createButton": "Ajouter un plan de salle",
@@ -772,7 +772,7 @@
       "loading": "Chargement",
       "notFound": "Plan de salle introuvable",
       "notLoaded": "Le plan de salle n'est pas chargé",
-      "backToList": "Retour au plan de salle",
+      "backToList": "Retour aux plans de salle",
       "active": "Actif",
       "setActive": "Définir comme actif",
       "addTable": "+ Ajouter une table",
@@ -1058,7 +1058,7 @@
     "winBackUnconfirmedDetail": "Elle a pu atteindre le client, ou non. Si c’est le cas, un nouvel envoi est bloqué pendant une semaine.",
     "actions": {
       "walkIn": "Sans réservation",
-      "floorPlan": "Voir le plan de salle",
+      "floorPlan": "Voir les plans de salle",
       "guestLookup": "Chercher un client",
       "bookingWidget": "Widget de réservation",
       "activityLog": "Voir le journal d’activité"
@@ -1198,7 +1198,7 @@
       "retry": "Réessayer",
       "noTablesHeading": "Aucune table pour l'instant.",
       "noTablesDescription": "Configurez un plan de salle et la grille se remplira.",
-      "floorPlans": "Plan de salle",
+      "floorPlans": "Plans de salle",
       "detailsTitle": "Détails de la réservation",
       "closeDetails": "Fermer les détails de la réservation",
       "loadBanner": "Impossible de charger les réservations de ce soir.",
@@ -1933,7 +1933,7 @@
       "message": "Liste d’attente fermée ce soir.",
       "withNote": "Liste d’attente fermée ce soir : {{note}}",
       "reopen": "Rouvrir la liste d’attente",
-      "manage": "Gérer cette fermeture dans Disponibilités, Dates spéciales",
+      "manage": "Gérer cette fermeture dans Disponibilités, Exceptions de date",
       "reopening": "Réouverture…",
       "reopened": "Liste d’attente rouverte.",
       "reopenError": "Impossible de rouvrir la liste d’attente.",
@@ -3234,7 +3234,7 @@
     }
   },
   "availabilitySpecial": {
-    "tab": "Dates spéciales",
+    "tab": "Exceptions de date",
     "kind": {
       "closure": "Fermé",
       "sectionClosed": "{{section}} fermée",
@@ -3321,7 +3321,7 @@
       "date": "Date"
     },
     "add": {
-      "maybeSaved": "Impossible de confirmer cet enregistrement. Il a peut-être été appliqué et des réservations annulées. Enregistrez de nouveau sans modification pour voir ce qui s'est passé, ou consultez les dates spéciales."
+      "maybeSaved": "Impossible de confirmer cet enregistrement. Il a peut-être été appliqué et des réservations annulées. Enregistrez de nouveau sans modification pour voir ce qui s'est passé, ou consultez les exceptions de date."
     },
     "holidays": {
       "heading": "Jours fériés à venir",
@@ -3344,7 +3344,7 @@
         "closed": "Fermé",
         "openAsUsual": "Heures habituelles",
         "specialHours": "Horaire spécial",
-        "other": "Dates spéciales"
+        "other": "Exceptions de date"
       },
       "change": "Modifier",
       "changeName": "Modifier {{name}}, {{date}}",
@@ -3786,7 +3786,7 @@
         "title": "Modifier la fermeture",
         "save": "Enregistrer les modifications",
         "toast": "Fermeture du {{date}} modifiée",
-        "gone": "Cette fermeture a été retirée. Fermez cette fenêtre et consultez l'onglet des dates spéciales.",
+        "gone": "Cette fermeture a été retirée. Fermez cette fenêtre et consultez l'onglet des exceptions de date.",
         "changed": "Quelqu'un a modifié cette fermeture pendant que vous l'aviez ouverte. Fermez cette fenêtre et rouvrez-la pour voir sa modification.",
         "givenBackIntro": "Cette modification rouvre des dates où la fermeture avait annulé des réservations.",
         "tellGivenBack_one": "Aviser le client ({{count}}) dont nous avons annulé la réservation à une date rouverte que la date est de nouveau ouverte, avec un lien pour réserver à nouveau",
@@ -3813,19 +3813,19 @@
       "moveUnavailableCount_one": "{{count}} réservation",
       "moveUnavailableCount_other": "{{count}} réservations",
       "moveUnavailableCount_many": "{{count}} réservations",
-      "alreadySaved": "Cette fermeture est déjà enregistrée et ses réservations ont été traitées. Consultez les dates spéciales avant de fermer de nouveau.",
+      "alreadySaved": "Cette fermeture est déjà enregistrée et ses réservations ont été traitées. Consultez les exceptions de date avant de fermer de nouveau.",
       "maybeSaved": "Nous n'avons pas pu confirmer cet enregistrement. Il a peut-être été appliqué. Réessayez sans modification pour voir ce qui s'est passé.",
       "savedEarlier": {
         "title": "Déjà fermé",
-        "body": "Un essai précédent de cette fermeture a été enregistré : {{summary}}. Les clients ont été traités selon les choix de cet essai; les modifications faites ensuite n'ont pas été appliquées. Ouvrez les dates spéciales pour voir le résultat.",
-        "bodyPlain": "Un essai précédent de cette fermeture a été enregistré. Les modifications faites ensuite n'ont pas été appliquées. Ouvrez les dates spéciales pour voir le résultat.",
+        "body": "Un essai précédent de cette fermeture a été enregistré : {{summary}}. Les clients ont été traités selon les choix de cet essai; les modifications faites ensuite n'ont pas été appliquées. Ouvrez les exceptions de date pour voir le résultat.",
+        "bodyPlain": "Un essai précédent de cette fermeture a été enregistré. Les modifications faites ensuite n'ont pas été appliquées. Ouvrez les exceptions de date pour voir le résultat.",
         "done": "Terminé"
       },
       "discard": {
         "title": "Abandonner cette fermeture ?",
         "description": "Rien n'a été fermé. Les choix faits ici seront perdus.",
         "titleMaybeSaved": "Quitter cette fermeture ?",
-        "descriptionMaybeSaved": "Le dernier enregistrement ne s'est pas terminé; il a peut-être été appliqué et des réservations annulées. Consultez les dates spéciales avant de fermer de nouveau.",
+        "descriptionMaybeSaved": "Le dernier enregistrement ne s'est pas terminé; il a peut-être été appliqué et des réservations annulées. Consultez les exceptions de date avant de fermer de nouveau.",
         "leave": "Quitter"
       },
       "staffNote": "Note pour le personnel",
@@ -4482,7 +4482,7 @@
     }
   },
   "availabilityWalk": {
-    "title": "Parcourir une demande porte par porte",
+    "title": "Parcourir une demande",
     "description": "Rejouez une demande de réservation porte par porte et voyez quel réglage a décidé chaque étape.",
     "timeLabel": "Heure",
     "channelLabel": "Réservée par",
@@ -4631,7 +4631,7 @@
       "seasonalNew": "Nouvelles heures saisonnières",
       "seasonalEdit": "Modifier les heures saisonnières",
       "seasonalCompare": "Modifier un service dans toutes les heures",
-      "specialDates": "Dates spéciales",
+      "specialDates": "Exceptions de date",
       "calendar": "Calendrier",
       "bookingRules": "Règles de réservation",
       "history": "Historique",
@@ -4643,7 +4643,7 @@
       "overview": "Aperçu",
       "groups": {
         "open": "Quand vous êtes ouvert",
-        "sit": "Où s'assoient les clients",
+        "sit": "Plans de salle",
         "views": "Vues"
       }
     },
@@ -4725,9 +4725,9 @@
         "empty": "Aucune",
         "set": "{{name}} : {{usage}}",
         "unused": "pas encore utilisées",
-        "byDates_one": "utilisées à {{count}} date spéciale",
-        "byDates_many": "utilisées à {{count}} dates spéciales",
-        "byDates_other": "utilisées à {{count}} dates spéciales",
+        "byDates_one": "utilisées par {{count}} exception de date",
+        "byDates_many": "utilisées par {{count}} exceptions de date",
+        "byDates_other": "utilisées par {{count}} exceptions de date",
         "range": "{{from}}–{{to}}, {{days}}",
         "from": "dès le {{from}}, {{days}}",
         "until": "jusqu'au {{to}}, {{days}}",
@@ -4737,8 +4737,8 @@
         "more_other": "et {{count}} de plus"
       },
       "special": {
-        "title": "Dates spéciales et jours fériés",
-        "empty": "Aucune date spéciale.",
+        "title": "Exceptions de date et jours fériés",
+        "empty": "Aucune exception de date.",
         "next": "À venir : {{dates}}",
         "item": "{{date}} {{kind}}",
         "kind": {
@@ -4751,7 +4751,7 @@
         "holidays_other": "{{count}} jours fériés non planifiés"
       },
       "closures": {
-        "title": "Fermetures et pauses",
+        "title": "Blocages",
         "empty": "Aucune",
         "pauseTonight": "Réservations en ligne suspendues jusqu'à la fin de la soirée",
         "pauseUntilResumed": "Réservations en ligne suspendues jusqu'à la reprise",
@@ -4804,7 +4804,7 @@
       "serviceClosedBetween": "{{name}} fermé {{from}}–{{to}}",
       "rule": {
         "regular": "vos heures habituelles",
-        "special": "votre date spéciale",
+        "special": "votre exception de date",
         "closure": "une fermeture",
         "tonight": "un changement fait pour ce soir"
       }
@@ -4815,12 +4815,12 @@
       "pause": "Suspendre les réservations en ligne"
     },
     "closuresPage": {
-      "title": "Fermetures et pauses",
+      "title": "Blocages",
       "resumeAria": "Reprendre les réservations en ligne"
     },
     "guide": {
       "title": "Comment fonctionne la disponibilité",
-      "description": "Comment les heures habituelles, les heures saisonnières, les dates spéciales, les fermetures, les pauses et les règles de réservation se combinent pour donner les heures qu’un client peut réserver.",
+      "description": "Comment les heures habituelles, les heures saisonnières, les exceptions de date, les fermetures, les pauses et les règles de réservation se combinent pour donner les heures qu’un client peut réserver.",
       "overview": {
         "heading": "Aperçu",
         "intro": "La disponibilité est construite par couches. Chaque couche peut modifier celles du dessous, et la couche la plus haute l’emporte à une date. Utilisez Vérifier une date dans la section Disponibilité pour voir ce que fait une journée et la règle qui en a décidé.",
@@ -4829,7 +4829,7 @@
           "regular": "Heures habituelles : votre horaire de la semaine.",
           "seasonal": "Heures saisonnières : des heures nommées qui remplacent les heures habituelles aux dates et aux jours de la semaine qu’elles couvrent.",
           "otherHours": "Autres heures pour une date : une date réglée pour utiliser un autre ensemble d’heures.",
-          "special": "Heures spéciales : les heures d’une date spéciale, qui remplacent les heures du dessous à cette date.",
+          "special": "Heures spéciales : les heures d’une exception de date, qui remplacent les heures du dessous à cette date.",
           "closures": "Fermetures et pauses : une fermeture retire les clients, et une pause arrête les réservations sur un canal.",
           "tonight": "Changements faits pour ce soir : Fermer plus tôt, une pause pour ce soir ou un rythme de réservation plus bas. Ils ne s’appliquent qu’à cette date."
         },
@@ -4851,9 +4851,9 @@
         "overlap": "Quand deux ensembles d’heures couvrent la même date, celui dont la priorité est la plus haute l’emporte. En cas d’égalité, celui qui est listé en premier l’emporte."
       },
       "special": {
-        "what": "Une date spéciale est une date qui diffère des heures qui la couvrent. Une date peut avoir ses propres heures spéciales.",
+        "what": "Une exception de date est une date qui diffère des heures qui la couvrent. Une date peut avoir ses propres heures spéciales.",
         "replaces": "Les heures spéciales remplacent complètement les services de cette date. Seuls les services listés dans les heures spéciales ont lieu, aux heures indiquées, peu importe ce que disent les heures habituelles ou les heures saisonnières.",
-        "repeat": "Une date spéciale peut se répéter certains jours de la semaine. Retirer une date de la répétition, ou modifier une seule date, remplace la répétition à cette date seulement. Une date retirée retourne aux heures qui se trouvent dessous.",
+        "repeat": "Une exception de date peut se répéter certains jours de la semaine. Retirer une date de la répétition, ou modifier une seule date, remplace la répétition à cette date seulement. Une date retirée retourne aux heures qui se trouvent dessous.",
         "overlap": "Si deux heures spéciales couvrent la même date, une seule est utilisée (la plus récente dans l’ordre enregistré). Il en va de même pour deux dates réglées pour utiliser d’autres heures. Évitez les dates qui se chevauchent.",
         "otherHours": "Une date peut plutôt être réglée pour utiliser un autre ensemble d’heures. Ces heures remplacent celles qui couvriraient autrement la date, sauf si la date a aussi des heures spéciales, qui l’emportent sur elles."
       },
@@ -4884,7 +4884,7 @@
         }
       },
       "sections": {
-        "heading": "Où s’assoient les clients",
+        "heading": "Plans de salle",
         "what": "Une section est un groupe de tables. Fermer une section bloque ses tables à la date, ou à la partie de la journée, que vous choisissez. Elle ne retire jamais un service ni une heure à elle seule.",
         "tables": "Une heure reste réservable tant qu’une autre table convenable est libre pour le groupe. Si la section fermée contenait les seules tables qui accueillent un groupe, toutes les heures de ce groupe figurent dans la liste, mais aucune n’est réservable.",
         "membership": "Une fermeture de section retient la section, pas une liste de tables. Elle bloque les tables que la section contient maintenant, alors déplacer une table dans la section ou hors de celle-ci change ce que bloquent ses fermetures. Une section que le système ne connaît pas ne bloque rien.",
@@ -4894,8 +4894,8 @@
         "heading": "Exemples concrets",
         "intro": "Chaque exemple est exécuté dans le même moteur de disponibilité que les pages de réservation. Les heures affichées sont sa réponse, pas une description.",
         "seasonalAndSpecial": {
-          "title": "Les heures saisonnières couvrent décembre, mais le 24 décembre est une date spéciale",
-          "scenario": "Les heures habituelles prévoient une prise de table pour le souper à chaque heure en soirée. Les heures de décembre sont des heures saisonnières qui couvrent du 1er au 31 décembre, avec le souper qui commence une heure plus tôt. Le 24 décembre est une date spéciale avec des heures spéciales plus courtes.",
+          "title": "Les heures saisonnières couvrent décembre, mais le 24 décembre est une exception de date",
+          "scenario": "Les heures habituelles prévoient une prise de table pour le souper à chaque heure en soirée. Les heures de décembre sont des heures saisonnières qui couvrent du 1er au 31 décembre, avec le souper qui commence une heure plus tôt. Le 24 décembre est une exception de date avec des heures spéciales plus courtes.",
           "checks": {
             "beforeSeason": "Mardi 30 novembre 2027, un client en ligne, groupe de 2",
             "inSeason": "Jeudi 23 décembre 2027, un client en ligne, groupe de 2",
@@ -4957,7 +4957,7 @@
           "regular": "Heures habituelles : si rien de ce qui précède ne s’applique, le vendredi a-t-il un service ouvert à 19 h, avec 19 h à la dernière prise de table ou avant?",
           "seatEvery": "Prise de table aux : 19 h est-elle une des heures que le service offre? Une prise de table aux 45 minutes à partir de 17 h offre 17 h, 17 h 45, 18 h 30 et 19 h 15, pas 19 h.",
           "bookedBy": "Réservation par : le service indique-t-il le canal utilisé par le client? Un service réservé par téléphone seulement n’apparaît jamais en ligne.",
-          "closures": "Fermetures : l’établissement, ce service ou une plage qui couvre 19 h est-il fermé à cette date? Consultez Fermetures et pauses.",
+          "closures": "Fermetures : l’établissement, ce service ou une plage qui couvre 19 h est-il fermé à cette date? Consultez Blocages.",
           "pause": "Pause : les réservations en ligne sont-elles en pause? La réservation par téléphone peut encore fonctionner.",
           "tonight": "Ce soir : si la date est aujourd’hui, Fermer plus tôt ou un rythme de réservation plus bas a-t-il été réglé pour ce soir?",
           "tables": "Tables et taille du groupe : une table accueille-t-elle le groupe? La section de cette table est-elle fermée? Chaque table convenable est-elle occupée pendant tout le séjour?",
@@ -5570,7 +5570,7 @@
     }
   },
   "admin": {
-    "title": "Administration",
+    "title": "Utilisateurs",
     "loading": "Chargement des utilisateurs...",
     "management": "Gestion des utilisateurs",
     "description": "Gérez les utilisateurs et les paramètres du système",
@@ -6078,7 +6078,7 @@
     "terms": {
       "regularHours": "Heures habituelles",
       "seasonalHours": "Heures saisonnières",
-      "specialDate": "Date spéciale",
+      "dateException": "Exception de date",
       "specialHours": "Heures spéciales",
       "closure": "Fermeture",
       "closeEarly": "Fermer plus tôt",
@@ -6091,7 +6091,7 @@
       "checkADate": "Vérifier une date",
       "calendar": "Calendrier",
       "availability": "Disponibilité",
-      "floorPlan": "Plan de salle",
+      "floorPlan": "Plans de salle",
       "service": "Service",
       "booking": "Réservations",
       "bookingRules": "Règles de réservation",
@@ -6122,10 +6122,10 @@
       "vipRegular": "VIP / Habitué"
     },
     "definitions": {
-      "regularHours": "Le modèle hebdomadaire des jours et des heures où votre établissement est ouvert. Il s'applique à toute date que ni des heures saisonnières ni une date spéciale ne couvrent.",
+      "regularHours": "Le modèle hebdomadaire des jours et des heures où votre établissement est ouvert. Il s'applique à toute date que ni des heures saisonnières ni une exception de date ne couvrent.",
       "seasonalHours": "Des heures nommées qui remplacent vos heures habituelles aux dates qu'elles couvrent, comme les semaines d'été ou de fêtes.",
-      "specialDate": "Une seule date qui diffère des heures qui la couvrent, comme un jour férié aux heures réduites.",
-      "specialHours": "Les heures qu'une date spéciale suit à la place des heures habituelles.",
+      "dateException": "Une seule date qui diffère des heures qui la couvrent, comme un jour férié aux heures réduites.",
+      "specialHours": "Les heures qu'une exception de date suit à la place des heures habituelles.",
       "closure": "Des dates où tout l'établissement, ou une section, n'accueille aucun client. Une fermeture l'emporte toujours sur les heures.",
       "closeEarly": "Cesser d'accueillir des clients avant la fin des heures de la journée, par exemple quand la cuisine manque d'un ingrédient.",
       "pause": "La réservation en ligne arrêtée pour un temps. Les clients ne peuvent pas réserver avec le widget de réservation avant que vous repreniez.",
@@ -6219,8 +6219,8 @@
         },
         "holiday": {
           "title": "Fermeture pour un jour férié",
-          "step1": "Une date spéciale diffère de vos heures habituelles.",
-          "step2": "La date spéciale a ses propres heures spéciales.",
+          "step1": "Une exception de date diffère de vos heures habituelles.",
+          "step2": "L’exception de date a ses propres heures spéciales.",
           "step3": "Une fermeture ferme une section ce jour-là.",
           "step4": "Une pause arrête les nouvelles réservations du widget."
         },
@@ -6911,7 +6911,7 @@
     }
   },
   "groupCommandCenter": {
-    "title": "Centre de contrôle du groupe",
+    "title": "Tous les établissements",
     "description": "Service en direct de ce soir dans vos établissements.",
     "loadFailed": "L'aperçu du groupe n'a pas été chargé.",
     "updatedAt": "Mis à jour à {{time}}",

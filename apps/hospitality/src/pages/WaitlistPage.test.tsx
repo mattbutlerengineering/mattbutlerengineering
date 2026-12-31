@@ -471,7 +471,7 @@ describe("WaitlistPage", () => {
     });
     const closedTonight = tonightWith({});
 
-    it("sends a Manager to Special dates instead of Reopen when the closure is wider than tonight", () => {
+    it("sends a Manager to Date exceptions instead of Reopen when the closure is wider than tonight", () => {
       vi.mocked(useStaffTonight).mockReturnValue(tonightWith({ channels: ["waitlist", "online"] }));
       vi.mocked(useWaitlist).mockReturnValue({
         data: [],
@@ -482,7 +482,7 @@ describe("WaitlistPage", () => {
       renderPage();
 
       expect(screen.queryByRole("button", { name: "Reopen waitlist" })).not.toBeInTheDocument();
-      expect(screen.getByRole("link", { name: /Special dates/ })).toHaveAttribute(
+      expect(screen.getByRole("link", { name: /Date exceptions/ })).toHaveAttribute(
         "href",
         "/availability"
       );
@@ -499,7 +499,7 @@ describe("WaitlistPage", () => {
       renderPage();
 
       expect(screen.queryByRole("button", { name: "Reopen waitlist" })).not.toBeInTheDocument();
-      expect(screen.getByRole("link", { name: /Special dates/ })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /Date exceptions/ })).toBeInTheDocument();
     });
 
     it("replaces Add with the closed message and the staff note", () => {

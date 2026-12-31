@@ -2344,7 +2344,7 @@ describe("TimelinePage", () => {
       } finally {
         role.isManager = true;
       }
-      expect(screen.queryByRole("link", { name: "Floor Plan" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Floor plans" })).toBeNull();
     });
 
     it("links the empty-state hint to the Floor Plan page instead of leaving it as inert text", async () => {
@@ -2353,7 +2353,7 @@ describe("TimelinePage", () => {
       );
       renderPage();
       await waitFor(() => {
-        expect(screen.getByRole("link", { name: "Floor Plan" })).toHaveAttribute(
+        expect(screen.getByRole("link", { name: "Floor plans" })).toHaveAttribute(
           "href",
           "/availability/floor-plans"
         );

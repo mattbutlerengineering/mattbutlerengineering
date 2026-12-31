@@ -148,10 +148,8 @@ function routeLabel(t: TFunction, segment: string, parent?: string): string {
   return parent === undefined ? t("layout.notFound") : t("layout.details");
 }
 
-/** The label of the whole page at `segments`: the Availability hub is its sidebar item, Overview. */
+/** The label of the whole page at `segments`. */
 function pageLabelFor(t: TFunction, segments: string[]): string {
-  if (segments.length === 1 && segments[0] === "availability")
-    return t("availabilityHub.rail.overview");
   if (isUnmatchedNonRouteSegment(segments, segments.length - 1)) return t("layout.notFound");
   return routeLabel(t, segments.at(-1) ?? "", segments.at(-2));
 }
@@ -596,13 +594,6 @@ function DashboardLayoutInner() {
         label: t("layout.routes.availability"),
         onClick: () => navigate(availabilityPath({ view: "hub" })),
       });
-    }
-
-    // The hub is the section and, as its own page, Overview: one crumb per route level.
-    if (segments.length === 1 && segments[0] === "availability") {
-      const last = items.pop()!;
-      items.push({ label: last.label, onClick: () => navigate(availabilityPath({ view: "hub" })) });
-      items.push({ label: t("availabilityHub.rail.overview") });
     }
 
     return items;

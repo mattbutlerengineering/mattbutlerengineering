@@ -79,7 +79,7 @@ describe("rail nodes carry the resource their address names", () => {
     }
     expect(nodes.find((n) => n.id === "floorPlan:fp-1")?.resource).toBe("floorPlan");
     expect(nodes.find((n) => n.id === "schedules")?.resource).toBe("regularHours");
-    expect(nodes.find((n) => n.id === "exceptions")?.resource).toBe("specialDate");
+    expect(nodes.find((n) => n.id === "exceptions")?.resource).toBe("dateException");
     expect(nodes.find((n) => n.id === "blocks")?.resource).toBe("closure");
   });
 });

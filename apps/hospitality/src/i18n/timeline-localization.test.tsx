@@ -283,7 +283,7 @@ describe("home and timeline in es-MX", () => {
     );
     expect(screen.getByRole("heading", { name: "Panel" })).toBeInTheDocument();
     expect(screen.getByText("Bienvenido de nuevo, Ana")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Ver plano de sala" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ver planos de sala" })).toBeInTheDocument();
   });
 
   it("translates the reservation block, with the visit ordinal, and marks it truncatable", () => {

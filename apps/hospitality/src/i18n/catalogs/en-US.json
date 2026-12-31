@@ -114,7 +114,7 @@
         "description": "Tell me the schedule name, date range, and service hours."
       },
       "specialDates": {
-        "title": "Setting special dates?",
+        "title": "Setting date exceptions?",
         "description": "Tell me which dates to close."
       },
       "closeVenue": {
@@ -660,7 +660,7 @@
       "settings": "Settings",
       "terminology": "Terminology",
       "help": "Help",
-      "admin": "Admin",
+      "admin": "Users",
       "dashboard": "Dashboard",
       "group": "All venues",
       "hours": "Availability",
@@ -727,7 +727,7 @@
       "applied_other": "{{count}} changes applied"
     },
     "list": {
-      "title": "Floor Plan",
+      "title": "Floor plans",
       "description": "Design and manage your venue layouts",
       "newButton": "New Floor Plan",
       "createButton": "Add floor plan",
@@ -755,7 +755,7 @@
       "loading": "Loading",
       "notFound": "Floor plan not found",
       "notLoaded": "Floor plan not loaded",
-      "backToList": "Back to Floor Plan",
+      "backToList": "Back to floor plans",
       "active": "Active",
       "setActive": "Set as Active",
       "addTable": "+ Add Table",
@@ -1034,7 +1034,7 @@
     "winBackUnconfirmedDetail": "It may or may not have reached the guest. If it did, sending again is blocked for a week.",
     "actions": {
       "walkIn": "Walk-in",
-      "floorPlan": "View Floor Plan",
+      "floorPlan": "View floor plans",
       "guestLookup": "Guest Lookup",
       "bookingWidget": "Booking Widget",
       "activityLog": "View activity log"
@@ -1168,7 +1168,7 @@
       "retry": "Retry",
       "noTablesHeading": "No tables yet.",
       "noTablesDescription": "Set up a floor plan and the grid fills in.",
-      "floorPlans": "Floor Plan",
+      "floorPlans": "Floor plans",
       "detailsTitle": "Reservation Details",
       "closeDetails": "Close reservation details",
       "loadBanner": "Couldn't load tonight's reservations.",
@@ -1890,7 +1890,7 @@
       "message": "Waitlist closed tonight.",
       "withNote": "Waitlist closed tonight: {{note}}",
       "reopen": "Reopen waitlist",
-      "manage": "Manage this closure in Availability, Special dates",
+      "manage": "Manage this closure in Availability, Date exceptions",
       "reopening": "Reopening…",
       "reopened": "Waitlist reopened.",
       "reopenError": "Couldn't reopen the waitlist.",
@@ -3171,7 +3171,7 @@
     }
   },
   "availabilitySpecial": {
-    "tab": "Special dates",
+    "tab": "Date exceptions",
     "kind": {
       "closure": "Closed",
       "sectionClosed": "{{section}} closed",
@@ -3256,7 +3256,7 @@
       "date": "Date"
     },
     "add": {
-      "maybeSaved": "We couldn't confirm this save. It may have gone through and cancelled guests. Save again without changes to see what happened, or check Special dates."
+      "maybeSaved": "We couldn't confirm this save. It may have gone through and cancelled guests. Save again without changes to see what happened, or check Date exceptions."
     },
     "holidays": {
       "heading": "Upcoming holidays",
@@ -3279,7 +3279,7 @@
         "closed": "Closed",
         "openAsUsual": "Open as usual",
         "specialHours": "Special hours",
-        "other": "Has special dates"
+        "other": "Has date exceptions"
       },
       "change": "Change",
       "changeName": "Change {{name}}, {{date}}",
@@ -3711,7 +3711,7 @@
         "title": "Edit closure",
         "save": "Save changes",
         "toast": "Closure on {{date}} changed",
-        "gone": "This closure was removed. Close this and check the Special dates tab.",
+        "gone": "This closure was removed. Close this and check the Date exceptions tab.",
         "changed": "Someone changed this closure while you had it open. Close this and open it again to see their change.",
         "givenBackIntro": "This edit opens dates the closure had cancelled guests on.",
         "tellGivenBack_one": "Tell the {{count}} guest we cancelled on a date this opens that it's open again, with a link to rebook",
@@ -3737,19 +3737,19 @@
       "moveUnavailableCount_one": "{{count}} booking",
       "moveUnavailableCount_other": "{{count}} bookings",
       "moveUnavailableCount_many": "{{count}} bookings",
-      "alreadySaved": "This closure was already saved, and its bookings handled. Check Special dates before closing again.",
+      "alreadySaved": "This closure was already saved, and its bookings handled. Check Date exceptions before closing again.",
       "maybeSaved": "We couldn't confirm this save. It may have gone through. Try again without changes to see what happened.",
       "savedEarlier": {
         "title": "Already closed",
-        "body": "An earlier try of this closure was saved: {{summary}}. Guests were handled as that try chose; changes you made afterwards did not apply. Open Special dates to see the outcome.",
-        "bodyPlain": "An earlier try of this closure was saved. Changes you made afterwards did not apply. Open Special dates to see the outcome.",
+        "body": "An earlier try of this closure was saved: {{summary}}. Guests were handled as that try chose; changes you made afterwards did not apply. Open Date exceptions to see the outcome.",
+        "bodyPlain": "An earlier try of this closure was saved. Changes you made afterwards did not apply. Open Date exceptions to see the outcome.",
         "done": "Done"
       },
       "discard": {
         "title": "Discard this closure?",
         "description": "Nothing has been closed. The choices you made here will be lost.",
         "titleMaybeSaved": "Leave this closure?",
-        "descriptionMaybeSaved": "The last save didn't finish, so it may have gone through and cancelled guests. Check Special dates before closing again.",
+        "descriptionMaybeSaved": "The last save didn't finish, so it may have gone through and cancelled guests. Check Date exceptions before closing again.",
         "leave": "Leave"
       },
       "staffNote": "Note for staff",
@@ -4396,7 +4396,7 @@
     }
   },
   "availabilityWalk": {
-    "title": "Walk a request through the gates",
+    "title": "Walk a request",
     "description": "Replay one booking request gate by gate, and see which setting decided each step.",
     "timeLabel": "Time",
     "channelLabel": "Booked by",
@@ -4545,7 +4545,7 @@
       "seasonalNew": "New seasonal hours",
       "seasonalEdit": "Edit seasonal hours",
       "seasonalCompare": "Edit one service across all hours",
-      "specialDates": "Special dates",
+      "specialDates": "Date exceptions",
       "calendar": "Calendar",
       "bookingRules": "Booking rules",
       "history": "History",
@@ -4557,7 +4557,7 @@
       "overview": "Overview",
       "groups": {
         "open": "When you're open",
-        "sit": "Where guests sit",
+        "sit": "Floor plans",
         "views": "Views"
       }
     },
@@ -4639,8 +4639,8 @@
         "empty": "None",
         "set": "{{name}}: {{usage}}",
         "unused": "not used yet",
-        "byDates_one": "used on {{count}} special date",
-        "byDates_other": "used on {{count}} special dates",
+        "byDates_one": "used by {{count}} date exception",
+        "byDates_other": "used by {{count}} date exceptions",
         "range": "{{from}}–{{to}}, {{days}}",
         "from": "from {{from}}, {{days}}",
         "until": "until {{to}}, {{days}}",
@@ -4649,8 +4649,8 @@
         "more_other": "and {{count}} more"
       },
       "special": {
-        "title": "Special dates and holidays",
-        "empty": "No special dates.",
+        "title": "Date exceptions and holidays",
+        "empty": "No date exceptions.",
         "next": "Next: {{dates}}",
         "item": "{{date}} {{kind}}",
         "kind": {
@@ -4662,7 +4662,7 @@
         "holidays_other": "{{count}} holidays not planned"
       },
       "closures": {
-        "title": "Closures and pauses",
+        "title": "Blocks",
         "empty": "None",
         "pauseTonight": "Online booking paused until tonight ends",
         "pauseUntilResumed": "Online booking paused until resumed",
@@ -4714,7 +4714,7 @@
       "serviceClosedBetween": "{{name}} closed {{from}}–{{to}}",
       "rule": {
         "regular": "your regular hours",
-        "special": "your special date",
+        "special": "your date exception",
         "closure": "a closure",
         "tonight": "a change made for tonight"
       }
@@ -4725,12 +4725,12 @@
       "pause": "Pause online booking"
     },
     "closuresPage": {
-      "title": "Closures and pauses",
+      "title": "Blocks",
       "resumeAria": "Resume online booking"
     },
     "guide": {
       "title": "How availability works",
-      "description": "How Regular hours, Seasonal hours, special dates, closures, pauses and booking rules combine into the times a guest can book.",
+      "description": "How Regular hours, Seasonal hours, date exceptions, closures, pauses and booking rules combine into the times a guest can book.",
       "overview": {
         "heading": "Overview",
         "intro": "Availability is built in layers. Each layer can change the layers below it, and the layer nearest the top wins on a date. Use Check a date in the Availability area to see what one day does and the rule that decided it.",
@@ -4739,7 +4739,7 @@
           "regular": "Regular hours: your weekly pattern.",
           "seasonal": "Seasonal hours: named hours that take over from Regular hours on the dates and days of the week they cover.",
           "otherHours": "Other hours for one date: a date set to use a different set of hours.",
-          "special": "Special hours: the hours a special date runs, replacing the hours below them for that date.",
+          "special": "Special hours: the hours a date exception runs, replacing the hours below them for that date.",
           "closures": "Closures and pauses: a closure takes guests away, and a pause stops booking on a channel.",
           "tonight": "Changes made for tonight: Close early, a pause for tonight, or lower pacing. They apply to that one date only."
         },
@@ -4761,9 +4761,9 @@
         "overlap": "When two sets of hours cover the same date, the one with the higher priority wins. If they tie, the one listed first wins."
       },
       "special": {
-        "what": "A special date is a date that differs from the hours that cover it. A date can run its own Special hours.",
+        "what": "A date exception is a date that differs from the hours that cover it. A date can run its own Special hours.",
         "replaces": "Special hours replace the services for that date completely. Only the services listed in the Special hours run, at the hours listed there, whatever Regular hours or Seasonal hours say.",
-        "repeat": "A special date can repeat on chosen days of the week. Taking one date out of a repeat, or editing one date, replaces the repeat on that date only. A date taken out goes back to the hours underneath it.",
+        "repeat": "A date exception can repeat on chosen days of the week. Taking one date out of a repeat, or editing one date, replaces the repeat on that date only. A date taken out goes back to the hours underneath it.",
         "overlap": "If two Special hours cover the same date, only one is used (the later one in the stored order). The same goes for two dates set to use other hours. Avoid overlapping dates.",
         "otherHours": "A date can instead be set to use a different set of hours. Those hours replace the hours that would otherwise cover the date, unless the date also has Special hours, which win over them."
       },
@@ -4794,7 +4794,7 @@
         }
       },
       "sections": {
-        "heading": "Where guests sit",
+        "heading": "Floor plans",
         "what": "A section is a group of tables. Closing a section blocks its tables for the date, or the part of the day, you pick. It never removes a service or a time by itself.",
         "tables": "A time stays bookable while another suitable table is free for the party. If the closed section held the only tables that seat a party, every time for that party is listed but not bookable.",
         "membership": "A section closure remembers the section, not a list of tables. It blocks the tables the section holds now, so moving a table into or out of the section changes what its closures block. A section the system does not know blocks nothing.",
@@ -4804,14 +4804,14 @@
         "heading": "Worked examples",
         "intro": "Each example is run through the same availability engine the booking pages use. The times shown are its answer, not a description.",
         "seasonalAndSpecial": {
-          "title": "Seasonal hours cover December, but December 24 is a special date",
-          "scenario": "Regular hours seat dinner every hour in the evening. December hours are Seasonal hours that cover December 1 to 31, with dinner starting an hour earlier. December 24 is a special date with shorter Special hours.",
+          "title": "Seasonal hours cover December, but December 24 is a date exception",
+          "scenario": "Regular hours seat dinner every hour in the evening. December hours are Seasonal hours that cover December 1 to 31, with dinner starting an hour earlier. December 24 is a date exception with shorter Special hours.",
           "checks": {
             "beforeSeason": "Tuesday, November 30, 2027, an online guest, party of 2",
             "inSeason": "Thursday, December 23, 2027, an online guest, party of 2",
             "specialDate": "Friday, December 24, 2027, an online guest, party of 2"
           },
-          "why": "On November 30 only Regular hours cover the date. On December 23 the Seasonal hours take over. On December 24 the special date’s Special hours replace the Seasonal hours, so guests see the shorter day."
+          "why": "On November 30 only Regular hours cover the date. On December 23 the Seasonal hours take over. On December 24 the date exception’s Special hours replace the Seasonal hours, so guests see the shorter day."
         },
         "closureBeatsSpecial": {
           "title": "A closure beats Special hours",
@@ -4867,7 +4867,7 @@
           "regular": "Regular hours: if nothing above applies, does Friday have a service that is open at 7 PM, with 7 PM at or before its last seating?",
           "seatEvery": "Seat every: is 7 PM one of the times the service seats? Seating every 45 minutes from 5 PM offers 5:00, 5:45, 6:30 and 7:15 PM, not 7:00.",
           "bookedBy": "Booked by: does the service list the channel the guest used? A service booked by phone only never shows online.",
-          "closures": "Closures: is the venue, that service or a window covering 7 PM closed on that date? Look in Closures and pauses.",
+          "closures": "Closures: is the venue, that service or a window covering 7 PM closed on that date? Look in Blocks.",
           "pause": "Pause: is online booking paused? Phone booking may still work.",
           "tonight": "Tonight: if the date is today, was Close early or lower pacing set for tonight?",
           "tables": "Tables and party size: does a table seat the party? Is that table’s section closed? Is each table that fits busy for the whole stay?",
@@ -5467,7 +5467,7 @@
     }
   },
   "admin": {
-    "title": "Admin",
+    "title": "Users",
     "loading": "Loading users...",
     "management": "User management",
     "description": "Manage users and system settings",
@@ -5974,7 +5974,7 @@
     "terms": {
       "regularHours": "Regular hours",
       "seasonalHours": "Seasonal hours",
-      "specialDate": "Special date",
+      "dateException": "Date exception",
       "specialHours": "Special hours",
       "closure": "Closure",
       "closeEarly": "Close early",
@@ -5987,7 +5987,7 @@
       "checkADate": "Check a date",
       "calendar": "Calendar",
       "availability": "Availability",
-      "floorPlan": "Floor Plan",
+      "floorPlan": "Floor plans",
       "service": "Service",
       "booking": "Booking",
       "bookingRules": "Booking rules",
@@ -6018,10 +6018,10 @@
       "vipRegular": "VIP / Regular"
     },
     "definitions": {
-      "regularHours": "The weekly pattern of days and hours your venue is open. It applies on every date that no seasonal hours or special date covers.",
+      "regularHours": "The weekly pattern of days and hours your venue is open. It applies on every date that no seasonal hours or date exception covers.",
       "seasonalHours": "Named hours that replace your regular hours on the dates they cover, such as summer or holiday weeks.",
-      "specialDate": "A single date that differs from the hours that cover it, such as a holiday with shorter hours.",
-      "specialHours": "The hours a special date runs instead of the usual ones.",
+      "dateException": "A single date that differs from the hours that cover it, such as a holiday with shorter hours.",
+      "specialHours": "The hours a date exception runs instead of the usual ones.",
       "closure": "Dates when the whole venue, or one section, takes no guests. A closure always wins over the hours.",
       "closeEarly": "Stop taking guests before the day's hours end, for example when the kitchen is out of an ingredient.",
       "pause": "Online booking stopped for a while. Guests cannot book through the booking widget until you resume.",
@@ -6115,8 +6115,8 @@
         },
         "holiday": {
           "title": "Closing for a holiday",
-          "step1": "A special date differs from your regular hours.",
-          "step2": "The special date runs its own special hours.",
+          "step1": "A date exception differs from your regular hours.",
+          "step2": "The date exception runs its own special hours.",
           "step3": "A closure closes a section for the day.",
           "step4": "A pause stops the booking widget taking new bookings."
         },
@@ -6788,7 +6788,7 @@
     }
   },
   "groupCommandCenter": {
-    "title": "Group Command Center",
+    "title": "All venues",
     "description": "Tonight's live service across your venues.",
     "loadFailed": "Group overview not loaded.",
     "updatedAt": "Updated {{time}}",

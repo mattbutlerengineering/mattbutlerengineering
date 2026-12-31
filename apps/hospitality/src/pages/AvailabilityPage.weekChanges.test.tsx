@@ -190,7 +190,7 @@ describe("AvailabilityPage: Next 7 days", () => {
     expect(within(week()).getByText("Sat, Nov 7 · Patio closed")).toBeInTheDocument();
   });
 
-  it("sends Plan holidays to Special dates", () => {
+  it("sends Plan holidays to Date exceptions", () => {
     // Noon on Mon Nov 23: Thanksgiving, undecided, falls in the week.
     vi.setSystemTime(new Date("2026-11-23T20:00:00Z"));
     read.config = withRules();

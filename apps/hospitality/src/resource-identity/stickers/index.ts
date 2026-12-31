@@ -39,7 +39,7 @@ export const STICKERS: Readonly<Record<StickerId, () => ReactElement>> = {
   regularHours: RegularHoursSticker,
   seasonalHours: SeasonalHoursSticker,
   specialHours: SpecialHoursSticker,
-  specialDate: SpecialDateSticker,
+  dateException: SpecialDateSticker,
   closure: ClosureSticker,
   bookingRules: BookingRulesSticker,
   guest: GuestSticker,

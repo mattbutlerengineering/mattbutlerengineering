@@ -151,7 +151,7 @@ describe("AdminPage", () => {
 
   it("renders the admin page header", async () => {
     renderPage();
-    expect(screen.getByText("Admin")).toBeDefined();
+    expect(screen.getByTestId("page-header")).toHaveTextContent("Users");
   });
 
   it("renders user list after loading", async () => {

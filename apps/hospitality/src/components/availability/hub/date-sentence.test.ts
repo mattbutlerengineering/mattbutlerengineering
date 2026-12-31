@@ -35,20 +35,20 @@ describe("dateSentence", () => {
     );
   });
 
-  it("reads a special date over regular hours", () => {
+  it("reads a date exception over regular hours", () => {
     expect(sentence(venue([], [specialHours("r-special", "2026-12-24")]), "2026-12-24")).toBe(
-      "Thu, Dec 24: Dinner 4:00 PM–8:00 PM. Decided by your special date, which wins over your regular hours."
+      "Thu, Dec 24: Dinner 4:00 PM–8:00 PM. Decided by your date exception, which wins over your regular hours."
     );
   });
 
-  it("reads a closure from a time over a special date", () => {
+  it("reads a closure from a time over a date exception", () => {
     const config = venue(
       [block("r-close", { startsOn: "2026-12-24", endsOn: "2026-12-24", window: window(1080) })],
       [specialHours("r-special", "2026-12-24")],
       WINTER
     );
     expect(sentence(config, "2026-12-24")).toBe(
-      "Thu, Dec 24: Dinner 4:00 PM–8:00 PM, closed from 6:00 PM. Decided by a closure, which wins over your special date."
+      "Thu, Dec 24: Dinner 4:00 PM–8:00 PM, closed from 6:00 PM. Decided by a closure, which wins over your date exception."
     );
   });
 

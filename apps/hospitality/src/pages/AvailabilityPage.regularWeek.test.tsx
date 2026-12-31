@@ -241,7 +241,7 @@ describe("AvailabilityPage regular-week line", () => {
     expect(screen.queryByRole("button", { name: "Details" })).not.toBeInTheDocument();
   });
 
-  it("tells a Manager the next unplanned holiday and takes them to Special dates", () => {
+  it("tells a Manager the next unplanned holiday and takes them to Date exceptions", () => {
     renderPage();
     expect(
       screen.getByText("Thanksgiving is Thu, Nov 26 and isn't planned yet.")
