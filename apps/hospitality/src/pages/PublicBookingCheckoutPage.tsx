@@ -288,6 +288,7 @@ function PublicBookingCheckoutContent({
   const handleDepositExists = useCallback(async () => {
     if (!venue || !hold || confirmingRef.current === hold.id) return;
     confirmingRef.current = hold.id;
+    setFinalizing(true);
     const body = guestDetails ? confirmBody(guestDetails, i18n.language) : {};
     try {
       const { reservation, manageToken } = await api.holds.confirmForVenue(
@@ -306,8 +307,9 @@ function PublicBookingCheckoutContent({
       }
     } finally {
       confirmingRef.current = null;
+      if (mountedRef.current) setFinalizing(false);
     }
-  }, [api, venue, hold, guestDetails, i18n.language, setConfirmed, setExpired]);
+  }, [api, venue, hold, guestDetails, i18n.language, setConfirmed, setExpired, setFinalizing]);
 
   const handleCancel = useCallback(() => {
     if (venue && hold) {

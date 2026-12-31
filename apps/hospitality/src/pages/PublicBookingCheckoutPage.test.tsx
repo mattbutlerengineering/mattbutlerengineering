@@ -46,8 +46,10 @@ vi.mock("../components/booking-widget/PaymentStep.js", () => ({
     onCancel,
     guestToken,
     onDepositExists,
+    finalizing,
   }: {
     onDepositExists?: () => void;
+    finalizing?: boolean;
     guestToken?: string;
     holdId: string;
     venueSlug: string;
@@ -59,6 +61,7 @@ vi.mock("../components/booking-widget/PaymentStep.js", () => ({
     onCancel?: () => void;
   }) => (
     <div data-testid="payment-step">
+      <span data-testid="payment-finalizing">{String(Boolean(finalizing))}</span>
       <span>{`${venueSlug}:${holdId}:${partySize}`}</span>
       <span data-testid="payment-guest-token">{guestToken}</span>
       <span data-testid="payment-guest">{`${guest.name}|${guest.email}|${guest.phone}`}</span>
@@ -345,6 +348,17 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
     await waitFor(() => expect(mockConfirmForVenue).toHaveBeenCalledTimes(1));
     expect(screen.getByTestId("payment-step")).toBeInTheDocument();
     expect(screen.queryByTestId("confirmation-view")).not.toBeInTheDocument();
+  });
+
+  // Cancel releases the hold, so it must be locked while the confirm is in flight.
+  it("marks the payment step finalizing while it confirms an existing deposit", async () => {
+    window.sessionStorage.setItem("mbe:checkout-session:hold_1", "sess_from_storage");
+    mockConfirmForVenue.mockReturnValueOnce(new Promise(() => {}));
+    renderPage("/book/the-oak-table/checkout?holdId=hold_1");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Deposit exists" }));
+
+    await waitFor(() => expect(screen.getByTestId("payment-finalizing")).toHaveTextContent("true"));
   });
 
   it("says the hold expired when confirming an existing deposit answers 410", async () => {

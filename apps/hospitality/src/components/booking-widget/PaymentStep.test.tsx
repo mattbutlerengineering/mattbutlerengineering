@@ -181,7 +181,7 @@ describe("PaymentStep", () => {
 
   it.each([
     [409, 1, /already a deposit/i],
-    [422, 0, /deposit/i],
+    [422, 0, /doesn't need a deposit/i],
   ])(
     "after a %i from the deposit request, reports an existing deposit %i times (#15455)",
     async (status, calls, sentence) => {
