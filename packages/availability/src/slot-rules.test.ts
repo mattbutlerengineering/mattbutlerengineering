@@ -98,6 +98,16 @@ describe("estimateDuration", () => {
       defaultReservationDuration: 120,
     };
     expect(estimateDuration(8, settings)).toBe(150);
+    expect(estimateDuration(12, settings)).toBe(165);
+  });
+
+  it("never gives a larger party less time than the venue's rules give a smaller one", () => {
+    const settings = {
+      durationRules: [{ minPartySize: 1, maxPartySize: 12, durationMinutes: 180 }],
+      defaultReservationDuration: 90,
+    };
+    expect(estimateDuration(12, settings)).toBe(180);
+    expect(estimateDuration(13, settings)).toBe(195);
   });
 
   it("extrapolates from venue rules when no default and no match", () => {

@@ -89,29 +89,37 @@ function passesThreshold(value: Date, threshold: DateThreshold): boolean {
   return "lt" in threshold ? value < threshold.lt : value > threshold.gt;
 }
 
+/** The rule for this party size, or null when the rules have none. */
+function matchingRule(partySize: number, rules: readonly DurationRule[]): number | null {
+  const rule = rules.find((r) => partySize >= r.minPartySize && partySize <= r.maxPartySize);
+  return rule?.durationMinutes ?? null;
+}
+
+/** The largest rule, plus 15 minutes for every two guests past it. */
+function extendLargestRule(partySize: number, rules: readonly DurationRule[]): number {
+  const largest = rules.reduce((max, r) => (r.maxPartySize > max.maxPartySize ? r : max));
+  return largest.durationMinutes + Math.ceil((partySize - largest.maxPartySize) / 2) * 15;
+}
+
 /**
  * How long a party holds its table: the venue's own rule for that size, else the standard lengths
  * around the venue's booking length.
  */
 export function estimateDuration(partySize: number, settings?: EngineSettings | null): number {
-  // An empty array is treated as unset: reduce() below needs at least one rule.
-  const configured = settings?.durationRules;
-  const standard = standardDurationRules(settings);
-  const rules = configured && configured.length > 0 ? configured : standard;
-  const rule = rules.find((r) => partySize >= r.minPartySize && partySize <= r.maxPartySize);
+  const standardRules = standardDurationRules(settings);
+  const standard = () =>
+    matchingRule(partySize, standardRules) ?? extendLargestRule(partySize, standardRules);
 
-  if (rule) return rule.durationMinutes;
-
-  const largestRule = rules.reduce((max, r) => (r.maxPartySize > max.maxPartySize ? r : max));
-  // A size the venue's rules leave out gets the standard lengths. Without a booking length of its
-  // own, a party larger than every rule extends the largest one instead.
-  const leftOut = partySize < largestRule.maxPartySize || settings?.defaultReservationDuration;
-  if (rules !== standard && leftOut) {
-    return estimateDuration(partySize, { ...settings, durationRules: standard });
-  }
-  const extraGuests = partySize - largestRule.maxPartySize;
-  const extraTime = Math.ceil(extraGuests / 2) * 15;
-  return largestRule.durationMinutes + extraTime;
+  // An empty array is treated as unset.
+  const own = settings?.durationRules ?? [];
+  if (own.length === 0) return standard();
+  const matched = matchingRule(partySize, own);
+  if (matched !== null) return matched;
+  // Below or between the venue's rules: the standard lengths, which cover every small party.
+  if (partySize < Math.max(...own.map((r) => r.maxPartySize))) return standard();
+  // Larger than all of them: never less than a smaller party gets.
+  const extended = extendLargestRule(partySize, own);
+  return settings?.defaultReservationDuration ? Math.max(extended, standard()) : extended;
 }
 
 /**
