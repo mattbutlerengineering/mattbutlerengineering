@@ -68,9 +68,13 @@ export function ShowcaseLanding({ onSkyChange, preferredTheme }: ShowcaseLanding
     void signIn();
   };
 
+  const handleOpenVenue = () => {
+    void signIn({ returnTo: "/onboarding" });
+  };
+
   return (
     <div className={styles.night} data-testid="login-prompt" data-sky={theme} data-theme={theme}>
-      <PaperNightHero onSignIn={handleSignIn} signingIn={signingIn} />
+      <PaperNightHero onSignIn={handleSignIn} onOpenVenue={handleOpenVenue} signingIn={signingIn} />
       <PrepScene />
       <DoorsScene />
       <RushScene />

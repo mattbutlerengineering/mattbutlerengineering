@@ -10,6 +10,7 @@ import styles from "./paper-night.module.css";
 
 interface PaperNightHeroProps {
   onSignIn: () => void;
+  onOpenVenue: () => void;
   /** True once the sign-in redirect has started. */
   signingIn: boolean;
 }
@@ -28,7 +29,7 @@ const FIRST_FEATURE_ID = "prep";
  * needs exactly one button with that name on the signed-out root, so the
  * closing scene words its own differently.
  */
-export function PaperNightHero({ onSignIn, signingIn }: PaperNightHeroProps) {
+export function PaperNightHero({ onSignIn, onOpenVenue, signingIn }: PaperNightHeroProps) {
   const { t } = useTranslation();
   const { reduced } = useMotionPreset();
   const sceneRef = useRef<HTMLElement>(null);
@@ -94,6 +95,9 @@ export function PaperNightHero({ onSignIn, signingIn }: PaperNightHeroProps) {
             loadingText={t("auth.login.busy")}
           >
             {t("auth.login.signIn")}
+          </Button>
+          <Button variant="secondary" size="lg" onClick={onOpenVenue} disabled={signingIn}>
+            {t("showcase.hero.openVenue")}
           </Button>
           <a href={`#${FIRST_FEATURE_ID}`} className={styles.seeLink} onClick={scrollToFeatures}>
             {t("showcase.hero.start")}

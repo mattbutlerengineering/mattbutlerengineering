@@ -10,9 +10,9 @@
   }
 }
 
-.heading {
+.panelBody {
+  padding-block-start: var(--rialto-space-sm);
   min-inline-size: 0;
-  overflow-wrap: anywhere;
 }
 
 .form {

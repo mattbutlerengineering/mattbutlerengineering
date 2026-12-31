@@ -97,6 +97,32 @@ describe("getProposalPublicView", () => {
     expect(JSON.stringify(result.view)).not.toMatch(/jane|internal|tokenHash/i);
   });
 
+  it("includes the venue cancellation policy when configured (#15402)", async () => {
+    const stored = proposal();
+    tx.eventProposal.findFirst.mockResolvedValue({
+      ...stored,
+      venue: {
+        ...stored.venue,
+        freeCancellationHours: 48,
+        lateCancellationFeePercent: 50,
+        noShowFeePercent: 100,
+      },
+    });
+    const result = await getProposalPublicView(TOKEN, NOW);
+    expect(result).toMatchObject({
+      kind: "ok",
+      view: {
+        venue: {
+          cancellationPolicy: {
+            freeCancellationHours: 48,
+            lateCancellationFeePercent: 50,
+            noShowFeePercent: 100,
+          },
+        },
+      },
+    });
+  });
+
   it("asks for no deposit in a currency we do not charge (#15104)", async () => {
     const stored = proposal();
     tx.eventProposal.findFirst.mockResolvedValue({

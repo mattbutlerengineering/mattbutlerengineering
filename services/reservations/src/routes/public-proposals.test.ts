@@ -122,6 +122,19 @@ describe("GET /public/v1/proposals/:token", () => {
     expect((await get(TOKEN)).json().data.venue).toMatchObject({ address, phone: "555 0142" });
   });
 
+  it("forwards the venue cancellation policy when present on the proposal view (#15402)", async () => {
+    const cancellationPolicy = {
+      freeCancellationHours: 48,
+      lateCancellationFeePercent: 50,
+      noShowFeePercent: 100,
+    };
+    vi.mocked(getProposalPublicView).mockResolvedValue({
+      kind: "ok",
+      view: { ...VIEW, venue: { ...VIEW.venue, cancellationPolicy } },
+    });
+    expect((await get(TOKEN)).json().data.venue.cancellationPolicy).toEqual(cancellationPolicy);
+  });
+
   it("answers 404 for an unknown or malformed token", async () => {
     vi.mocked(getProposalPublicView).mockResolvedValue({ kind: "missing" });
     const res = await get("nope");

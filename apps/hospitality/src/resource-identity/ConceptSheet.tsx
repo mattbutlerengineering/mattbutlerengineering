@@ -21,7 +21,6 @@ const NAMES: Readonly<Record<ConceptId, string>> = {
   profile: "Profile",
   settings: "Settings",
   terminology: "Terminology",
-  users: "Users",
   activity: "Activity",
 };
 

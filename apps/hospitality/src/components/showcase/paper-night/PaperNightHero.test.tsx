@@ -6,6 +6,7 @@ import enUS from "../../../i18n/catalogs/en-US.json";
 
 const copy = enUS.showcase;
 const signIn = vi.fn();
+const openVenue = vi.fn();
 
 // rialto caches its device context at load, so the preference is set here instead.
 const motion = vi.hoisted(() => ({ reduced: false }));
@@ -91,6 +92,7 @@ describe("PaperNightHero", () => {
     clock = installFrameClock();
     motion.reduced = false;
     signIn.mockReset();
+    openVenue.mockReset();
     setOnScreen = stubObserver();
   });
 
@@ -99,7 +101,8 @@ describe("PaperNightHero", () => {
     vi.unstubAllGlobals();
   });
 
-  const renderHero = () => render(<PaperNightHero onSignIn={signIn} signingIn={false} />);
+  const renderHero = () =>
+    render(<PaperNightHero onSignIn={signIn} onOpenVenue={openVenue} signingIn={false} />);
 
   it("opens on the afternoon: the first headline, its clock, and the first hour current", () => {
     renderHero();
@@ -118,12 +121,14 @@ describe("PaperNightHero", () => {
     }
   });
 
-  it("carries the one Sign In button and a link on to the scenes", () => {
+  it("carries the one Sign In button, an Open a venue button, and a link on to the scenes", () => {
     renderHero();
     const buttons = screen.getAllByRole("button", { name: /sign in/i });
     expect(buttons).toHaveLength(1);
     fireEvent.click(buttons[0]!);
     expect(signIn).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(hero()).getByRole("button", { name: copy.hero.openVenue }));
+    expect(openVenue).toHaveBeenCalledTimes(1);
     expect(within(hero()).getByRole("link", { name: copy.hero.start })).toHaveAttribute(
       "href",
       "#prep"

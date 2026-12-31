@@ -39,7 +39,6 @@ const PAGES: Readonly<Record<string, Names>> = {
   profile: top("profile", "profile", "profile.title"),
   settings: top("settings", "settings", "settings.title"),
   terminology: top("terminology", "terminology", "terminology.title"),
-  admin: top("users", "admin", "admin.title"),
   // The trail's last crumb on the hub is Overview, not the route's own label (DashboardLayout).
   availability: same(
     "nav.items.availability",
@@ -70,7 +69,6 @@ const PAGES: Readonly<Record<string, Names>> = {
 };
 
 const KNOWN_MISMATCHES = [
-  "admin",
   "availability",
   "explain/walk",
   "floor-plans",
@@ -80,6 +78,7 @@ const KNOWN_MISMATCHES = [
 
 /** Routes that only redirect, so they show no page. */
 const REDIRECTS = new Set([
+  "admin",
   "hours",
   "seasonal",
   "seasonal/new",
@@ -112,7 +111,6 @@ const PAGE_FILES: Readonly<Record<string, string>> = {
   profile: "ProfilePage",
   settings: "SettingsPage",
   terminology: "TerminologyPage",
-  admin: "AdminPage",
   availability: "AvailabilityHubPage",
   "booking-rules": "../components/availability/BookingRulesPage",
   history: "../components/availability/AvailabilityHistoryPage",

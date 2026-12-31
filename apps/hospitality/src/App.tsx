@@ -205,7 +205,6 @@ export function App() {
       <Suspense fallback={null}>
         <ThemeServerSync />
       </Suspense>
-      {nav}
       <Suspense fallback={<LoadingPage />}>
         <Outlet />
       </Suspense>

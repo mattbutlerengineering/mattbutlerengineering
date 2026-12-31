@@ -130,6 +130,39 @@ describe("ProposalPage", () => {
     expect(screen.getByTestId("proposal-card")).toHaveTextContent("T1, T2");
   });
 
+  it("shows the venue's cancellation terms before Accept & pay when a policy is configured (#15402)", async () => {
+    mockFetch.mockResolvedValueOnce(
+      json(200, {
+        data: {
+          ...proposal,
+          venue: {
+            ...proposal.venue,
+            cancellationPolicy: {
+              freeCancellationHours: 48,
+              lateCancellationFeePercent: 50,
+              noShowFeePercent: 100,
+            },
+          },
+        },
+      })
+    );
+    renderPage();
+
+    const terms = await screen.findByTestId("proposal-cancellation-terms");
+    expect(terms).toHaveTextContent("Cancellation Policy");
+    expect(terms).toHaveTextContent("Free cancellation up to 48 hours before your reservation.");
+    expect(terms).toHaveTextContent("50% fee ($250.00)");
+    expect(terms).toHaveTextContent("100% no-show fee ($500.00)");
+  });
+
+  it("says there are no cancellation fees before Accept & pay when the venue has no policy (#15402)", async () => {
+    mockFetch.mockResolvedValueOnce(json(200, { data: proposal }));
+    renderPage();
+
+    const terms = await screen.findByTestId("proposal-cancellation-terms");
+    expect(terms).toHaveTextContent("This venue has no late-cancellation or no-show fee.");
+  });
+
   it("names the first six tables held and counts the rest", async () => {
     const tables = Array.from({ length: 8 }, (_, i) => ({
       id: `t${i + 1}`,

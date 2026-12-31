@@ -391,14 +391,19 @@ describe("App", () => {
     expect(screen.queryByTestId("auth-layout")).toBeNull();
   });
 
-  it("hands the global nav its link labels from the active locale's catalog", () => {
-    renderAt({ phase: "ready" });
+  it("hands the global nav its link labels from the active locale's catalog while signed out", () => {
+    renderAt({ phase: "signed-out", afterSignOut: false });
     expect(JSON.parse(screen.getByTestId("global-nav").dataset["labels"] ?? "{}")).toEqual({
       marketing: "Home",
       hospitality: "Hospitality",
       rialto: "Design System",
       gen: "Gen Playground",
     });
+  });
+
+  it("hides the portfolio global nav once signed in (#15402)", () => {
+    renderAt({ phase: "ready" });
+    expect(screen.queryByTestId("global-nav")).toBeNull();
   });
 
   it("renders Outlet in a flex column layout when ready", () => {

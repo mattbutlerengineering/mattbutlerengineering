@@ -237,6 +237,12 @@ export interface ProposalData {
     address?: ManagedVenueAddress;
     phone?: string;
     theme?: VenueTheme;
+    /** Venue cancellation policy from Booking rules, when configured (#15402). */
+    cancellationPolicy?: {
+      freeCancellationHours: number;
+      lateCancellationFeePercent: number | null;
+      noShowFeePercent: number | null;
+    };
   };
   /** Requested event date, YYYY-MM-DD. */
   date: string;
@@ -268,6 +274,13 @@ const proposalDataSchema: z.ZodSchema<ProposalData> = z.object({
     address: managedVenueAddressSchema.optional(),
     phone: z.string().optional(),
     theme: VenueThemeSchema.optional(),
+    cancellationPolicy: z
+      .object({
+        freeCancellationHours: z.number(),
+        lateCancellationFeePercent: z.number().nullable(),
+        noShowFeePercent: z.number().nullable(),
+      })
+      .optional(),
   }),
   date: z.string(),
   startTime: z.string().nullable().optional(),

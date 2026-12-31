@@ -81,6 +81,11 @@ function futureDateString(daysFromNow: number): string {
   return `${year}-${month}-${day}`;
 }
 
+/** The card starts folded to one closed row when the guest has no active connection (#15402). */
+function openCard(heading: string = enUS.manageReservation.assistant.heading) {
+  fireEvent.click(screen.getByRole("button", { name: heading }));
+}
+
 /** The form sits behind "Set up a connection" (mbe-ui-studio); open it before filling it in. */
 function openForm() {
   fireEvent.click(screen.getByRole("button", { name: enUS.manageReservation.assistant.open }));
@@ -100,10 +105,19 @@ describe("GuestAssistantCard", () => {
     vi.restoreAllMocks();
   });
 
-  it("folds the connection form behind one button until the guest asks for it", async () => {
+  it("collapses to one closed row by default when the guest has no active connection (#15402)", async () => {
     render(
       <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
     );
+
+    await waitFor(() => expect(listTokens).toHaveBeenCalledTimes(1));
+    const trigger = screen.getByRole("button", {
+      name: enUS.manageReservation.assistant.heading,
+    });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
 
     const open = await screen.findByRole("button", {
       name: enUS.manageReservation.assistant.open,
@@ -116,6 +130,19 @@ describe("GuestAssistantCard", () => {
     expect(
       screen.queryByRole("button", { name: enUS.manageReservation.assistant.open })
     ).toBeNull();
+  });
+
+  it("stays collapsed when the guest only has revoked connections (#15402)", async () => {
+    listTokens.mockResolvedValue([revokedItem]);
+    render(
+      <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
+    );
+
+    await waitFor(() => expect(listTokens).toHaveBeenCalledTimes(1));
+    const trigger = screen.getByRole("button", {
+      name: enUS.manageReservation.assistant.heading,
+    });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
 
   it("says when a connection has expired (#14660)", async () => {
@@ -161,6 +188,8 @@ describe("GuestAssistantCard", () => {
       <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
     );
 
+    await waitFor(() => expect(listTokens).toHaveBeenCalledTimes(1));
+    openCard();
     await screen.findByText(enUS.manageReservation.assistant.list.empty);
 
     openForm();
@@ -224,6 +253,8 @@ describe("GuestAssistantCard", () => {
       <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
     );
 
+    await waitFor(() => expect(listTokens).toHaveBeenCalledTimes(1));
+    openCard();
     await screen.findByText(enUS.manageReservation.assistant.list.empty);
     openForm();
     fireEvent.change(screen.getByLabelText("Connection name"), {
@@ -244,6 +275,8 @@ describe("GuestAssistantCard", () => {
       <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
     );
 
+    await waitFor(() => expect(listTokens).toHaveBeenCalledTimes(1));
+    openCard();
     await screen.findByText(enUS.manageReservation.assistant.list.empty);
     openForm();
     fireEvent.change(screen.getByLabelText("Connection name"), {
@@ -346,6 +379,8 @@ describe("GuestAssistantCard", () => {
       <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
     );
 
+    await waitFor(() => expect(listTokens).toHaveBeenCalledTimes(1));
+    openCard();
     expect(
       await screen.findByText(enUS.manageReservation.assistant.errors.loadTitle)
     ).toBeInTheDocument();
@@ -361,6 +396,8 @@ describe("GuestAssistantCard", () => {
       <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
     );
 
+    await waitFor(() => expect(listTokens).toHaveBeenCalledTimes(1));
+    openCard();
     await screen.findByText(enUS.manageReservation.assistant.list.empty);
     openForm();
     fireEvent.change(screen.getByLabelText("Connection name"), {
@@ -377,6 +414,8 @@ describe("GuestAssistantCard", () => {
       <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
     );
 
+    await waitFor(() => expect(listTokens).toHaveBeenCalledTimes(1));
+    openCard();
     await screen.findByText(enUS.manageReservation.assistant.list.empty);
     openForm();
     fireEvent.click(screen.getByRole("button", { name: "Create connection" }));
@@ -406,6 +445,7 @@ describe("GuestAssistantCard", () => {
     expect(
       await screen.findByRole("heading", { name: "Conecta tu asistente de IA" })
     ).toBeInTheDocument();
+    openCard("Conecta tu asistente de IA");
     fireEvent.click(screen.getByRole("button", { name: "Configurar una conexión" }));
     expect(screen.getByRole("button", { name: "Crear conexión" })).toBeInTheDocument();
     unmount();
@@ -417,6 +457,7 @@ describe("GuestAssistantCard", () => {
     expect(
       await screen.findByRole("heading", { name: "Connectez votre assistant IA" })
     ).toBeInTheDocument();
+    openCard("Connectez votre assistant IA");
     fireEvent.click(screen.getByRole("button", { name: "Configurer une connexion" }));
     expect(screen.getByRole("button", { name: "Créer la connexion" })).toBeInTheDocument();
   });

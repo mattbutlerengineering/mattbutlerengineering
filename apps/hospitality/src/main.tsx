@@ -13,7 +13,6 @@ import { AuthConfigError } from "./components/AuthConfigError";
 import { GuestSurface } from "./components/GuestSurface";
 import { LoadingPage } from "./pages/LoadingPage";
 import { RouteErrorPage } from "./components/error-page/RouteErrorPage.js";
-import { RequireAdmin } from "./components/RequireAdmin";
 import { validateAuthConfig } from "./constants/auth";
 import { currentHostConfig, legacyPathRedirect } from "./lib/host-brand.js";
 import { I18nextProvider } from "react-i18next";
@@ -119,7 +118,6 @@ const AvailabilityGuidePage = lazyPage(
 const TerminologyPage = lazyPage(() => import("./pages/TerminologyPage.js"), "TerminologyPage");
 const ProfilePage = lazyPage(() => import("./pages/ProfilePage.js"), "ProfilePage");
 const SettingsPage = lazyPage(() => import("./pages/SettingsPage.js"), "SettingsPage");
-const AdminPage = lazyPage(() => import("./pages/AdminPage.js"), "AdminPage");
 const VenueOnboardingPage = lazyPage(
   () => import("./pages/VenueOnboardingPage.js"),
   "VenueOnboardingPage"
@@ -681,14 +679,9 @@ const createRouter = createBrowserRouter(
               ),
             },
             {
+              // Users page removed from the venue app (#15402).
               path: "admin",
-              element: (
-                <RequireAdmin>
-                  <Suspense fallback={<LoadingPage />}>
-                    <AdminPage />
-                  </Suspense>
-                </RequireAdmin>
-              ),
+              element: <Navigate to="/" replace />,
             },
             {
               // Venue Setup became the Availability map (#8864), retired into the hub (#10032).

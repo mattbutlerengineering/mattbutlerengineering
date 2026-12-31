@@ -7,7 +7,6 @@ import esMX from "./catalogs/es-MX.json";
 import frCA from "./catalogs/fr-CA.json";
 import { ProfilePage } from "../pages/ProfilePage.js";
 import { SettingsPage } from "../pages/SettingsPage.js";
-import { AdminPage } from "../pages/AdminPage.js";
 import { BookingWidgetDemoPage } from "../pages/BookingWidgetDemoPage.js";
 import { NotFoundPage } from "../pages/NotFoundPage.js";
 import { evaluateCancellationQuote } from "../hooks/useCancellationQuote.js";
@@ -191,13 +190,6 @@ describe.each(CASES)("staff pages in $tag", (c) => {
     expect(screen.getByRole("heading", { name: c.settingsTitle })).toBeInTheDocument();
     expect(screen.getByText(c.settingsAppearance)).toBeInTheDocument();
     expect(screen.getByText(c.settingsAccessTokens)).toBeInTheDocument();
-  });
-
-  it("translates the admin page", async () => {
-    await useLocale(c.tag, c.catalog);
-    render(<AdminPage />);
-    expect(screen.getByText(c.adminUsers)).toBeInTheDocument();
-    expect(screen.getByText(c.adminShown)).toBeInTheDocument();
   });
 
   it("translates the booking widget demo page", async () => {

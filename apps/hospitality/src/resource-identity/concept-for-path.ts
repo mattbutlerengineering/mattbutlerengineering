@@ -18,7 +18,6 @@ const CONCEPT_ROUTES: readonly (readonly [string, ConceptId])[] = [
   ["/profile", "profile"],
   ["/settings", "settings"],
   ["/terminology", "terminology"],
-  ["/admin", "users"],
   ["/activity", "activity"],
 ];
 

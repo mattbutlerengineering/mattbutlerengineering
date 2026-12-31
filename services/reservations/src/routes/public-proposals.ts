@@ -31,6 +31,16 @@ export const publicProposalRoutes: FastifyPluginAsync = async (fastify) => {
             ...(v.venue.address ? { address: v.venue.address } : {}),
             ...(v.venue.phone ? { phone: v.venue.phone } : {}),
             ...(v.venue.theme ? { theme: v.venue.theme } : {}),
+            ...(v.venue.cancellationPolicy
+              ? {
+                  cancellationPolicy: {
+                    freeCancellationHours: v.venue.cancellationPolicy.freeCancellationHours,
+                    lateCancellationFeePercent:
+                      v.venue.cancellationPolicy.lateCancellationFeePercent,
+                    noShowFeePercent: v.venue.cancellationPolicy.noShowFeePercent,
+                  },
+                }
+              : {}),
           },
           date: v.date,
           startTime: v.startTime,

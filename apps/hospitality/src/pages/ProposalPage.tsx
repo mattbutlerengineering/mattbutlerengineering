@@ -13,6 +13,7 @@ import {
   Text,
 } from "@mattbutlerengineering/rialto";
 import type { FloorPlan, FloorPlanLayout, Table, TableShapeMetadata } from "@mbe/types";
+import { describeCancellationPolicy } from "@mbe/cancellation-policy";
 import { ApiClientError, type ProposalAcceptResult, type ProposalData } from "@mbe/api-client";
 import { ProposalAccept, type ProposalAcceptProps } from "./ProposalAccept.js";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
@@ -232,6 +233,15 @@ function ProposalPageContent() {
   // Keyed on status alone, so a guest mid-payment keeps the same mounted form while it confirms.
   const open = data.status === "SENT";
   const dueToday = data.depositCents > 0 ? money(data.depositCents) : null;
+  const cancellationTerms =
+    data.depositCents > 0 && data.venue.cancellationPolicy
+      ? describeCancellationPolicy({
+          depositAmountCents: data.depositCents,
+          freeCancellationHours: data.venue.cancellationPolicy.freeCancellationHours,
+          lateCancellationFeePercent: data.venue.cancellationPolicy.lateCancellationFeePercent,
+          noShowFeePercent: data.venue.cancellationPolicy.noShowFeePercent,
+        })
+      : null;
 
   const outcome =
     // A paid guest whose event has just begun reads "confirming", never "expired".
@@ -334,6 +344,28 @@ function ProposalPageContent() {
                           <Text variant="caption" color="secondary">
                             {t("proposalPage.dueTodayNote")}
                           </Text>
+                        </div>
+                        <div className={styles.policy} data-testid="proposal-cancellation-terms">
+                          {cancellationTerms?.kind === "free-window" ? (
+                            <>
+                              <Text variant="label" as="h3">
+                                {t("bookingWidget.payment.cancellationPolicy")}
+                              </Text>
+                              <Text variant="caption" color="secondary">
+                                {t("bookingWidget.cancellationTerms", {
+                                  count: cancellationTerms.freeHours,
+                                  lateFeePercent: cancellationTerms.lateFeePercent,
+                                  lateFee: money(cancellationTerms.lateFeeAmountCents),
+                                  noShowFeePercent: cancellationTerms.noShowFeePercent,
+                                  noShowFee: money(cancellationTerms.noShowFeeAmountCents),
+                                })}
+                              </Text>
+                            </>
+                          ) : (
+                            <Text variant="caption" color="secondary">
+                              {t("proposalPage.noCancellationFees")}
+                            </Text>
+                          )}
                         </div>
                       </>
                     ) : null}

@@ -147,7 +147,7 @@ describe("buildNavSections", () => {
       const ids = buildNavSections(OPERATIONAL_READINESS, true)
         .filter((s) => s.label)
         .map((s) => s.id);
-      expect(ids).toEqual(["Tonight", "Guests & insights", "Manage", "Account", "Admin"]);
+      expect(ids).toEqual(["Tonight", "Guests & insights", "Manage", "Account"]);
     });
 
     it("includes a Manage section", () => {
@@ -193,11 +193,11 @@ describe("buildNavSections", () => {
   });
 
   describe("utility groups sit at the end", () => {
-    it("marks Account and Admin placement 'end' in every readiness state, and nothing else", () => {
+    it("marks Account placement 'end' in every readiness state, and nothing else", () => {
       for (const readiness of [NO_VENUE_READINESS, SETUP_READINESS, OPERATIONAL_READINESS]) {
         const sections = buildNavSections(readiness, true);
         const ended = sections.filter((s) => s.placement === "end").map((s) => s.label);
-        expect(ended).toEqual(["Account", "Admin"]);
+        expect(ended).toEqual(["Account"]);
       }
     });
 
@@ -215,21 +215,13 @@ describe("buildNavSections", () => {
     });
   });
 
-  describe("admin gating (#3069)", () => {
-    it("includes the Admin section only for admins in operational mode", () => {
-      const asAdmin = buildNavSections(OPERATIONAL_READINESS, true);
-      expect(asAdmin.find((s) => s.label === "Admin")).toBeDefined();
-
-      const asNonAdmin = buildNavSections(OPERATIONAL_READINESS, false);
-      expect(asNonAdmin.find((s) => s.label === "Admin")).toBeUndefined();
-    });
-
-    it("includes the Admin section only for admins in setup mode", () => {
-      const asAdmin = buildNavSections(SETUP_READINESS, true);
-      expect(asAdmin.find((s) => s.label === "Admin")).toBeDefined();
-
-      const asNonAdmin = buildNavSections(SETUP_READINESS, false);
-      expect(asNonAdmin.find((s) => s.label === "Admin")).toBeUndefined();
+  describe("Users page removed from venue nav (#15402)", () => {
+    it("omits the Admin section and Users item in operational and setup modes even for admins", () => {
+      for (const readiness of [NO_VENUE_READINESS, SETUP_READINESS, OPERATIONAL_READINESS]) {
+        const sections = buildNavSections(readiness, true);
+        expect(sections.find((s) => s.label === "Admin")).toBeUndefined();
+        expect(sections.flatMap((s) => s.items).find((i) => i.id === "admin")).toBeUndefined();
+      }
     });
   });
 
@@ -267,7 +259,6 @@ describe("sectionLabelForSegment", () => {
     ["activity", "Guests & insights"],
     ["availability", "Manage"],
     ["settings", "Account"],
-    ["admin", "Admin"],
   ])("names the section that owns /%s", (segment, label) => {
     expect(sectionLabelForSegment(operational, segment)).toBe(label);
   });

@@ -100,8 +100,12 @@ describe("ShowcaseLanding", () => {
     fireEvent.click(signInButtons[0]!);
     expect(signIn).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("button", { name: copy.morning.open }));
+    fireEvent.click(screen.getByRole("button", { name: copy.hero.openVenue }));
     expect(signIn).toHaveBeenCalledTimes(2);
+    expect(signIn).toHaveBeenLastCalledWith({ returnTo: "/onboarding" });
+
+    fireEvent.click(screen.getByRole("button", { name: copy.morning.open }));
+    expect(signIn).toHaveBeenCalledTimes(3);
   });
 
   it("titles the document as the sign-in gate does, and hands the title back on leaving", () => {

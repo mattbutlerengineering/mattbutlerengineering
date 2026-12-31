@@ -2747,6 +2747,7 @@
     "quoteTitle": "Tu cotización",
     "dueToday": "Depósito a pagar hoy",
     "dueTodayNote": "Se cobra al aceptar, para apartar tus mesas.",
+    "noCancellationFees": "Este lugar no cobra cargo por cancelación tardía ni por no presentarse.",
     "acceptAndPay": "Aceptar y pagar {{amount}}",
     "acceptNoDeposit": "Aceptar propuesta",
     "tablesAndMore_one": "{{names}} y {{count}} más",
@@ -5835,7 +5836,8 @@
       "concept": "Concepto"
     },
     "hero": {
-      "start": "Empezar la noche"
+      "start": "Empezar la noche",
+      "openVenue": "Abrir un restaurante"
     },
     "scenes": {
       "hero": {

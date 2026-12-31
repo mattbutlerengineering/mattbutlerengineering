@@ -2747,6 +2747,7 @@
     "quoteTitle": "Votre devis",
     "dueToday": "Dépôt à payer aujourd'hui",
     "dueTodayNote": "Débité à l'acceptation, pour retenir vos tables.",
+    "noCancellationFees": "Cet établissement n'applique aucuns frais d'annulation tardive ni de non-présentation.",
     "acceptAndPay": "Accepter et payer {{amount}}",
     "acceptNoDeposit": "Accepter la proposition",
     "tablesAndMore_one": "{{names}} et {{count}} autre",
@@ -5835,7 +5836,8 @@
       "concept": "Concept"
     },
     "hero": {
-      "start": "Commencer la soirée"
+      "start": "Commencer la soirée",
+      "openVenue": "Ouvrir un restaurant"
     },
     "scenes": {
       "hero": {

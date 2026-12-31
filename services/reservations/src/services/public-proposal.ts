@@ -12,6 +12,12 @@ export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 export type PublicProposalStatus =
   "SENT" | "ACCEPTED" | "CHANGES_REQUESTED" | "DECLINED" | "EXPIRED";
 
+export interface PublicProposalCancellationPolicy {
+  freeCancellationHours: number;
+  lateCancellationFeePercent: number | null;
+  noShowFeePercent: number | null;
+}
+
 export interface PublicProposalView {
   venue: {
     name: string;
@@ -20,6 +26,7 @@ export interface PublicProposalView {
     address?: VenueAddress;
     phone?: string;
     theme?: VenueTheme;
+    cancellationPolicy?: PublicProposalCancellationPolicy;
   };
   /** The requested event date, YYYY-MM-DD. */
   date: string;
@@ -96,6 +103,9 @@ export async function getProposalPublicView(
             currencyCode: true,
             ianaTimezone: true,
             settings: true,
+            freeCancellationHours: true,
+            lateCancellationFeePercent: true,
+            noShowFeePercent: true,
           },
         },
       },
@@ -131,6 +141,14 @@ export async function getProposalPublicView(
     const timePair = resolveEventTimePair(row, row.request);
     const theme = toPublicVenueTheme((row.venue.settings as { theme?: unknown } | null)?.theme);
     const { address, phone } = nightOfVenueFields(row.venue.settings);
+    const cancellationPolicy =
+      row.venue.freeCancellationHours != null
+        ? {
+            freeCancellationHours: row.venue.freeCancellationHours,
+            lateCancellationFeePercent: row.venue.lateCancellationFeePercent ?? null,
+            noShowFeePercent: row.venue.noShowFeePercent ?? null,
+          }
+        : undefined;
 
     return {
       kind: "ok",
@@ -142,6 +160,7 @@ export async function getProposalPublicView(
           ...(address ? { address } : {}),
           ...(phone ? { phone } : {}),
           ...(theme ? { theme } : {}),
+          ...(cancellationPolicy ? { cancellationPolicy } : {}),
         },
         date: row.request.requestedDate.toISOString().slice(0, 10),
         startTime: timePair.startTime,
