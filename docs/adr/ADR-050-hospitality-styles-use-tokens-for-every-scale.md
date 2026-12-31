@@ -39,7 +39,7 @@ In `apps/hospitality/src/**/*.css`:
 5. **Visually hidden** content in new code uses rialto `VisuallyHidden`. The 19 existing copies of the clip-rect class stay until their file is next touched; the scanner allows their `margin: -1px`.
 6. **Inline `style`** is for runtime values only (a computed width, a position). Static layout goes in a CSS module.
 
-`src/style-scales.test.ts` enforces rules 1 to 3. `design-consistency-allowlist.json` lists today's debt per file; entries only shrink, and an entry that no longer offends fails.
+Stylelint enforces rules 1 to 3, repo-wide since [ADR-090](ADR-090-stylesheets-are-linted-with-stylelint.md), which replaced this app's `style-scales.test.ts` scanner. `stylelint-suppressions.json` counts the remaining debt.
 
 ## Consequences
 

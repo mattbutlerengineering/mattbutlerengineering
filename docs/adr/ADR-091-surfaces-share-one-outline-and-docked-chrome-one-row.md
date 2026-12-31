@@ -1,11 +1,11 @@
 ---
-id: ADR-090
+id: ADR-091
 title: Surfaces Share One Outline and Docked Chrome One Row
 status: active
 date: 2026-12-31
 ---
 
-# ADR-090: Surfaces Share One Outline and Docked Chrome One Row
+# ADR-091: Surfaces Share One Outline and Docked Chrome One Row
 
 The Owner reported on 2026-12-31 that `/availability` looked off because its borders did not agree. Extends [ADR-086](ADR-086-dashboard-pages-share-one-rhythm-and-three-widths.md), whose audit covered spacing and copy but not surfaces.
 
@@ -23,7 +23,7 @@ The Owner reported on 2026-12-31 that `/availability` looked off because its bor
 
 ## Consequences
 
-- `src/style-scales.test.ts` (`borderless-panel`) fails on a new rule that casts an `sm`, `md`, `lg` or `elevated` shadow with no outline (cases in `src/borderless-panel.test.ts`; nested rules and literal shadows are not read); `src/chrome-row.test.ts` pins rules 4 and 5.
+- `src/borderless-panel.test.ts` fails on a new rule that casts an `sm`, `md`, `lg` or `elevated` shadow with no outline (nested rules and literal shadows are not read); `src/chrome-row.test.ts` pins rules 4 and 5.
 - Rules 1 and 3 (which radius, and `Card` before hand-written CSS) are checked in review only.
 - The UI-quality tell `agent-built/gray-card-border` does not apply to this outline, which is the design system's own.
 - The identity edge ([ADR-045](ADR-045-resource-icons-are-hand-drawn-stickers-painted-from-tokens.md)) is unchanged: it marks a resource, it is not an outline.

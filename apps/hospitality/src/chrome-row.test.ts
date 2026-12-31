@@ -10,8 +10,8 @@ function block(file: string, selector: string): string {
   return start < 0 ? "" : css.slice(start, css.indexOf("}", start));
 }
 
-/** ADR-090: the dividers under the venue switcher and the breadcrumb bar are one line. */
-describe("ADR-090 docked chrome", () => {
+/** ADR-091: the dividers under the venue switcher and the breadcrumb bar are one line. */
+describe("ADR-091 docked chrome", () => {
   it.each([
     [
       "components/VenueSwitcher.module.css",

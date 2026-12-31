@@ -28,7 +28,7 @@
   overflow: hidden;
   background: var(--rialto-surface);
   color: var(--rialto-text-primary);
-  /* ADR-090: the venue switcher and the breadcrumb bar end on one divider. */
+  /* ADR-091: the venue switcher and the breadcrumb bar end on one divider. */
   --hospitality-chrome-row: 3rem;
 }
 
@@ -301,7 +301,7 @@
   }
 }
 
-/* ADR-090: docked controls stay flat. Rialto's secondary Button raises on hover and press at
+/* ADR-091: docked controls stay flat. Rialto's secondary Button raises on hover and press at
    (0,2,0); the focus ring still wins because these skip a focused button. */
 .root .commandHint:hover:not(:focus-visible),
 .root .commandHint:active:not(:focus-visible),

@@ -1,10 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { borderlessPanels } from "./style-scan.js";
+import allowlist from "./design-consistency-allowlist.json" with { type: "json" };
+import { borderlessPanels, scanSurfaces } from "./surface-scan.js";
 
 const SHADOW = "box-shadow: var(--rialto-shadow-md);";
 const flagged = (css: string) => borderlessPanels("x.css", css).length > 0;
 
-/** ADR-090 rule 2, against the shapes a stylesheet can take. */
+/** ADR-091 rule 2, against the shapes a stylesheet can take. */
 describe("borderlessPanels", () => {
   it.each([
     ["a shadow with no border", `.a { ${SHADOW} }`],
@@ -24,5 +25,21 @@ describe("borderlessPanels", () => {
     ["a focus ring", ".a { box-shadow: var(--rialto-shadow-focus); }"],
   ])("passes %s", (_, css) => {
     expect(flagged(css)).toBe(false);
+  });
+});
+
+/** Debt is listed with its reason; an entry that no longer offends must go. */
+describe("the app's stylesheets", () => {
+  const allowed: Record<string, string> = allowlist["borderless-panel"];
+  const offenders = scanSurfaces();
+
+  it("cast no resting shadow without an outline", () => {
+    const fresh = offenders.filter((o) => !(o.file in allowed)).map((o) => `${o.file}:${o.line}`);
+    expect(fresh).toEqual([]);
+  });
+
+  it("still offend wherever the allowlist says they do", () => {
+    const stale = Object.keys(allowed).filter((file) => !offenders.some((o) => o.file === file));
+    expect(stale).toEqual([]);
   });
 });

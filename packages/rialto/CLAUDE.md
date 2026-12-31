@@ -10,6 +10,8 @@ Philosophy, token tables, file maps, motion/localization/overlay details: [docs/
 - **Easing:** never raw `cubic-bezier()` — use `--rialto-ease-precision` (crisp) or `--rialto-ease-smooth` (gentle).
 - **RTL:** always CSS logical properties (`margin-inline-*`, `padding-inline-*`, `inset-inline-*`, `border-inline-*`, `text-align: start|end`). Exceptions: `transform-origin` (add `[dir='rtl']` override), centering `translateX(-50%)` (directional animations need RTL keyframes).
 
+`pnpm lint:css` (repo root) enforces these in every `.css` file under `src/` ([ADR-090](../../docs/adr/ADR-090-stylesheets-are-linted-with-stylelint.md)).
+
 ## Motion Rules
 
 Policy: [docs/motion.md](./docs/motion.md). Details: [docs/reference.md § Motion details](./docs/reference.md#motion-details).

@@ -1,5 +1,5 @@
 /*
- * ADR-090: a resting panel. The same outline, radius, fill and shadow as rialto's `Card`, for the
+ * ADR-091: a resting panel. The same outline, radius, fill and shadow as rialto's `Card`, for the
  * places a panel cannot be one (a list, a strip, a row of its own).
  */
 .panel {
@@ -9,7 +9,7 @@
   box-shadow: var(--rialto-shadow-sm);
 }
 
-/* ADR-090: a tile or row inside a list or grid. Outlined, and flat so the list reads as one. */
+/* ADR-091: a tile or row inside a list or grid. Outlined, and flat so the list reads as one. */
 .row {
   border: 1px solid var(--rialto-border);
   border-radius: var(--rialto-radius-default);
