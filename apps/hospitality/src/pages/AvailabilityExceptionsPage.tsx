@@ -53,6 +53,7 @@ import { minutesOfDayIn } from "../utils/service-day.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { RefreshFailedBanner } from "../components/RefreshFailedBanner.js";
 import { blocksPage } from "../lib/blocks-page.js";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { CallListDialog } from "../components/availability/CallListDialog.js";
 import { RuleList } from "../components/availability/RuleList.js";
@@ -649,33 +650,39 @@ export function AvailabilityExceptionsPage() {
 
   if (!scope.venueId) {
     return (
-      <div className={styles.page}>
+      <div>
         <PageHeader title={t("availabilityV2.routes.exceptions")} />
-        <Text color="secondary">{t("availabilityV2.common.noVenue")}</Text>
+        <PageBody>
+          <Text color="secondary">{t("availabilityV2.common.noVenue")}</Text>
+        </PageBody>
       </div>
     );
   }
 
   if (blocksPage(configQuery.error, configQuery.data)) {
     return (
-      <div className={styles.page}>
+      <div>
         <PageHeader title={t("availabilityV2.routes.exceptions")} />
-        <ErrorRetryBanner
-          title={t("availabilityV2.common.loadError")}
-          error={describeV2Refusal(configQuery.error, t)}
-          onRetry={() => void configQuery.refetch()}
-        />
+        <PageBody>
+          <ErrorRetryBanner
+            title={t("availabilityV2.common.loadError")}
+            error={describeV2Refusal(configQuery.error, t)}
+            onRetry={() => void configQuery.refetch()}
+          />
+        </PageBody>
       </div>
     );
   }
 
   if (configQuery.isLoading || !v2) {
     return (
-      <div className={styles.page} role="status" aria-label={t("availabilityV2.common.loading")}>
+      <div role="status" aria-label={t("availabilityV2.common.loading")}>
         <PageHeader title={t("availabilityV2.routes.exceptions")} />
-        <SkeletonGroup>
-          <Skeleton variant="text" lines={5} />
-        </SkeletonGroup>
+        <PageBody>
+          <SkeletonGroup>
+            <Skeleton variant="text" lines={5} />
+          </SkeletonGroup>
+        </PageBody>
       </div>
     );
   }
@@ -701,7 +708,7 @@ export function AvailabilityExceptionsPage() {
   const canConfirmStepTwo = impact ? decisionsReady(impact.groups, choices) : false;
 
   return (
-    <div className={styles.page} data-testid="exceptions-v2-page">
+    <div data-testid="exceptions-v2-page">
       <PageHeader
         title={t("availabilityV2.routes.exceptions")}
         aside={
@@ -713,72 +720,94 @@ export function AvailabilityExceptionsPage() {
         }
         asideBesideTitle
       />
+      <PageBody>
+        <RefreshFailedBanner
+          error={configQuery.error}
+          data={configQuery.data}
+          onRetry={() => void configQuery.refetch()}
+        />
 
-      <RefreshFailedBanner
-        error={configQuery.error}
-        data={configQuery.data}
-        onRetry={() => void configQuery.refetch()}
-      />
+        {error && !draft && !reopening && (
+          <Alert variant="error" title={t("alertTitle.saveFailed")}>
+            {error}
+          </Alert>
+        )}
 
-      {error && !draft && !reopening && (
-        <Alert variant="error" title={t("alertTitle.saveFailed")}>
-          {error}
-        </Alert>
-      )}
-
-      {liveExceptions.length === 0 ? (
-        <EmptyState heading={t("availabilityV2.exceptions.empty")} headingLevel={3} />
-      ) : (
-        <RuleList rules={liveExceptions} serviceDate={scope.serviceDate ?? scope.today}>
-          {(ex) => {
-            const summary = summaryByRule.get(ex.id);
-            const isRange = ex.kind === "closed" && ex.endsOn > ex.startsOn;
-            const kindLabel =
-              ex.kind === "closed"
-                ? t("availabilityV2.exceptions.kindClosed")
-                : ex.kind === "different_hours"
-                  ? t("availabilityV2.exceptions.kindDifferentHours")
-                  : t("availabilityV2.exceptions.kindUseSchedule");
-            return (
-              <li className={styles.card}>
-                <div className={styles.cardMeta}>
-                  <div className={styles.tagRow}>
-                    <Text variant="body">{ruleDates(ex, format, t)}</Text>
-                    <Tag>{kindLabel}</Tag>
-                    {ex.kind === "different_hours" && isMetadataOnlyException(ex) && (
-                      <Tag>{t("availabilityV2.exceptions.inheritsHours")}</Tag>
+        {liveExceptions.length === 0 ? (
+          <EmptyState heading={t("availabilityV2.exceptions.empty")} headingLevel={3} />
+        ) : (
+          <RuleList rules={liveExceptions} serviceDate={scope.serviceDate ?? scope.today}>
+            {(ex) => {
+              const summary = summaryByRule.get(ex.id);
+              const isRange = ex.kind === "closed" && ex.endsOn > ex.startsOn;
+              const kindLabel =
+                ex.kind === "closed"
+                  ? t("availabilityV2.exceptions.kindClosed")
+                  : ex.kind === "different_hours"
+                    ? t("availabilityV2.exceptions.kindDifferentHours")
+                    : t("availabilityV2.exceptions.kindUseSchedule");
+              return (
+                <li className={styles.card}>
+                  <div className={styles.cardMeta}>
+                    <div className={styles.tagRow}>
+                      <Text variant="body">{ruleDates(ex, format, t)}</Text>
+                      <Tag>{kindLabel}</Tag>
+                      {ex.kind === "different_hours" && isMetadataOnlyException(ex) && (
+                        <Tag>{t("availabilityV2.exceptions.inheritsHours")}</Tag>
+                      )}
+                      {ex.source === "tonight" && (
+                        <Tag>{t("availabilityV2.blocks.tonightTag")}</Tag>
+                      )}
+                    </div>
+                    {ex.guestMessage && (
+                      <Text variant="caption" color="secondary">
+                        {ex.guestMessage}
+                      </Text>
                     )}
-                    {ex.source === "tonight" && <Tag>{t("availabilityV2.blocks.tonightTag")}</Tag>}
                   </div>
-                  {ex.guestMessage && (
-                    <Text variant="caption" color="secondary">
-                      {ex.guestMessage}
-                    </Text>
-                  )}
-                </div>
-                <div className={styles.rowActions}>
-                  {summary && summary.unreachable > 0 && (
-                    <Button variant="secondary" size="sm" onClick={() => setCallListRuleId(ex.id)}>
-                      {t("availabilityV2.common.callList")}
-                    </Button>
-                  )}
-                  {scope.isManager &&
-                    summary &&
-                    summary.refundPending + summary.refundFailed > 0 && (
+                  <div className={styles.rowActions}>
+                    {summary && summary.unreachable > 0 && (
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() => void handleRetryRefunds(ex.id)}
+                        onClick={() => setCallListRuleId(ex.id)}
                       >
-                        {t("availabilityV2.common.retryRefunds")}
+                        {t("availabilityV2.common.callList")}
                       </Button>
                     )}
-                  {scope.isManager && (
-                    <>
-                      <Button variant="secondary" size="sm" onClick={() => openEdit(ex)}>
-                        {t("availabilityV2.exceptions.edit")}
-                      </Button>
-                      {isRange && (
+                    {scope.isManager &&
+                      summary &&
+                      summary.refundPending + summary.refundFailed > 0 && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => void handleRetryRefunds(ex.id)}
+                        >
+                          {t("availabilityV2.common.retryRefunds")}
+                        </Button>
+                      )}
+                    {scope.isManager && (
+                      <>
+                        <Button variant="secondary" size="sm" onClick={() => openEdit(ex)}>
+                          {t("availabilityV2.exceptions.edit")}
+                        </Button>
+                        {isRange && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              clearError();
+                              setReopening({
+                                exception: ex,
+                                mode: "single",
+                                singleDate: ex.startsOn,
+                                tellCancelled: true,
+                              });
+                            }}
+                          >
+                            {t("availabilityV2.exceptions.reopenOneDate")}
+                          </Button>
+                        )}
                         <Button
                           variant="secondary"
                           size="sm"
@@ -786,441 +815,428 @@ export function AvailabilityExceptionsPage() {
                             clearError();
                             setReopening({
                               exception: ex,
-                              mode: "single",
-                              singleDate: ex.startsOn,
+                              mode: "all",
+                              singleDate: "",
                               tellCancelled: true,
                             });
                           }}
                         >
-                          {t("availabilityV2.exceptions.reopenOneDate")}
+                          {t("availabilityV2.exceptions.reopen")}
                         </Button>
-                      )}
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => {
-                          clearError();
-                          setReopening({
-                            exception: ex,
-                            mode: "all",
-                            singleDate: "",
-                            tellCancelled: true,
-                          });
-                        }}
-                      >
-                        {t("availabilityV2.exceptions.reopen")}
-                      </Button>
+                      </>
+                    )}
+                  </div>
+                </li>
+              );
+            }}
+          </RuleList>
+        )}
+
+        {scope.state && (
+          <UpcomingHolidays
+            venueId={scope.venueId}
+            state={scope.state}
+            today={scope.today}
+            isManager={scope.isManager}
+            onOpenDay={(date) => void navigate(availabilityPath({ view: "calendar", date }))}
+            onClose={(rows, _title, request) => closeDates(rows, request)}
+            onSpecialHours={(row, request) => {
+              openNew({ kind: "different_hours", startsOn: row.date, endsOn: row.date }, request);
+            }}
+            onReopen={(ruleId, then) => {
+              const match = liveExceptions.find((e) => e.id === ruleId);
+              // The holiday's step waits for the reopen: it runs only if that is saved.
+              if (match) {
+                clearError();
+                setReopening({
+                  exception: match,
+                  mode: "all",
+                  singleDate: "",
+                  tellCancelled: true,
+                  onDone: then,
+                });
+              } else {
+                void configQuery.refetch();
+                scope.refresh();
+                toast({ title: t("alertTitle.reopenFailed"), variant: "error" });
+              }
+            }}
+            onEditHours={(date) => {
+              const matches = liveExceptions.filter(
+                (e) =>
+                  e.kind === "different_hours" &&
+                  e.startsOn <= date &&
+                  (e.endsOn ?? e.startsOn) >= date
+              );
+              const spanDays = (e: DateException) =>
+                (Date.parse(e.endsOn ?? e.startsOn) - Date.parse(e.startsOn)) / 86_400_000;
+              const match = matches.sort((a, b) => {
+                const diff = spanDays(a) - spanDays(b);
+                return diff !== 0 ? diff : b.startsOn.localeCompare(a.startsOn);
+              })[0];
+              if (match) openEdit(match);
+            }}
+          />
+        )}
+
+        {draft && (
+          <Drawer
+            open
+            onClose={closeDrawer}
+            title={t("availabilityV2.exceptions.add")}
+            footer={
+              <div className={styles.drawerFooter}>
+                <Button
+                  variant="secondary"
+                  aria-disabled={savingNow}
+                  onClick={() => {
+                    if (savingNow) return;
+                    if (impact) {
+                      setImpact(null);
+                      setAlongside(undefined);
+                      setChoices({});
+                      setTellGivenBack(false);
+                    } else closeDrawer();
+                  }}
+                >
+                  {t("availabilityV2.common.cancel")}
+                </Button>
+                {impact ? (
+                  <Button
+                    variant="primary"
+                    disabled={!canConfirmStepTwo || createClosure.isPending}
+                    onClick={() => void handleConfirmStepTwo()}
+                  >
+                    {t("availabilityV2.common.confirm")}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="primary"
+                    disabled={
+                      previewImpact.isPending ||
+                      createClosure.isPending ||
+                      (draft.kind === "use_schedule" && !draft.scheduleId) ||
+                      (draft.kind === "different_hours" &&
+                        ((services.length === 0 && !inheritsHours(draft, v2.config)) ||
+                          services.some(
+                            (s) =>
+                              editedHoursOf(s.times) === null ||
+                              getServiceRulesDraftError(s.partyRange, s.durationRules) !== null
+                          )))
+                    }
+                    onClick={() => void handleReviewOrSave()}
+                  >
+                    {t("availabilityV2.exceptions.save")}
+                  </Button>
+                )}
+              </div>
+            }
+          >
+            <Stack gap="md">
+              {error && (
+                <Alert
+                  variant="error"
+                  title={
+                    errorKind === "conflict" || errorKind === "refresh"
+                      ? t("availabilityV2.exceptions.conflictTitle")
+                      : t("alertTitle.saveFailed")
+                  }
+                >
+                  <Stack gap="sm">
+                    <Text>{error}</Text>
+                    {errorKind === "refresh" && (
+                      <div className={styles.rowActions}>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            clearError();
+                            void configQuery.refetch();
+                          }}
+                        >
+                          {t("errorPage.broken.action")}
+                        </Button>
+                      </div>
+                    )}
+                    {conflictWith && (
+                      <div className={styles.rowActions}>
+                        {/* An edit already replaces one row; reopening a second is its own question. */}
+                        {!draft.original && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={previewImpact.isPending || createClosure.isPending}
+                            onClick={() =>
+                              void handleReviewOrSave(buildReplaceExceptionAlongside(conflictWith))
+                            }
+                          >
+                            {t("availabilityV2.exceptions.replaceExisting")}
+                          </Button>
+                        )}
+                        {trimAlongside && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={previewImpact.isPending || createClosure.isPending}
+                            onClick={() => void handleReviewOrSave(trimAlongside)}
+                          >
+                            {t("availabilityV2.exceptions.trimExisting")}
+                          </Button>
+                        )}
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            setConflictWith(null);
+                            clearError();
+                          }}
+                        >
+                          {t("availabilityV2.exceptions.adjustDates")}
+                        </Button>
+                      </div>
+                    )}
+                  </Stack>
+                </Alert>
+              )}
+
+              {impact ? (
+                <Stack gap="md">
+                  {impact.givenBack && (
+                    <GivenBackChoice
+                      guests={impact.givenBack.guests}
+                      tell={tellGivenBack}
+                      onChange={setTellGivenBack}
+                    />
+                  )}
+                  <CloseStepTwo
+                    venueId={scope.venueId}
+                    impact={impact}
+                    choices={choices}
+                    onChoose={(key, choice) => setChoices((prev) => ({ ...prev, [key]: choice }))}
+                    urgent={isUrgent(
+                      {
+                        startsOn: draft.startsOn,
+                        endsOn: draft.openEnded ? null : draft.endsOn || draft.startsOn,
+                        fromMinute: null,
+                      },
+                      scope.today,
+                      minutesOfDayIn(now, scope.timezone)
+                    )}
+                    guestMessage={draft.guestMessage}
+                  />
+                </Stack>
+              ) : (
+                <>
+                  <Select
+                    label={t("availabilityV2.exceptions.kindLabel")}
+                    value={draft.kind}
+                    options={[
+                      { value: "closed", label: t("availabilityV2.exceptions.kindClosed") },
+                      {
+                        value: "different_hours",
+                        label: t("availabilityV2.exceptions.kindDifferentHours"),
+                      },
+                      {
+                        value: "use_schedule",
+                        label: t("availabilityV2.exceptions.kindUseSchedule"),
+                      },
+                    ]}
+                    onChange={(value) => setDraft({ ...draft, kind: value as DateExceptionKind })}
+                  />
+                  <div className={styles.formGrid}>
+                    <Input
+                      label={t("availabilityV2.exceptions.startsOn")}
+                      type="date"
+                      value={draft.startsOn}
+                      onChange={(e) => {
+                        const startsOn = e.target.value;
+                        const endsOn = draft.endsOn < startsOn ? startsOn : draft.endsOn;
+                        setDraft({ ...draft, startsOn, endsOn });
+                      }}
+                    />
+                    {!draft.openEnded && (
+                      <Input
+                        label={t("availabilityV2.exceptions.endsOn")}
+                        type="date"
+                        value={draft.endsOn}
+                        onChange={(e) => setDraft({ ...draft, endsOn: e.target.value })}
+                      />
+                    )}
+                  </div>
+                  {draft.kind === "use_schedule" && (
+                    <>
+                      <Checkbox
+                        label={t("availabilityV2.exceptions.openEnded")}
+                        checked={draft.openEnded}
+                        onCheckedChange={(openEnded) => setDraft({ ...draft, openEnded })}
+                      />
+                      <Select
+                        label={t("availabilityV2.exceptions.scheduleLabel")}
+                        value={draft.scheduleId}
+                        options={alternates.map((s) => ({ value: s.id, label: s.name }))}
+                        onChange={(scheduleId) => setDraft({ ...draft, scheduleId })}
+                      />
                     </>
                   )}
-                </div>
-              </li>
-            );
-          }}
-        </RuleList>
-      )}
+                  {draft.kind === "different_hours" && draft.endsOn === draft.startsOn && (
+                    <Input
+                      label={t("availabilityV2.exceptions.pacingCap")}
+                      inputMode="numeric"
+                      value={draft.pacingCap}
+                      onChange={(e) => setDraft({ ...draft, pacingCap: e.target.value })}
+                    />
+                  )}
+                  {draft.kind === "different_hours" && services.length === 0 && (
+                    <Text variant="caption" color="secondary">
+                      {t(
+                        inheritsHours(draft, v2.config)
+                          ? "availabilityV2.exceptions.staysClosed"
+                          : "availabilityV2.exceptions.noServices"
+                      )}
+                    </Text>
+                  )}
+                  {draft.kind === "different_hours" && services.length > 0 && (
+                    <div
+                      ref={servicesRef}
+                      role="group"
+                      aria-label={t("availabilityV2.serviceRules.exceptionServicesHeading")}
+                      tabIndex={-1}
+                    >
+                      <Stack gap="sm">
+                        <Text variant="caption" color="secondary">
+                          {t("availabilityV2.serviceRules.exceptionServicesHeading")}
+                        </Text>
+                        {addsSeating && draft.addedSeating !== undefined && (
+                          <Text variant="body">
+                            {t("availabilityV2.exceptions.addsSeating", {
+                              time: format.formatLocalTime(toClock(draft.addedSeating)),
+                            })}
+                          </Text>
+                        )}
+                        {services.map((item, idx) => {
+                          const serviceName =
+                            v2.config.venueServices.find((vs) => vs.id === item.base.venueServiceId)
+                              ?.name ?? item.base.venueServiceId;
+                          return (
+                            <Stack key={`${item.base.venueServiceId}-${idx}`} gap="xs">
+                              <div className={styles.rowActions}>
+                                <Text variant="body">{serviceName}</Text>
+                                {services.length > 1 && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => {
+                                      setDraft({
+                                        ...draft,
+                                        services: services.filter((_, i) => i !== idx),
+                                      });
+                                      // The pressed button goes with its row.
+                                      servicesRef.current?.focus();
+                                    }}
+                                  >
+                                    {t("availability.editor.remove", { name: serviceName })}
+                                  </Button>
+                                )}
+                              </div>
+                              <EditedTimesRow
+                                times={item.times}
+                                onChange={(times) => editService(idx, { times })}
+                                idScope={`exc-hours-${item.base.venueServiceId}-${idx}`}
+                                date={
+                                  draft.endsOn === draft.startsOn && draft.startsOn
+                                    ? draft.startsOn
+                                    : undefined
+                                }
+                              />
+                              <ServicePartyAndDurationFields
+                                idScope={`exc-${item.base.venueServiceId}-${idx}`}
+                                partyRange={item.partyRange}
+                                onPartyRangeChange={(partyRange) =>
+                                  editService(idx, { partyRange })
+                                }
+                                durationRules={item.durationRules}
+                                onDurationRulesChange={(durationRules) =>
+                                  editService(idx, { durationRules })
+                                }
+                              />
+                            </Stack>
+                          );
+                        })}
+                      </Stack>
+                    </div>
+                  )}
+                  <Input
+                    label={t("availabilityV2.exceptions.guestMessage")}
+                    value={draft.guestMessage}
+                    onChange={(e) => setDraft({ ...draft, guestMessage: e.target.value })}
+                  />
+                  <Input
+                    label={t("availabilityV2.exceptions.staffNote")}
+                    value={draft.staffNote}
+                    onChange={(e) => setDraft({ ...draft, staffNote: e.target.value })}
+                  />
+                </>
+              )}
+            </Stack>
+          </Drawer>
+        )}
 
-      {scope.state && (
-        <UpcomingHolidays
-          venueId={scope.venueId}
-          state={scope.state}
-          today={scope.today}
-          isManager={scope.isManager}
-          onOpenDay={(date) => void navigate(availabilityPath({ view: "calendar", date }))}
-          onClose={(rows, _title, request) => closeDates(rows, request)}
-          onSpecialHours={(row, request) => {
-            openNew({ kind: "different_hours", startsOn: row.date, endsOn: row.date }, request);
-          }}
-          onReopen={(ruleId, then) => {
-            const match = liveExceptions.find((e) => e.id === ruleId);
-            // The holiday's step waits for the reopen: it runs only if that is saved.
-            if (match) {
-              clearError();
-              setReopening({
-                exception: match,
-                mode: "all",
-                singleDate: "",
-                tellCancelled: true,
-                onDone: then,
-              });
-            } else {
-              void configQuery.refetch();
-              scope.refresh();
-              toast({ title: t("alertTitle.reopenFailed"), variant: "error" });
+        {reopening && (
+          <Dialog
+            open
+            onClose={closeReopen}
+            title={
+              reopening.mode === "single"
+                ? t("availabilityV2.exceptions.reopenOneDate")
+                : t("availabilityV2.exceptions.reopen")
             }
-          }}
-          onEditHours={(date) => {
-            const matches = liveExceptions.filter(
-              (e) =>
-                e.kind === "different_hours" &&
-                e.startsOn <= date &&
-                (e.endsOn ?? e.startsOn) >= date
-            );
-            const spanDays = (e: DateException) =>
-              (Date.parse(e.endsOn ?? e.startsOn) - Date.parse(e.startsOn)) / 86_400_000;
-            const match = matches.sort((a, b) => {
-              const diff = spanDays(a) - spanDays(b);
-              return diff !== 0 ? diff : b.startsOn.localeCompare(a.startsOn);
-            })[0];
-            if (match) openEdit(match);
-          }}
-        />
-      )}
-
-      {draft && (
-        <Drawer
-          open
-          onClose={closeDrawer}
-          title={t("availabilityV2.exceptions.add")}
-          footer={
-            <div className={styles.drawerFooter}>
-              <Button
-                variant="secondary"
-                aria-disabled={savingNow}
-                onClick={() => {
-                  if (savingNow) return;
-                  if (impact) {
-                    setImpact(null);
-                    setAlongside(undefined);
-                    setChoices({});
-                    setTellGivenBack(false);
-                  } else closeDrawer();
-                }}
-              >
-                {t("availabilityV2.common.cancel")}
-              </Button>
-              {impact ? (
+            footer={
+              <div className={styles.drawerFooter}>
+                <Button variant="secondary" aria-disabled={reopeningNow} onClick={closeReopen}>
+                  {t("availabilityV2.common.cancel")}
+                </Button>
                 <Button
                   variant="primary"
-                  disabled={!canConfirmStepTwo || createClosure.isPending}
-                  onClick={() => void handleConfirmStepTwo()}
+                  disabled={reopening.mode === "single" && !reopening.singleDate}
+                  aria-disabled={reopeningNow}
+                  onClick={() => void handleReopenConfirm()}
                 >
                   {t("availabilityV2.common.confirm")}
                 </Button>
-              ) : (
-                <Button
-                  variant="primary"
-                  disabled={
-                    previewImpact.isPending ||
-                    createClosure.isPending ||
-                    (draft.kind === "use_schedule" && !draft.scheduleId) ||
-                    (draft.kind === "different_hours" &&
-                      ((services.length === 0 && !inheritsHours(draft, v2.config)) ||
-                        services.some(
-                          (s) =>
-                            editedHoursOf(s.times) === null ||
-                            getServiceRulesDraftError(s.partyRange, s.durationRules) !== null
-                        )))
-                  }
-                  onClick={() => void handleReviewOrSave()}
-                >
-                  {t("availabilityV2.exceptions.save")}
-                </Button>
+              </div>
+            }
+          >
+            <Stack gap="md">
+              {error && (
+                <Alert variant="error" title={t("alertTitle.saveFailed")}>
+                  {error}
+                </Alert>
               )}
-            </div>
-          }
-        >
-          <Stack gap="md">
-            {error && (
-              <Alert
-                variant="error"
-                title={
-                  errorKind === "conflict" || errorKind === "refresh"
-                    ? t("availabilityV2.exceptions.conflictTitle")
-                    : t("alertTitle.saveFailed")
-                }
-              >
-                <Stack gap="sm">
-                  <Text>{error}</Text>
-                  {errorKind === "refresh" && (
-                    <div className={styles.rowActions}>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => {
-                          clearError();
-                          void configQuery.refetch();
-                        }}
-                      >
-                        {t("errorPage.broken.action")}
-                      </Button>
-                    </div>
-                  )}
-                  {conflictWith && (
-                    <div className={styles.rowActions}>
-                      {/* An edit already replaces one row; reopening a second is its own question. */}
-                      {!draft.original && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          disabled={previewImpact.isPending || createClosure.isPending}
-                          onClick={() =>
-                            void handleReviewOrSave(buildReplaceExceptionAlongside(conflictWith))
-                          }
-                        >
-                          {t("availabilityV2.exceptions.replaceExisting")}
-                        </Button>
-                      )}
-                      {trimAlongside && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          disabled={previewImpact.isPending || createClosure.isPending}
-                          onClick={() => void handleReviewOrSave(trimAlongside)}
-                        >
-                          {t("availabilityV2.exceptions.trimExisting")}
-                        </Button>
-                      )}
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => {
-                          setConflictWith(null);
-                          clearError();
-                        }}
-                      >
-                        {t("availabilityV2.exceptions.adjustDates")}
-                      </Button>
-                    </div>
-                  )}
-                </Stack>
-              </Alert>
-            )}
-
-            {impact ? (
-              <Stack gap="md">
-                {impact.givenBack && (
-                  <GivenBackChoice
-                    guests={impact.givenBack.guests}
-                    tell={tellGivenBack}
-                    onChange={setTellGivenBack}
-                  />
-                )}
-                <CloseStepTwo
-                  venueId={scope.venueId}
-                  impact={impact}
-                  choices={choices}
-                  onChoose={(key, choice) => setChoices((prev) => ({ ...prev, [key]: choice }))}
-                  urgent={isUrgent(
-                    {
-                      startsOn: draft.startsOn,
-                      endsOn: draft.openEnded ? null : draft.endsOn || draft.startsOn,
-                      fromMinute: null,
-                    },
-                    scope.today,
-                    minutesOfDayIn(now, scope.timezone)
-                  )}
-                  guestMessage={draft.guestMessage}
-                />
-              </Stack>
-            ) : (
-              <>
-                <Select
-                  label={t("availabilityV2.exceptions.kindLabel")}
-                  value={draft.kind}
-                  options={[
-                    { value: "closed", label: t("availabilityV2.exceptions.kindClosed") },
-                    {
-                      value: "different_hours",
-                      label: t("availabilityV2.exceptions.kindDifferentHours"),
-                    },
-                    {
-                      value: "use_schedule",
-                      label: t("availabilityV2.exceptions.kindUseSchedule"),
-                    },
-                  ]}
-                  onChange={(value) => setDraft({ ...draft, kind: value as DateExceptionKind })}
-                />
-                <div className={styles.formGrid}>
-                  <Input
-                    label={t("availabilityV2.exceptions.startsOn")}
-                    type="date"
-                    value={draft.startsOn}
-                    onChange={(e) => {
-                      const startsOn = e.target.value;
-                      const endsOn = draft.endsOn < startsOn ? startsOn : draft.endsOn;
-                      setDraft({ ...draft, startsOn, endsOn });
-                    }}
-                  />
-                  {!draft.openEnded && (
-                    <Input
-                      label={t("availabilityV2.exceptions.endsOn")}
-                      type="date"
-                      value={draft.endsOn}
-                      onChange={(e) => setDraft({ ...draft, endsOn: e.target.value })}
-                    />
-                  )}
-                </div>
-                {draft.kind === "use_schedule" && (
-                  <>
-                    <Checkbox
-                      label={t("availabilityV2.exceptions.openEnded")}
-                      checked={draft.openEnded}
-                      onCheckedChange={(openEnded) => setDraft({ ...draft, openEnded })}
-                    />
-                    <Select
-                      label={t("availabilityV2.exceptions.scheduleLabel")}
-                      value={draft.scheduleId}
-                      options={alternates.map((s) => ({ value: s.id, label: s.name }))}
-                      onChange={(scheduleId) => setDraft({ ...draft, scheduleId })}
-                    />
-                  </>
-                )}
-                {draft.kind === "different_hours" && draft.endsOn === draft.startsOn && (
-                  <Input
-                    label={t("availabilityV2.exceptions.pacingCap")}
-                    inputMode="numeric"
-                    value={draft.pacingCap}
-                    onChange={(e) => setDraft({ ...draft, pacingCap: e.target.value })}
-                  />
-                )}
-                {draft.kind === "different_hours" && services.length === 0 && (
-                  <Text variant="caption" color="secondary">
-                    {t(
-                      inheritsHours(draft, v2.config)
-                        ? "availabilityV2.exceptions.staysClosed"
-                        : "availabilityV2.exceptions.noServices"
-                    )}
-                  </Text>
-                )}
-                {draft.kind === "different_hours" && services.length > 0 && (
-                  <div
-                    ref={servicesRef}
-                    role="group"
-                    aria-label={t("availabilityV2.serviceRules.exceptionServicesHeading")}
-                    tabIndex={-1}
-                  >
-                    <Stack gap="sm">
-                      <Text variant="caption" color="secondary">
-                        {t("availabilityV2.serviceRules.exceptionServicesHeading")}
-                      </Text>
-                      {addsSeating && draft.addedSeating !== undefined && (
-                        <Text variant="body">
-                          {t("availabilityV2.exceptions.addsSeating", {
-                            time: format.formatLocalTime(toClock(draft.addedSeating)),
-                          })}
-                        </Text>
-                      )}
-                      {services.map((item, idx) => {
-                        const serviceName =
-                          v2.config.venueServices.find((vs) => vs.id === item.base.venueServiceId)
-                            ?.name ?? item.base.venueServiceId;
-                        return (
-                          <Stack key={`${item.base.venueServiceId}-${idx}`} gap="xs">
-                            <div className={styles.rowActions}>
-                              <Text variant="body">{serviceName}</Text>
-                              {services.length > 1 && (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => {
-                                    setDraft({
-                                      ...draft,
-                                      services: services.filter((_, i) => i !== idx),
-                                    });
-                                    // The pressed button goes with its row.
-                                    servicesRef.current?.focus();
-                                  }}
-                                >
-                                  {t("availability.editor.remove", { name: serviceName })}
-                                </Button>
-                              )}
-                            </div>
-                            <EditedTimesRow
-                              times={item.times}
-                              onChange={(times) => editService(idx, { times })}
-                              idScope={`exc-hours-${item.base.venueServiceId}-${idx}`}
-                              date={
-                                draft.endsOn === draft.startsOn && draft.startsOn
-                                  ? draft.startsOn
-                                  : undefined
-                              }
-                            />
-                            <ServicePartyAndDurationFields
-                              idScope={`exc-${item.base.venueServiceId}-${idx}`}
-                              partyRange={item.partyRange}
-                              onPartyRangeChange={(partyRange) => editService(idx, { partyRange })}
-                              durationRules={item.durationRules}
-                              onDurationRulesChange={(durationRules) =>
-                                editService(idx, { durationRules })
-                              }
-                            />
-                          </Stack>
-                        );
-                      })}
-                    </Stack>
-                  </div>
-                )}
+              {reopening.mode === "single" && (
                 <Input
-                  label={t("availabilityV2.exceptions.guestMessage")}
-                  value={draft.guestMessage}
-                  onChange={(e) => setDraft({ ...draft, guestMessage: e.target.value })}
+                  label={t("availabilityV2.exceptions.reopenDateLabel")}
+                  type="date"
+                  value={reopening.singleDate}
+                  onChange={(e) => setReopening({ ...reopening, singleDate: e.target.value })}
                 />
-                <Input
-                  label={t("availabilityV2.exceptions.staffNote")}
-                  value={draft.staffNote}
-                  onChange={(e) => setDraft({ ...draft, staffNote: e.target.value })}
-                />
-              </>
-            )}
-          </Stack>
-        </Drawer>
-      )}
-
-      {reopening && (
-        <Dialog
-          open
-          onClose={closeReopen}
-          title={
-            reopening.mode === "single"
-              ? t("availabilityV2.exceptions.reopenOneDate")
-              : t("availabilityV2.exceptions.reopen")
-          }
-          footer={
-            <div className={styles.drawerFooter}>
-              <Button variant="secondary" aria-disabled={reopeningNow} onClick={closeReopen}>
-                {t("availabilityV2.common.cancel")}
-              </Button>
-              <Button
-                variant="primary"
-                disabled={reopening.mode === "single" && !reopening.singleDate}
-                aria-disabled={reopeningNow}
-                onClick={() => void handleReopenConfirm()}
-              >
-                {t("availabilityV2.common.confirm")}
-              </Button>
-            </div>
-          }
-        >
-          <Stack gap="md">
-            {error && (
-              <Alert variant="error" title={t("alertTitle.saveFailed")}>
-                {error}
-              </Alert>
-            )}
-            {reopening.mode === "single" && (
-              <Input
-                label={t("availabilityV2.exceptions.reopenDateLabel")}
-                type="date"
-                value={reopening.singleDate}
-                onChange={(e) => setReopening({ ...reopening, singleDate: e.target.value })}
+              )}
+              <Checkbox
+                label={t("availabilityV2.exceptions.tellCancelled")}
+                checked={reopening.tellCancelled}
+                onCheckedChange={(tellCancelled) => setReopening({ ...reopening, tellCancelled })}
               />
-            )}
-            <Checkbox
-              label={t("availabilityV2.exceptions.tellCancelled")}
-              checked={reopening.tellCancelled}
-              onCheckedChange={(tellCancelled) => setReopening({ ...reopening, tellCancelled })}
-            />
-          </Stack>
-        </Dialog>
-      )}
+            </Stack>
+          </Dialog>
+        )}
 
-      {callListRuleId && (
-        <CallListDialog
-          venueId={scope.venueId}
-          ruleId={callListRuleId}
-          onClose={() => setCallListRuleId(null)}
-        />
-      )}
+        {callListRuleId && (
+          <CallListDialog
+            venueId={scope.venueId}
+            ruleId={callListRuleId}
+            onClose={() => setCallListRuleId(null)}
+          />
+        )}
+      </PageBody>
     </div>
   );
 }

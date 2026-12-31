@@ -250,3 +250,21 @@ describe("space between actions (#15345)", () => {
     expect(rule).toMatch(/gap:\s*var\(--rialto-space-sm\)/);
   });
 });
+
+describe("page width (ADR-086 rule 3)", () => {
+  it("takes the page body's width, so its actions end where the content ends", () => {
+    const { container } = render(<PageHeader title="Settings" width="form" />);
+    expect(container.firstElementChild).toHaveAttribute("data-width", "form");
+  });
+
+  it("caps at the same widths as PageBody", () => {
+    const caps = (file: string) =>
+      [
+        ...readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), file), "utf-8").matchAll(
+          /\[data-width="(\w+)"\]\s*\{\s*max-inline-size:\s*([^;]+);/g
+        ),
+      ].map(([, width, cap]) => `${width} ${cap}`);
+    expect(caps("PageHeader.module.css")).toEqual(caps("PageBody.module.css"));
+    expect(caps("PageBody.module.css")).toEqual(["reading 48rem", "form 40rem"]);
+  });
+});

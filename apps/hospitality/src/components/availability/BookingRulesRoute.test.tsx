@@ -97,7 +97,7 @@ describe("BookingRulesRoute", () => {
     expect(daysAhead()).toHaveValue(30);
     expect(within(page()).getByText("Changes here are not listed in History.")).toBeVisible();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    const heading = within(page()).getByRole("heading", { name: "Booking rules" });
+    const heading = screen.getByRole("heading", { name: "Booking rules" });
     await waitFor(() => expect(heading).toHaveFocus());
   });
 
