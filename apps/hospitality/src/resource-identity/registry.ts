@@ -87,7 +87,6 @@ export const CONCEPT_IDS = [
   "profile",
   "settings",
   "terminology",
-  "users",
   "activity",
 ] as const;
 

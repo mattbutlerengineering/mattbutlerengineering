@@ -619,7 +619,6 @@
     "backToMain": "Menú principal",
     "sections": {
       "account": "Cuenta",
-      "admin": "Administración",
       "getStarted": "Primeros pasos",
       "manage": "Gestionar",
       "tonight": "Esta noche",
@@ -629,7 +628,6 @@
       "profile": "Perfil",
       "settings": "Configuración",
       "terminology": "Terminología",
-      "users": "Usuarios",
       "tonightsService": "Servicio de esta noche",
       "night": "La noche en números",
       "timeline": "Cronología",
@@ -669,7 +667,6 @@
       "settings": "Configuración",
       "terminology": "Terminología",
       "help": "Ayuda",
-      "admin": "Usuarios",
       "dashboard": "Panel",
       "group": "Todos los locales",
       "hours": "Disponibilidad",
@@ -5567,50 +5564,6 @@
           "hint": "Reglas de reserva y perfil del local"
         }
       }
-    }
-  },
-  "admin": {
-    "title": "Usuarios",
-    "loading": "Cargando usuarios...",
-    "management": "Administración de usuarios",
-    "description": "Administra los usuarios y la configuración del sistema",
-    "loadError": "No se pudieron cargar los usuarios.",
-    "shown_one": "{{count}} usuario mostrado",
-    "shown_many": "{{count}} de usuarios mostrados",
-    "shown_other": "{{count}} usuarios mostrados",
-    "filter": {
-      "all": "Todos",
-      "verified": "Verificados",
-      "unverified": "Sin verificar"
-    },
-    "detail": {
-      "userId": "ID de usuario",
-      "created": "Creado",
-      "updated": "Actualizado",
-      "theme": "Tema"
-    },
-    "stats": {
-      "total": "Usuarios totales",
-      "verified": "Verificados",
-      "newThisMonth": "Nuevos este mes"
-    },
-    "search": {
-      "label": "Buscar por nombre o correo",
-      "placeholder": "Buscar por nombre o correo..."
-    },
-    "col": {
-      "user": "Usuario",
-      "email": "Correo",
-      "status": "Estado",
-      "joined": "Se unió"
-    },
-    "row": {
-      "collapse": "Contraer detalles de {{name}}",
-      "expand": "Expandir detalles de {{name}}"
-    },
-    "empty": {
-      "filtered": "Ningún usuario coincide con tus filtros",
-      "none": "No se encontraron usuarios"
     }
   },
   "widgetDemo": {

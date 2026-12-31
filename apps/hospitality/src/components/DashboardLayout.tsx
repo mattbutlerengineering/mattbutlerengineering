@@ -104,7 +104,6 @@ export const ROUTE_LABEL_KEYS = {
   settings: "layout.routes.settings",
   terminology: "layout.routes.terminology",
   help: "layout.routes.help",
-  admin: "layout.routes.admin",
   dashboard: "layout.routes.dashboard",
   group: "layout.routes.group",
   activity: "layout.routes.activity",
@@ -498,8 +497,8 @@ function DashboardLayoutInner() {
   );
 
   const sections = useMemo(
-    () => buildNavSections(readiness, isAdmin, t, navOptions),
-    [readiness, isAdmin, t, navOptions]
+    () => buildNavSections(readiness, t, navOptions),
+    [readiness, t, navOptions]
   );
 
   const onChatPage = path === "/chat";

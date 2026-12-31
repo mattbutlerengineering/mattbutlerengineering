@@ -49,7 +49,6 @@ describe("resourceForPath", () => {
     "/profile",
     "/settings",
     "/terminology",
-    "/admin",
     "/setup",
     "/",
     "/no-such-page",

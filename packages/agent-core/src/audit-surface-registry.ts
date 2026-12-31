@@ -178,14 +178,6 @@ export const SURFACE_REGISTRY: readonly AuditSurface[] = [
     ["apps/hospitality/src/pages/SettingsPage.tsx"],
     "auth0"
   ),
-  surface(
-    "hospitality:admin",
-    "hospitality",
-    "page",
-    "/hospitality/admin",
-    ["apps/hospitality/src/pages/AdminPage.tsx"],
-    "auth0"
-  ),
 
   // Rialto Web — Overview
   surface("rialto:overview", "rialto", "page", "/rialto", [

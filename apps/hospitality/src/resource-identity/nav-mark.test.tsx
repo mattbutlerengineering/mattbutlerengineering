@@ -33,17 +33,15 @@ const CONTROL_NAV_IDS: readonly string[] = ["signout"];
 
 const sidebarItems = (): readonly NavItem[] => [
   ...[OPERATIONAL, SETUP].flatMap((readiness) =>
-    [true, false].flatMap((admin) =>
-      buildNavSections(readiness, admin, undefined, { events: { newCount: 1 } }).flatMap(
-        (section) => section.items
-      )
+    buildNavSections(readiness, undefined, { events: { newCount: 1 } }).flatMap(
+      (section) => section.items
     )
   ),
   ...LAYOUT_ITEMS,
 ];
 
 describe("every sidebar item wears a sticker (concept) or a line glyph (control)", () => {
-  it("covers the 12 concepts that had no sticker", () => {
+  it("covers the 11 concepts that had no sticker", () => {
     const ids = new Set(sidebarItems().map((item) => item.id));
     for (const id of [
       "home",
@@ -57,7 +55,6 @@ describe("every sidebar item wears a sticker (concept) or a line glyph (control)
       "profile",
       "settings",
       "terminology",
-      "admin",
     ]) {
       expect(ids.has(id), id).toBe(true);
     }
@@ -86,7 +83,6 @@ describe("every sidebar item wears a sticker (concept) or a line glyph (control)
       id: "reservation",
     });
     expect(navMarkOf("home")).toEqual({ kind: "sticker", id: "dashboard" });
-    expect(navMarkOf("admin")).toEqual({ kind: "sticker", id: "users" });
     expect(navMarkOf("signout")).toEqual({ kind: "control", glyph: "signout" });
   });
 

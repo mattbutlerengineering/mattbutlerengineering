@@ -619,7 +619,6 @@
     "backToMain": "Menu principal",
     "sections": {
       "account": "Compte",
-      "admin": "Administration",
       "getStarted": "Pour commencer",
       "manage": "Gérer",
       "tonight": "Ce soir",
@@ -629,7 +628,6 @@
       "profile": "Profil",
       "settings": "Paramètres",
       "terminology": "Terminologie",
-      "users": "Utilisateurs",
       "tonightsService": "Service de ce soir",
       "night": "La soirée en chiffres",
       "timeline": "Chronologie",
@@ -669,7 +667,6 @@
       "settings": "Paramètres",
       "terminology": "Terminologie",
       "help": "Aide",
-      "admin": "Utilisateurs",
       "dashboard": "Tableau de bord",
       "group": "Tous les établissements",
       "hours": "Disponibilité",
@@ -5567,50 +5564,6 @@
           "hint": "Règles de réservation et profil de l’établissement"
         }
       }
-    }
-  },
-  "admin": {
-    "title": "Utilisateurs",
-    "loading": "Chargement des utilisateurs...",
-    "management": "Gestion des utilisateurs",
-    "description": "Gérez les utilisateurs et les paramètres du système",
-    "loadError": "Impossible de charger les utilisateurs.",
-    "shown_one": "{{count}} utilisateur affiché",
-    "shown_many": "{{count}} d'utilisateurs affichés",
-    "shown_other": "{{count}} utilisateurs affichés",
-    "filter": {
-      "all": "Tous",
-      "verified": "Vérifiés",
-      "unverified": "Non vérifiés"
-    },
-    "detail": {
-      "userId": "ID d'utilisateur",
-      "created": "Créé",
-      "updated": "Mis à jour",
-      "theme": "Thème"
-    },
-    "stats": {
-      "total": "Total des utilisateurs",
-      "verified": "Vérifiés",
-      "newThisMonth": "Nouveaux ce mois-ci"
-    },
-    "search": {
-      "label": "Rechercher par nom ou courriel",
-      "placeholder": "Rechercher par nom ou courriel..."
-    },
-    "col": {
-      "user": "Utilisateur",
-      "email": "Courriel",
-      "status": "État",
-      "joined": "Inscription"
-    },
-    "row": {
-      "collapse": "Réduire les détails de {{name}}",
-      "expand": "Afficher les détails de {{name}}"
-    },
-    "empty": {
-      "filtered": "Aucun utilisateur ne correspond à vos filtres",
-      "none": "Aucun utilisateur trouvé"
     }
   },
   "widgetDemo": {

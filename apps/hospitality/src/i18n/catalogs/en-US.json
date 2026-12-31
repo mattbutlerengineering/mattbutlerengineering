@@ -610,7 +610,6 @@
     "backToMain": "Main menu",
     "sections": {
       "account": "Account",
-      "admin": "Admin",
       "getStarted": "Get Started",
       "manage": "Manage",
       "tonight": "Tonight",
@@ -620,7 +619,6 @@
       "profile": "Profile",
       "settings": "Settings",
       "terminology": "Terminology",
-      "users": "Users",
       "tonightsService": "Tonight's Service",
       "night": "The night in numbers",
       "timeline": "Timeline",
@@ -660,7 +658,6 @@
       "settings": "Settings",
       "terminology": "Terminology",
       "help": "Help",
-      "admin": "Users",
       "dashboard": "Dashboard",
       "group": "All venues",
       "hours": "Availability",
@@ -5464,49 +5461,6 @@
           "hint": "Booking rules and venue profile"
         }
       }
-    }
-  },
-  "admin": {
-    "title": "Users",
-    "loading": "Loading users...",
-    "management": "User management",
-    "description": "Manage users and system settings",
-    "loadError": "Couldn't load users.",
-    "shown_one": "{{count}} user shown",
-    "shown_other": "{{count}} users shown",
-    "filter": {
-      "all": "All",
-      "verified": "Verified",
-      "unverified": "Unverified"
-    },
-    "detail": {
-      "userId": "User ID",
-      "created": "Created",
-      "updated": "Updated",
-      "theme": "Theme"
-    },
-    "stats": {
-      "total": "Total Users",
-      "verified": "Verified",
-      "newThisMonth": "New This Month"
-    },
-    "search": {
-      "label": "Search by name or email",
-      "placeholder": "Search by name or email..."
-    },
-    "col": {
-      "user": "User",
-      "email": "Email",
-      "status": "Status",
-      "joined": "Joined"
-    },
-    "row": {
-      "collapse": "Collapse details for {{name}}",
-      "expand": "Expand details for {{name}}"
-    },
-    "empty": {
-      "filtered": "No users match your filters",
-      "none": "No users found"
     }
   },
   "widgetDemo": {
