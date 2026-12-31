@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { langfuseBaseUrl } from "../lib/langfuse-base-url.js";
+
 /**
  * Staff votes on chat answers, saved as the Langfuse `user-feedback` score
  * (#11650). The comment goes to Langfuse only: never log it.
@@ -36,8 +38,7 @@ export async function writeUserFeedbackScore(feedback: ChatFeedback): Promise<vo
   const secretKey = process.env.LANGFUSE_SECRET_KEY;
   if (!publicKey || !secretKey) return;
 
-  const base = (process.env.LANGFUSE_BASEURL ?? "https://cloud.langfuse.com").replace(/\/$/, "");
-  const res = await fetch(`${base}/api/public/scores`, {
+  const res = await fetch(`${langfuseBaseUrl()}/api/public/scores`, {
     method: "POST",
     headers: {
       Authorization: `Basic ${Buffer.from(`${publicKey}:${secretKey}`).toString("base64")}`,

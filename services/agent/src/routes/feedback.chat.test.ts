@@ -50,7 +50,7 @@ beforeEach(async () => {
   fetchMock.mockResolvedValue({ ok: true, status: 200 });
   vi.stubEnv("LANGFUSE_PUBLIC_KEY", "pk-test");
   vi.stubEnv("LANGFUSE_SECRET_KEY", "sk-test");
-  vi.stubEnv("LANGFUSE_BASEURL", "https://langfuse.example/");
+  vi.stubEnv("LANGFUSE_BASE_URL", "https://langfuse.example/");
   app = await build();
 });
 
