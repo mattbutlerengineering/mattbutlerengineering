@@ -7,10 +7,7 @@ import { assumeAppRole } from "./assume-app-role.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 
-type NotifierScheduler = Pick<
-  JobScheduler,
-  "schedule" | "cancel" | "requeue" | "replaceIfPresent"
->;
+type NotifierScheduler = Pick<JobScheduler, "schedule" | "cancel" | "requeue" | "replaceIfPresent">;
 
 export interface PostgresJobSchedulerConfig {
   prisma: PrismaClient;

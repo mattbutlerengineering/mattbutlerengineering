@@ -312,9 +312,9 @@ describe("JobScheduler", () => {
       mocks.remove.mockResolvedValueOnce(1);
       const scheduler = new JobScheduler({ redisUrl: "redis://localhost:6379" });
 
-      await expect(
-        scheduler.cancel("booking-reminder_res-1", { forMove: true })
-      ).resolves.toBe(true);
+      await expect(scheduler.cancel("booking-reminder_res-1", { forMove: true })).resolves.toBe(
+        true
+      );
       expect(mocks.remove).toHaveBeenCalledWith("booking-reminder_res-1");
       expect(mocks.redisSet).toHaveBeenCalledWith(
         "mbe-notifications:move-cancelled:booking-reminder_res-1",
@@ -328,9 +328,9 @@ describe("JobScheduler", () => {
         mocks.getJob.mockResolvedValueOnce(fakeJob(state));
         const scheduler = new JobScheduler({ redisUrl: "redis://localhost:6379" });
 
-        await expect(
-          scheduler.cancel("booking-reminder_res-1", { forMove: true })
-        ).resolves.toBe(false);
+        await expect(scheduler.cancel("booking-reminder_res-1", { forMove: true })).resolves.toBe(
+          false
+        );
         expect(mocks.remove).not.toHaveBeenCalled();
         expect(mocks.redisSet).not.toHaveBeenCalled();
       }
@@ -340,9 +340,9 @@ describe("JobScheduler", () => {
       mocks.getJob.mockResolvedValueOnce(undefined);
       const scheduler = new JobScheduler({ redisUrl: "redis://localhost:6379" });
 
-      await expect(
-        scheduler.cancel("booking-reminder_res-1", { forMove: true })
-      ).resolves.toBe(false);
+      await expect(scheduler.cancel("booking-reminder_res-1", { forMove: true })).resolves.toBe(
+        false
+      );
       expect(mocks.redisDel).not.toHaveBeenCalled();
       expect(mocks.redisSet).not.toHaveBeenCalled();
     });
@@ -352,9 +352,9 @@ describe("JobScheduler", () => {
       mocks.remove.mockRejectedValueOnce(new Error("job is locked"));
       const scheduler = new JobScheduler({ redisUrl: "redis://localhost:6379" });
 
-      await expect(
-        scheduler.cancel("booking-reminder_res-1", { forMove: true })
-      ).resolves.toBe(false);
+      await expect(scheduler.cancel("booking-reminder_res-1", { forMove: true })).resolves.toBe(
+        false
+      );
       expect(mocks.redisSet).not.toHaveBeenCalled();
     });
 
