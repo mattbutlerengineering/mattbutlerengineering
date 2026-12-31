@@ -3,17 +3,7 @@
     "components/crm/GuestLookup.module.css": "portaled list must clear rialto Dialog (10000), which has no token"
   },
   "oversized-subheading": {},
-  "missing-page-body": {
-    "pages/ChatPage.tsx": "predates ADR-086 enforcement",
-    "pages/FloorPlanEditorPage.tsx": "predates ADR-086 enforcement",
-    "pages/FloorPlansPage.tsx": "predates ADR-086 enforcement",
-    "pages/GroupCommandCenterPage.tsx": "predates ADR-086 enforcement",
-    "pages/GuestsPage.tsx": "predates ADR-086 enforcement",
-    "pages/RehearsalTimelinePage.tsx": "predates ADR-086 enforcement",
-    "pages/ReservationsPage.tsx": "predates ADR-086 enforcement",
-    "pages/TimelinePage.tsx": "predates ADR-086 enforcement",
-    "pages/WaitlistPage.tsx": "predates ADR-086 enforcement"
-  },
+  "missing-page-body": {},
   "header-back-link": {},
   "custom-page-width": {}
 }

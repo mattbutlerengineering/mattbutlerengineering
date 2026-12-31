@@ -1,7 +1,3 @@
-.container {
-  /* Padding provided by DashboardLayout .content — no extra wrapper padding needed */
-}
-
 /* Follows the tab panel, whose bottom padding already sets the gap. */
 .regularsClub {
   margin-block-start: calc(-1 * var(--rialto-space-lg));
@@ -56,10 +52,6 @@
   );
   gap: var(--rialto-space-md);
   margin-block-end: var(--rialto-space-lg);
-}
-
-.segmentCard {
-  border-inline-start: 3px solid var(--rialto-border);
 }
 
 /* Result count */

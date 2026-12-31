@@ -82,10 +82,8 @@ describe("FloorPlanEditorPage narrow layout (phones, and beside the open chat)",
     expect(rule(narrow, "sidebar")).toMatch(/flex-shrink:\s*0/);
   });
 
-  it("wraps the header so the title and actions never overflow the viewport", () => {
-    expect(rule(narrow, "header")).toMatch(/flex-wrap:\s*wrap/);
-    expect(rule(narrow, "header")).toMatch(/gap:\s*var\(--rialto-space-/);
-    expect(rule(narrow, "headerRight")).toMatch(/flex-wrap:\s*wrap/);
+  it("wraps the header actions so they never overflow the viewport", () => {
+    expect(rule(PAGE_CSS, "headerActions")).toMatch(/flex-wrap:\s*wrap/);
   });
 
   it("never introduces horizontal scroll", () => {
