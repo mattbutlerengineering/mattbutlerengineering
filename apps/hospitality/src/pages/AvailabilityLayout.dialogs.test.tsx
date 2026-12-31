@@ -180,7 +180,7 @@ describe("AvailabilityLayout: the Close and Pause host (C2.4)", () => {
     expect(pauseProps.mock.calls.at(-1)?.[0]).toMatchObject({ today: "2026-10-28" });
   });
 
-  it.each(["?close=tonight", "?pause=1", "?close=2026-12-26&from=setup"])(
+  it.each(["?close=tonight", "?pause=1", "?close=2026-12-26&x=1"])(
     "gives a Host no dialog for %s, and removes the param with a replace",
     async (search) => {
       access.isManager = false;
@@ -188,7 +188,7 @@ describe("AvailabilityLayout: the Close and Pause host (C2.4)", () => {
       await vi.waitFor(() => expect(router.state.location.search).not.toMatch(/close|pause/));
       expect(router.state.historyAction).toBe("REPLACE");
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      expect(router.state.location.search).toBe(search.includes("from") ? "?from=setup" : "");
+      expect(router.state.location.search).toBe(search.includes("x=") ? "?x=1" : "");
     }
   );
 
@@ -235,8 +235,8 @@ describe("AvailabilityLayout: the Close and Pause host (C2.4)", () => {
   it.each(["nonsense", "section:", "2026-12-26..2026-12-24"])(
     "opens nothing for the unreadable ?close=%s, and removes it",
     async (target) => {
-      const router = renderAt(`/availability?close=${target}&from=setup`);
-      await vi.waitFor(() => expect(address(router)).toBe("/availability?from=setup"));
+      const router = renderAt(`/availability?close=${target}&x=1`);
+      await vi.waitFor(() => expect(address(router)).toBe("/availability?x=1"));
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     }
   );
@@ -268,9 +268,9 @@ describe("AvailabilityLayout: the Close and Pause host (C2.4)", () => {
   });
 
   it("removes the param with a replace when the dialog was loaded by its address", async () => {
-    const router = renderAt("/availability?close=venue&from=setup");
+    const router = renderAt("/availability?close=venue&x=1");
     fireEvent.click(await screen.findByRole("button", { name: "Cancel close" }));
-    await vi.waitFor(() => expect(address(router)).toBe("/availability?from=setup"));
+    await vi.waitFor(() => expect(address(router)).toBe("/availability?x=1"));
     expect(router.state.historyAction).toBe("REPLACE");
   });
 

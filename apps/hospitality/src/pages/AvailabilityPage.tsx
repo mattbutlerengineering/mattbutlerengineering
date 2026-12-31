@@ -132,7 +132,7 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
   const today = venueDate(now, timeZone);
 
   const [view, setView] = useState<CalendarView>("month");
-  // How another page opened this one (?date=, ?from=setup), read once on mount.
+  // How another page opened this one (?date=), read once on mount.
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const [entry] = useState(() => parseAvailabilityEntry(searchParams));

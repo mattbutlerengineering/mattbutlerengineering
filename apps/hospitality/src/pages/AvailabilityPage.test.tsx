@@ -604,11 +604,11 @@ describe("AvailabilityPage", () => {
     expect(within(dialog).getByText(/Closed\./)).toBeInTheDocument();
   });
 
-  describe("the entry contract (?tab=, ?closeSection=, ?from=setup)", () => {
-    it("sends an old ?tab=schedules address to Regular hours, keeping from=setup", async () => {
+  describe("the entry contract (?tab=, ?closeSection=)", () => {
+    it("sends an old ?tab=schedules address with from=setup to Regular hours", async () => {
       renderPage("/availability/calendar?tab=schedules&from=setup");
       await waitFor(() =>
-        expect(screen.getByTestId("location")).toHaveTextContent("/availability/hours?from=setup")
+        expect(screen.getByTestId("location")).toHaveTextContent(/^\/availability\/hours$/)
       );
     });
 
@@ -660,7 +660,7 @@ describe("AvailabilityPage", () => {
     });
 
     it("no longer reads ?closeSection= on today's page", () => {
-      renderPage("/availability/calendar?tab=calendar&closeSection=sec-1&from=setup");
+      renderPage("/availability/calendar?tab=calendar&closeSection=sec-1");
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
@@ -763,11 +763,11 @@ describe("AvailabilityPage", () => {
 
   // History's View day lands here with ?date= (availability-hub C2.6).
   it("opens the day ?date= names, once, and drops it from the address", async () => {
-    renderPage("/availability/calendar?tab=calendar&date=2026-10-30&from=setup");
+    renderPage("/availability/calendar?tab=calendar&date=2026-10-30");
     expect(screen.getByRole("dialog", { name: /Friday, October 30/ })).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.getByTestId("location")).toHaveTextContent(
-        /^\/availability\/calendar\?tab=calendar&from=setup$/
+        /^\/availability\/calendar\?tab=calendar$/
       )
     );
     expect(screen.getByRole("dialog", { name: /Friday, October 30/ })).toBeInTheDocument();
@@ -1638,29 +1638,30 @@ describe("the Availability route table", () => {
   });
 
   // `?tab=schedules` now lands on Regular hours, a page of its own (AvailabilityHubPage.test.tsx).
-  it.each([
-    ["/availability?tab=calendar&from=setup", "/availability/calendar?tab=calendar&from=setup"],
-  ])("carries from=setup from %s", async (old, next) => {
-    const router = renderRoutes(old);
-    await waitFor(() => expect(address(router)).toBe(next));
-  });
+  it.each([["/availability?tab=calendar&from=setup", "/availability/calendar?tab=calendar"]])(
+    "sends %s to today's page",
+    async (old, next) => {
+      const router = renderRoutes(old);
+      await waitFor(() => expect(address(router)).toBe(next));
+    }
+  );
 
   it("opens a section's Close dialog over the hub from the old ?closeSection=", async () => {
-    const router = renderRoutes("/availability?closeSection=sec-bar&from=setup");
+    const router = renderRoutes("/availability?closeSection=sec-bar");
     const dialog = await screen.findByRole("dialog", { name: /^Close / });
     expect(within(dialog).getByText("One section: Bar")).toBeInTheDocument();
-    expect(address(router)).toBe("/availability?close=section:sec-bar&from=setup");
+    expect(address(router)).toBe("/availability?close=section:sec-bar");
     expect(router.state.historyAction).toBe("REPLACE");
-    // Cancel leaves the hub with the way back to Venue Setup, and Back leaves Availability.
+    // Cancel leaves the hub and Back leaves Availability.
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(address(router)).toBe("/availability?from=setup"));
+    await waitFor(() => expect(address(router)).toBe("/availability"));
     await act(() => router.navigate(-1));
     expect(address(router)).toBe("/setup");
   });
 
-  it("sends the old ?action=addSchedule to the new seasonal hours editor, keeping from=setup", async () => {
-    const router = renderRoutes("/availability?action=addSchedule&from=setup");
+  it("sends the old ?action=addSchedule to the new seasonal hours editor", async () => {
+    const router = renderRoutes("/availability?action=addSchedule");
     expect(await screen.findByText("New seasonal hours page")).toBeInTheDocument();
-    expect(address(router)).toBe("/availability/seasonal/new?from=setup");
+    expect(address(router)).toBe("/availability/seasonal/new");
   });
 });

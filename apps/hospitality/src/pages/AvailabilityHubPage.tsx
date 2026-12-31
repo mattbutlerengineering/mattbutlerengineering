@@ -6,7 +6,6 @@ import { Heading, Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/r
 import {
   availabilityPath,
   legacyRedirect,
-  readAvailabilityAddress,
 } from "../components/availability/availability-address.js";
 import { OPENED_FROM_HUB } from "../components/availability/opened-from-hub.js";
 import { DateCheck } from "../components/availability/hub/DateCheck.js";
@@ -110,7 +109,6 @@ function HubBody({ scope }: { readonly scope: AvailabilityScope }) {
   const { t } = useTranslation();
   const { load, loadError, rolePending, isManager, refresh } = scope;
   const hub = useAvailabilityHub(scope);
-  const { from } = readAvailabilityAddress(useLocation());
 
   if (load === "error") {
     return (
@@ -133,8 +131,8 @@ function HubBody({ scope }: { readonly scope: AvailabilityScope }) {
   }
   if (hub.kind === "emptyVenue") {
     return isManager ? (
-      // Regular hours shows the first-setup card; `from=setup` is carried.
-      <Navigate to={availabilityPath({ view: "hours", ...(from && { from }) })} replace />
+      // Regular hours shows the first-setup card.
+      <Navigate to={availabilityPath({ view: "hours" })} replace />
     ) : (
       <Text variant="body" color="secondary">
         {t("availabilityHub.hub.hostEmpty")}

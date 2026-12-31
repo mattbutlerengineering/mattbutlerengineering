@@ -120,10 +120,10 @@ describe("BookingRulesRoute", () => {
     expect(screen.queryByTestId("booking-rules-page")).not.toBeInTheDocument();
   });
 
-  it("closes to the hub without asking when nothing changed, and keeps the way back to Venue Setup", async () => {
-    const router = renderRoute(scopeOf(), "/availability/booking-rules?from=setup");
+  it("closes to the hub without asking when nothing changed", async () => {
+    const router = renderRoute(scopeOf(), "/availability/booking-rules");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(address(router)).toBe("/availability?from=setup"));
+    await waitFor(() => expect(address(router)).toBe("/availability"));
     expect(prompt()).not.toBeInTheDocument();
   });
 
