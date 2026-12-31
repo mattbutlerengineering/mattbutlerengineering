@@ -1,16 +1,12 @@
-import type { Reservation } from "@mbe/types";
+import { EVENT_HOLD_RELEASE_REASONS, type Reservation } from "@mbe/types";
 
 const LISTED = 5;
 
 /** Bookings to read for the list, so events over several tables still leave five visits to show. */
 export const RECENT_VISITS_LIMIT = 100;
 
-/** Tables of an event held while the guest paid, then let go: the event was never booked on them. */
-const RELEASED_HOLDS: readonly (string | null | undefined)[] = [
-  "event_hold_expired",
-  "event_deposit_failed",
-  "event_declined",
-];
+/** Tables held while the guest paid, then let go: the event was never booked on them. */
+const RELEASED_HOLDS: readonly (string | null | undefined)[] = EVENT_HOLD_RELEASE_REASONS;
 
 /**
  * A guest's latest visits. A Big Table event is one reservation per table, all starting together,

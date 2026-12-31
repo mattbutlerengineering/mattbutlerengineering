@@ -55,6 +55,7 @@ describe("recentVisits", () => {
       held("x", "event_deposit_failed"),
       held("y", "event_hold_expired"),
       held("z", "event_declined"),
+      held("w", "event_proposal_revised"),
     ];
     const booked = [held("a", "guest_request"), held("b", "guest_request")];
 

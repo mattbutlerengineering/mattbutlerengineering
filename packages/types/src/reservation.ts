@@ -66,6 +66,19 @@ export const RESERVATION_SOURCES = [
 export type ReservationSource = (typeof RESERVATION_SOURCES)[number];
 
 /**
+ * Why the tables of a Big Table event were let go before the event was booked. Their rows stay as
+ * cancelled reservations with this as the cancellation reason, but nobody ever had that booking.
+ */
+export const EVENT_HOLD_RELEASE_REASONS = [
+  "event_hold_expired",
+  "event_deposit_failed",
+  "event_declined",
+  "event_proposal_revised",
+] as const;
+
+export type EventHoldReleaseReason = (typeof EVENT_HOLD_RELEASE_REASONS)[number];
+
+/**
  * Client-suppliable public booking sources (#12879, #13702). Excludes `"staff"`
  * and `"event_proposal"`, as well as `"regulars_club"` and `"waitlist_backfill"`
  * which are derived from verified member/waitlist tokens rather than untrusted `?src=`.
