@@ -296,8 +296,9 @@ function PublicBookingCheckoutContent({
 
   // The deposit request found a deposit, so the card may have been authorised before a reload.
   // Confirm refuses with a 402 unless it was, and the payment step's message then stands (#15455).
-  const handleDepositExists = useCallback(async () => {
-    if (!venue || !hold || confirmingRef.current === hold.id) return;
+  // Any other refusal is handed back for the payment step to show (#15460).
+  const handleDepositExists = useCallback(async (): Promise<unknown> => {
+    if (!venue || !hold || confirmingRef.current === hold.id) return undefined;
     confirmingRef.current = hold.id;
     setFinalizing(true);
     const body = guestDetails ? confirmBody(guestDetails, i18n.language) : {};
@@ -307,15 +308,19 @@ function PublicBookingCheckoutContent({
         hold.id,
         body
       );
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) return undefined;
       clearStoredCheckout(hold.id);
       setConfirmed({ reservation, manageToken, hold });
+      return undefined;
     } catch (err) {
-      // Any other refusal leaves the "a deposit already exists" message standing.
-      if (mountedRef.current && err instanceof ApiClientError && err.statusCode === 410) {
+      if (!mountedRef.current) return undefined;
+      if (err instanceof ApiClientError && err.statusCode === 402) return undefined;
+      if (err instanceof ApiClientError && err.statusCode === 410) {
         clearStoredCheckout(hold.id);
         setExpired(true);
+        return undefined;
       }
+      return err;
     } finally {
       confirmingRef.current = null;
       if (mountedRef.current) setFinalizing(false);
