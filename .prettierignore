@@ -54,3 +54,6 @@ docs/assembly-line/index.html
 
 # One-line array for a short list, which `design-docs.mjs check` rejects as stale.
 infrastructure/worker/design-slugs.generated.js
+
+# Playwright session stubs; the root .gitignore pattern only matches at the root (#15507).
+**/e2e/.auth/
