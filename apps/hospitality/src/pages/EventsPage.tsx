@@ -39,6 +39,7 @@ import {
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { describeApiError } from "../lib/describe-api-error.js";
+import { venueDate } from "../utils/service-day.js";
 import styles from "./EventsPage.module.css";
 
 const PAGE_SIZE = 25;
@@ -115,6 +116,8 @@ interface NewEventInquiryDialogProps {
 function NewEventInquiryDialog({ open, venueId, onClose }: NewEventInquiryDialogProps) {
   const { t } = useTranslation();
   const createRequest = useCreateEventRequest();
+  const { selectedVenue } = useVenue();
+  const today = venueDate(new Date(), selectedVenue?.ianaTimezone);
   const [guestName, setGuestName] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
@@ -163,6 +166,7 @@ function NewEventInquiryDialog({ open, venueId, onClose }: NewEventInquiryDialog
       return setError(t("events.newInquiry.partySizeInvalid"));
     }
     if (!requestedDate) return setError(t("bookingWidget.eventRequest.dateRequired"));
+    if (requestedDate < today) return setError(t("bookingWidget.eventRequest.datePast"));
     if (trimmedEnd && !trimmedStart) {
       return setError(t("bookingWidget.eventRequest.startTimeRequired"));
     }
@@ -270,6 +274,7 @@ function NewEventInquiryDialog({ open, venueId, onClose }: NewEventInquiryDialog
           label={t("events.detail.date")}
           type="date"
           required
+          min={today}
           value={requestedDate}
           onChange={(e) => setRequestedDate(e.target.value)}
         />

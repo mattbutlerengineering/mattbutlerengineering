@@ -43,6 +43,8 @@ const svc = {
   decline: vi.fn(),
 };
 
+const venueSvc = { getById: vi.fn() };
+
 const isMember: VenueMembershipLookup = async () => true;
 const noRole: VenueRoleLookup = async () => {
   throw new Error("signInAs(role) was not called for this test");
@@ -80,7 +82,7 @@ describe("Owner event request routes", () => {
       logger: false,
       venueMembershipLookup: isMember,
       venueRoleLookup: delegatingLookup(() => roleLookup),
-      services: { eventRequestService: svc as never },
+      services: { eventRequestService: svc as never, venueService: venueSvc as never },
     });
     await app.ready();
     ({ nextTest } = perTestClientIp(app));
@@ -241,6 +243,29 @@ describe("Owner event request routes", () => {
 
     expect(res.statusCode).toBe(201);
     expect(res.json()).toEqual({ data: created });
+  });
+
+  it("refuses a staff inquiry dated before today at the venue with 422 (#15363)", async () => {
+    signInAs("owner");
+    venueSvc.getById.mockResolvedValue({ id: VENUE, ianaTimezone: "Pacific/Honolulu" });
+    // 2027-01-01 05:00 UTC is still 31 December in Honolulu.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-01T05:00:00.000Z") });
+    const post = (requestedDate: string) =>
+      app.inject({
+        method: "POST",
+        url: `${URL_BASE}?venueId=${VENUE}`,
+        headers: BEARER,
+        payload: { guestName: "Ada", guestEmail: "ada@example.com", partySize: 24, requestedDate },
+      });
+
+    const past = await post("2026-12-30");
+    expect(past.statusCode).toBe(422);
+    expect(past.json().detail).toBe("That date has passed.");
+    expect(svc.createByStaff).not.toHaveBeenCalled();
+
+    svc.createByStaff.mockResolvedValueOnce(summary);
+    expect((await post("2026-12-31")).statusCode).toBe(201);
+    vi.useRealTimers();
   });
 
   it("returns pipeline revenue summary", async () => {

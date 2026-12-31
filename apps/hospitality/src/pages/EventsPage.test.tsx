@@ -162,6 +162,22 @@ describe("EventsPage", () => {
     );
   });
 
+  it("says a past date has passed instead of adding the inquiry (#15363)", async () => {
+    useEventRequests.mockReturnValue(result(page([])));
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: "+ New Event Inquiry" }));
+    fireEvent.change(screen.getByLabelText(/^Guest/i), { target: { value: "Grace Hopper" } });
+    fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: "grace@example.com" } });
+    fireEvent.change(screen.getByLabelText(/^Requested date/i), {
+      target: { value: "2020-06-20" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add inquiry" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("That date has passed.");
+    expect(createRequest).not.toHaveBeenCalled();
+  });
+
   it("rejects a malformed email the server would also reject, instead of round-tripping to a server error", async () => {
     useEventRequests.mockReturnValue(result(page([])));
     renderPage();

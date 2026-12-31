@@ -9,6 +9,7 @@ import type { EventRequestStatus } from "@mbe/types/schemas";
 import type { ListEventRequestsOptions } from "../services/event-request.js";
 import { requireAuth } from "@mbe/auth/fastify";
 import { venueScoped } from "./venue-scope.js";
+import { venueLocalDateString } from "../services/slot-rules.js";
 import { proposalEmail, trySendEmail } from "../notifications/big-table-emails.js";
 
 const DEFAULT_PAGE_SIZE = 25;
@@ -185,6 +186,14 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
         return reply
           .code(400)
           .send(createProblemDetails(400, "Bad Request", "Invalid event inquiry"));
+      }
+      // A past-dated request reads as Expired at once, so nothing could be done with it (#15363).
+      const venue = await fastify.services.venueService.getById(venueId);
+      const today = venueLocalDateString(new Date(), venue?.ianaTimezone ?? "UTC");
+      if (parsed.data.requestedDate < today) {
+        return reply
+          .code(422)
+          .send(createProblemDetails(422, "Unprocessable Entity", "That date has passed."));
       }
       const created = await eventRequestService.createByStaff({ ...parsed.data, venueId });
       return reply.code(201).send({ data: created });
