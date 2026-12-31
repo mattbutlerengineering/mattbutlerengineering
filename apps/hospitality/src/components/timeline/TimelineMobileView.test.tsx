@@ -144,7 +144,7 @@ describe("TimelineMobileView", () => {
   });
 
   describe("label in name (WCAG 2.5.3)", () => {
-    it("starts the card's name with its visible words, in order, then the table context", () => {
+    it("labels table numbers on the card and starts the accessible name with visible words", () => {
       render(
         <main>
           <TimelineMobileView
@@ -157,7 +157,7 @@ describe("TimelineMobileView", () => {
         </main>
       );
       expect(card("Jane Doe")).toHaveAccessibleName(
-        /^Jane Doe \d{1,2}:\d{2} [AP]M – \d{1,2}:\d{2} [AP]M · 4 guests · T12 Confirmed, table T12$/
+        /^Jane Doe \d{1,2}:\d{2} [AP]M – \d{1,2}:\d{2} [AP]M · 4 guests · Table T12 Confirmed$/
       );
     });
 
@@ -166,10 +166,10 @@ describe("TimelineMobileView", () => {
         reservations: [makeReservation({ combinedTableIds: ["t2", "t1"] })],
         tables: [makeTable({ id: "t2", tableNumber: "5" }), makeTable({ tableNumber: "4" })],
       });
-      expect(card("Alice")).toHaveAccessibleName(/ 4 \+ 5 Confirmed, table 4 \+ 5$/);
+      expect(card("Alice")).toHaveAccessibleName(/ Table 4 \+ Table 5 Confirmed$/);
     });
 
-    it("omits the table suffix when no table is assigned", () => {
+    it("shows Unassigned without a table prefix when no table is assigned", () => {
       render(
         <TimelineMobileView
           reservations={[makeReservation({ guestName: "Jane Doe", tableId: "gone" })]}
@@ -179,10 +179,10 @@ describe("TimelineMobileView", () => {
       );
       const name = card("Jane Doe");
       expect(name).toHaveAccessibleName(/ · Unassigned Confirmed$/);
-      expect(name).not.toHaveAccessibleName(/table/);
+      expect(name).not.toHaveAccessibleName(/Table/i);
     });
 
-    it("keeps ', seated' after the table context", () => {
+    it("uses the table name directly when tableNumber is absent, with ', seated' after status", () => {
       render(
         <TimelineMobileView
           reservations={[makeReservation({ guestName: "Jane Doe", partySize: 4 })]}
@@ -191,7 +191,7 @@ describe("TimelineMobileView", () => {
           seatedIds={new Set(["r1"])}
         />
       );
-      expect(card("Jane Doe")).toHaveAccessibleName(/ Confirmed, table Table 1, seated$/);
+      expect(card("Jane Doe")).toHaveAccessibleName(/ · Table 1 Confirmed, seated$/);
     });
   });
 

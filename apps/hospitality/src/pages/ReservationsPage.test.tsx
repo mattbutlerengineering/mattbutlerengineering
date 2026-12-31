@@ -292,7 +292,7 @@ function serverError(): ApiClientError {
   );
 }
 
-const KPI_LABELS = ["Covers", "Reservations", "Confirmed", "Pending", "Cancelled"] as const;
+const KPI_LABELS = ["Covers", "Active", "Confirmed", "Pending", "Cancelled"] as const;
 
 const defaultReservations: Reservation[] = [
   makeReservation({
@@ -322,7 +322,7 @@ const defaultReservations: Reservation[] = [
   }),
 ];
 
-const defaultStats = { total: 3, confirmed: 1, pending: 1, cancelled: 1 };
+const defaultStats = { total: 2, confirmed: 1, pending: 1, cancelled: 1 };
 
 function mockDisplayHook(overrides: Partial<UseReservationDisplayResult> = {}) {
   vi.mocked(useReservationDisplay).mockReturnValue(
@@ -503,8 +503,8 @@ describe("ReservationsPage", () => {
       // Covers lead: Alice's 2 and Bob's 4; Carol's cancelled 6 never count.
       expect(stats[0]!.textContent).toContain("Covers");
       expect(stats[0]!.textContent).toContain("6");
-      expect(stats[1]!.textContent).toContain("Reservations");
-      expect(stats[1]!.textContent).toContain("3");
+      expect(stats[1]!.textContent).toContain("Active");
+      expect(stats[1]!.textContent).toContain("2");
       expect(stats[2]!.textContent).toContain("Confirmed");
       expect(stats[2]!.textContent).toContain("1");
       expect(stats[3]!.textContent).toContain("Pending");
@@ -926,7 +926,7 @@ describe("ReservationsPage", () => {
       });
       // 1 header, 3 reservations, and a band for each of 6 PM, 7 PM and the cancelled party.
       expect(screen.getAllByRole("row")).toHaveLength(7);
-      expect(screen.getByRole("group", { name: "Reservations" })).toHaveTextContent("3");
+      expect(screen.getByRole("group", { name: "Active" })).toHaveTextContent("2");
       expect(screen.queryByRole("group", { name: /unavailable/ })).toBeNull();
       expect(screen.getByRole("status")).toHaveTextContent(
         `Reservations for ${formatServiceDate(today)} loaded.`
