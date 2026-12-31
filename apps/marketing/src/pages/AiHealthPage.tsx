@@ -27,6 +27,7 @@ import {
 } from "../data/ai-health.js";
 import { describeSensor, sensorLabel } from "../data/sensor-labels.js";
 import { alignLatestWithSnapshot, normalizeHealthTrends } from "../data/ai-health-trends.js";
+import { ServiceTrendChart } from "../components/ServiceTrendChart.js";
 import { TrendChart } from "../components/TrendChart.js";
 import styles from "./AiHealthPage.module.css";
 import { DashboardPurpose } from "../components/DashboardPurpose";
@@ -618,12 +619,12 @@ export function AiHealthPage() {
       <section className={styles.section}>
         <Heading level={2}>Mutation Score</Heading>
         <TrendSlot phase={trendPhase}>
-          <TrendChart
+          <ServiceTrendChart
             series={trends.mutationScore}
             min={PERCENT_MIN}
             max={PERCENT_MAX}
             formatValue={formatPercent}
-            valueHeader="Score"
+            caption="Mutation score by service"
             testId="mutation-score-trend"
           />
         </TrendSlot>

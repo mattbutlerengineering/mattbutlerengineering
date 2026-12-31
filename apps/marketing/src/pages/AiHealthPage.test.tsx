@@ -1210,11 +1210,22 @@ describe("AiHealthPage", () => {
         ],
       },
       mutationScore: {
-        label: "Mutation score (pilot scope, %)",
         source: "metrics/mutation-score.jsonl",
-        points: [
-          { date: "2026-11-09", value: 98.5, note: null },
-          { date: "2026-11-10", value: 99.07, note: null },
+        services: [
+          {
+            label: "reservations",
+            points: [
+              { date: "2026-12-15", value: 93.8, note: null },
+              { date: "2026-12-21", value: 89.35, note: null },
+            ],
+          },
+          {
+            label: "users",
+            points: [
+              { date: "2026-12-15", value: 98.21, note: null },
+              { date: "2026-12-21", value: 98.21, note: null },
+            ],
+          },
         ],
       },
     };
@@ -1270,8 +1281,10 @@ describe("AiHealthPage", () => {
 
       const panel = await screen.findByTestId("mutation-score-trend");
       expect(panel).toHaveTextContent(
-        "Mutation score (pilot scope, %) over 2 days: 98.5% on 2026-11-09 to 99.1% on 2026-11-10."
+        "reservations: 89.4% on 2026-12-21, down from 93.8% on 2026-12-15."
       );
+      expect(panel).toHaveTextContent("users: 98.2% on 2026-12-21, unchanged since 2026-12-15.");
+      expect(panel).not.toHaveTextContent(/pilot scope/);
     });
 
     it("still charts the history when today's snapshot reading is unavailable", async () => {
