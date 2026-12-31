@@ -147,6 +147,8 @@ describe.skipIf(!DATABASE_URL)("a party that leaves early frees its table (real 
           ...tables.map((id) => sat(id, null, 300)),
           ...tables.map((id) => sat(id, partyId, 60)),
           sat(taken, null, 10),
+          // The clear by mistake: newer than the sitting, and not one itself.
+          { ...sat(joined, null, 5), fromStatus: "OCCUPIED" as const, toStatus: "DIRTY" as const },
         ],
       });
       await prisma.table.updateMany({ where: { id: { in: tables } }, data: { status: "DIRTY" } });
