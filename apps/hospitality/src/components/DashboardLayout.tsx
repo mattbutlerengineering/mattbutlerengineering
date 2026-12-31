@@ -114,6 +114,7 @@ export const ROUTE_LABEL_KEYS = {
   chat: "layout.routes.chat",
   // The children of `availability`. A key with a slash names a segment under that parent, where
   // the segment alone does not say what the page is; `*` stands for an id.
+  "help/availability": "availabilityHub.guide.title",
   "availability/hours": "availabilityHub.routes.regularHours",
   "availability/schedules": "availabilityV2.routes.schedules",
   "availability/exceptions": "availabilityV2.routes.exceptions",
@@ -587,6 +588,14 @@ function DashboardLayoutInner() {
             : accumulated;
         items.push({ label, onClick: () => navigate(target) });
       }
+    }
+
+    // The guide explains the hub, and "/help" has no page of its own, so its way back is the hub.
+    if (segments.join("/") === "help/availability") {
+      items.splice(-2, 1, {
+        label: t("layout.routes.availability"),
+        onClick: () => navigate(availabilityPath({ view: "hub" })),
+      });
     }
 
     // The hub is the section and, as its own page, Overview: one crumb per route level.
