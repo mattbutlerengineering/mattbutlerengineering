@@ -6636,6 +6636,7 @@
       "days": "Días",
       "daysHint": "Desmarca un día para dejarlo como está.",
       "daysNone": "Elige al menos un día.",
+      "sameHours": "Mismo horario, otros ajustes",
       "dayAction": "{{action}}: {{service}}, {{day}}",
       "service": "Servicio",
       "schedule": "Horario",

@@ -6518,6 +6518,7 @@
       "days": "Days",
       "daysHint": "Untick a day to leave it as it is.",
       "daysNone": "Choose at least one day.",
+      "sameHours": "Same hours, different settings",
       "dayAction": "{{action}}: {{service}}, {{day}}",
       "service": "Service",
       "schedule": "Schedule",

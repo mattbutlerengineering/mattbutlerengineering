@@ -321,6 +321,27 @@ describe("AvailabilitySchedulesPage", () => {
       expect((await saved()).remove).toEqual({ weeklyScheduleServices: ["wss-d1", "wss-d3"] });
     });
 
+    it("adds the service only to the days picked", async () => {
+      withDinner(onDays([1, 2, 3]));
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "Add: Dinner, Thursday – Sunday" }));
+      expect(screen.getByText("Choose at least one day.")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("checkbox", { name: "Thursday" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Saturday" }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+      const { upsert } = await saved();
+      expect(upsert.weeklyScheduleServices.map((row: { weekday: number }) => row.weekday)).toEqual([
+        4, 6,
+      ]);
+    });
+
+    it("says why two rows with the same hours are apart", () => {
+      withDinner([...onDays([1]), ...onDays([2], { bookingTypes: ["phone"] })]);
+      renderPage();
+      expect(screen.getAllByText("Same hours, different settings")).toHaveLength(2);
+    });
+
     it("needs at least one day", () => {
       withDinner(onDays([1, 2]));
       renderPage();

@@ -107,7 +107,6 @@ export function AvailabilitySchedulesPage() {
   const { t } = useTranslation();
   const scope = useAvailabilityScope();
   const format = useVenueFormat();
-  /** "Edit: Dinner, Monday": the week table repeats these buttons for every service and day. */
   const weekdayName = (weekday: number, style: "short" | "long") =>
     format.formatCalendarDate(weekdayDate(weekday), { weekday: style });
   /** "Mon – Fri", "Tue, Thu" or "Mon – Wed, Sat". */
@@ -127,6 +126,7 @@ export function AvailabilitySchedulesPage() {
       )
       .join(", ");
   };
+  /** "Edit: Dinner, Monday": the page repeats these buttons for every service. */
   const dayAction = (
     action: "edit" | "addServiceDay",
     service: string,
@@ -616,7 +616,7 @@ export function AvailabilitySchedulesPage() {
                     <Heading level={3} size={6}>
                       {row.name}
                     </Heading>
-                    {groupServiceDays(row.days).map((group) => (
+                    {groupServiceDays(row.days).map((group, _index, groups) => (
                       <div
                         key={group.weekdays[0]}
                         data-testid={`service-day-${row.venueServiceId}-${group.weekdays[0]}`}
@@ -629,6 +629,17 @@ export function AvailabilitySchedulesPage() {
                               ? hoursText(group.service)
                               : t("availabilityV2.schedules.closed")}
                           </Text>
+                          {group.service &&
+                          groups.some(
+                            (other) =>
+                              other !== group &&
+                              other.service &&
+                              hoursText(other.service) === hoursText(group.service!)
+                          ) ? (
+                            <Text variant="caption" color="secondary">
+                              {t("availabilityV2.schedules.sameHours")}
+                            </Text>
+                          ) : null}
                           {group.service?.rules?.bufferMinutes ? (
                             <Text variant="caption" color="secondary">
                               {t("availabilityHub.serviceFields.minutes", {

@@ -56,7 +56,6 @@ export function buildDefaultMatrix(
   });
 }
 
-/** Returns a new service-row array with the target `(schedule, service, weekday)` updated or removed. */
 /** The days of one service that share their hours and rules, or that have none (`service: null`). */
 export interface ServiceDayGroup {
   /** In display order, Monday first. */
@@ -101,6 +100,7 @@ export function groupServiceDays(
   return [...groups.values(), ...(without.length ? [{ weekdays: without, service: null }] : [])];
 }
 
+/** Returns a new service-row array with the target `(schedule, service, weekday)` updated or removed. */
 export function upsertWeekdayService(
   rows: readonly WeeklyScheduleService[],
   weeklyScheduleId: string,
