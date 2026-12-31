@@ -50,6 +50,14 @@ export function HostStandTableList({ tables, statuses, onSelect }: HostStandTabl
               <Button
                 variant="secondary"
                 className={styles.table}
+                aria-label={
+                  key
+                    ? t("floorPlan.canvas.tableAriaWithStatus", {
+                        label: labelOf(table),
+                        status: t(STATUS_LABEL_KEY[key]),
+                      })
+                    : t("floorPlan.canvas.tableAria", { label: labelOf(table) })
+                }
                 onClick={() => onSelect(table.id)}
               >
                 <Text as="span" className={styles.row}>

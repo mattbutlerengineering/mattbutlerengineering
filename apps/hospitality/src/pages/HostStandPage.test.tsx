@@ -360,7 +360,8 @@ describe("HostStandPage", () => {
       const rows = within(screen.getByRole("list", { name: "Tables" })).getAllByRole("button");
       expect(rows.map((row) => row.textContent)).toEqual(["2Available", "10Seated"]);
       await userEvent.click(rows[1]!);
-      expect(screen.getByRole("dialog")).toHaveTextContent("10");
+      expect(rows[1]).toHaveAccessibleName("Table 10, Seated");
+      expect(screen.getByRole("dialog")).toHaveAccessibleName(/Table 10/);
     });
 
     it("is not offered where the plan is large enough to tap", () => {

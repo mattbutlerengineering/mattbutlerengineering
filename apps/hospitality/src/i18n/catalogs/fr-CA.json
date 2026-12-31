@@ -6494,7 +6494,8 @@
       "notSeatable": "{{name}} ne peut pas être installé : la réservation n'est plus active.",
       "tableTaken": "La table {{table}} est occupée",
       "tableNotReady": "La table {{table}} n'est pas encore prête",
-      "otherPlan": "Sa table n'est pas sur ce plan de salle"
+      "otherPlan": "Sa table n'est pas sur ce plan de salle",
+      "tableToMark": "La table {{table}} doit être marquée disponible"
     },
     "tableDrawer": {
       "title": "Table {{table}}",

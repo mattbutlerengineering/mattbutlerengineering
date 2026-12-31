@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useMemo, type KeyboardEvent } from "react";
 import { Button, Text } from "@mattbutlerengineering/rialto";
-import type { Reservation, Table, TableCombination, WaitlistEntry } from "@mbe/types";
+import type { TableStatus, Reservation, Table, TableCombination, WaitlistEntry } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { canSeat } from "../../utils/seating.js";
 import { seatedReservationIds } from "../../utils/seated.js";
@@ -46,6 +46,14 @@ export interface HostStandPanelProps {
   /** Seat on an arrival row (shown only when its table can take a party). Omitted = no action. */
   onSeatArrival?: (reservation: Reservation, table: Table | undefined) => void;
 }
+
+/** Why an arrival at a table in this status has no Seat button. */
+const NO_SEAT_REASON = {
+  AVAILABLE: "hostStand.arrival.tableNotReady",
+  OCCUPIED: "hostStand.arrival.tableTaken",
+  DIRTY: "hostStand.arrival.tableNotReady",
+  READY: "hostStand.arrival.tableToMark",
+} as const satisfies Record<TableStatus, string>;
 
 /** The docked, read-only lists beside the live floor plan: who is waiting, who is due next. */
 export function HostStandPanel({
@@ -249,16 +257,15 @@ export function HostStandPanel({
                       {t("hostStand.arrival.seat")}
                     </Button>
                   )}
-                  {onSeatArrival && !(table && canSeat(r, table)) && (
+                  {onSeatArrival && table && !canSeat(r, table) && (
                     <Text variant="caption" color="secondary" className={styles.reason}>
-                      {!table
-                        ? t("hostStand.arrival.otherPlan")
-                        : t(
-                            table.status === "OCCUPIED"
-                              ? "hostStand.arrival.tableTaken"
-                              : "hostStand.arrival.tableNotReady",
-                            { table: table.tableNumber || table.name }
-                          )}
+                      {t(NO_SEAT_REASON[table.status], { table: table.tableNumber || table.name })}
+                    </Text>
+                  )}
+                  {/* With no tables loaded, nothing is known about where theirs is. */}
+                  {onSeatArrival && !table && tables.length > 0 && (
+                    <Text variant="caption" color="secondary" className={styles.reason}>
+                      {t("hostStand.arrival.otherPlan")}
                     </Text>
                   )}
                 </div>

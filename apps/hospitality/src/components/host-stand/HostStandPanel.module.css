@@ -34,7 +34,8 @@
 }
 
 .name {
-  flex: 1;
+  /* A long name takes a line of its own before it breaks inside a word. */
+  flex: 1 1 9rem;
   min-width: 0;
   overflow-wrap: anywhere;
 }

@@ -6494,7 +6494,8 @@
       "notSeatable": "No se puede sentar a {{name}}: la reservación ya no está activa.",
       "tableTaken": "La mesa {{table}} está ocupada",
       "tableNotReady": "La mesa {{table}} aún no está lista",
-      "otherPlan": "Su mesa no está en este plano"
+      "otherPlan": "Su mesa no está en este plano",
+      "tableToMark": "Falta marcar la mesa {{table}} como disponible"
     },
     "tableDrawer": {
       "title": "Mesa {{table}}",

@@ -6384,7 +6384,8 @@
       "notSeatable": "{{name}} can't be seated: the reservation is no longer active.",
       "tableTaken": "Table {{table}} is taken",
       "tableNotReady": "Table {{table}} isn't ready yet",
-      "otherPlan": "Its table isn't on this floor plan"
+      "otherPlan": "Its table isn't on this floor plan",
+      "tableToMark": "Table {{table}} needs marking available"
     },
     "tableDrawer": {
       "title": "Table {{table}}",
