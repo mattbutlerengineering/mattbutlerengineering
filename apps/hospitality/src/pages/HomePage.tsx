@@ -5,7 +5,7 @@ import type { Venue } from "@mbe/types";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useAuth } from "@mbe/auth/react";
-import { Button, NeonSign, Skeleton, SkeletonGroup, useToast } from "@mattbutlerengineering/rialto";
+import { Button, NeonSign, useToast } from "@mattbutlerengineering/rialto";
 import { PageBody } from "../components/PageBody";
 import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
@@ -18,6 +18,7 @@ import {
   OwedRefundsCard,
   ChannelAttributionWidget,
   StatRow,
+  StatRowSkeleton,
   TurnedAwayHeatmap,
   AddSeatingWhatIf,
 } from "../components/dashboard";
@@ -104,16 +105,6 @@ function describeWinBackFailure(
     title: t("home.winBackUnconfirmed", { name }),
     detail: t("home.winBackUnconfirmedDetail"),
   };
-}
-
-function StatsLoading() {
-  return (
-    <SkeletonGroup className={styles.skeletonStats}>
-      {Array.from({ length: 4 }, (_, i) => (
-        <Skeleton key={i} className={styles.skeletonStat} />
-      ))}
-    </SkeletonGroup>
-  );
 }
 
 type WinBackFailure =
@@ -264,12 +255,17 @@ export function HomePage() {
         title={t("home.title")}
         description={user?.name ? t("home.welcomeNamed", { name: user.name }) : t("home.welcome")}
         aside={
-          openState && (
-            <NeonSign
-              state={openState.state}
-              aria-label={formatVenueOpenLabel(openState, fmt.formatLocalTime, t)}
-            />
-          )
+          <>
+            {openState && (
+              <NeonSign
+                state={openState.state}
+                aria-label={formatVenueOpenLabel(openState, fmt.formatLocalTime, t)}
+              />
+            )}
+            <Button variant="primary" onClick={() => navigate("/timeline?walkin=true")}>
+              {t("home.actions.walkIn")}
+            </Button>
+          </>
         }
       />
 
@@ -296,12 +292,9 @@ export function HomePage() {
           );
         })}
 
-        {isLoading ? <StatsLoading /> : showData && <StatRow stats={stats} />}
+        {isLoading ? <StatRowSkeleton /> : showData && <StatRow stats={stats} />}
 
         <div className={styles.actionsRow}>
-          <Button variant="secondary" size="sm" onClick={() => navigate("/timeline?walkin=true")}>
-            {t("home.actions.walkIn")}
-          </Button>
           {!isHost && (
             <Button
               variant="secondary"

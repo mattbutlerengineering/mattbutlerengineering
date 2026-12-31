@@ -55,6 +55,9 @@ vi.mock("./database.js", async () => {
       deposit: mockDepositDb,
       reservationEvent: { create: vi.fn() },
       tableEvent: { findMany: vi.fn(async () => []) },
+      // No event: an ordinary booking (#15567's acceptedTermsForReservation overlay).
+      reservation: { findUnique: vi.fn(async () => ({ eventId: null })) },
+      eventProposal: { findFirst: vi.fn(async () => null) },
     },
   });
 });

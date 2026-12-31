@@ -15,7 +15,7 @@ The Explain page lists each time for a date with the first rule that removed it.
 
 ## Decision
 
-1. **The walkthrough is a route inside Explain**, `availability/explain/walk`, with date, time, party and channel in the URL. It replays a real request for the Manager's venue through the pipeline. It is read-only.
+1. **The walkthrough opens inside Explain**, under the row of the time it walks, with date, time, party and channel in the URL (`availability/explain?time=…`). It was a route of its own, `availability/explain/walk`, until the Owner merged the two pages on 2026-12-31 (#15351); that address redirects. It replays a real request for the Manager's venue through the pipeline. It is read-only.
 2. **The DOM carries every fact.** A stepper, a one-sentence summary and a panel per gate show what was checked, the venue's setting, the result, the reason code and a link to the page that edits that setting. The page opens on the gate that decided the outcome.
 3. **The 3D scene is an enhancement.** It shows the eight gates as a passage with the request travelling through it. The canvas is hidden from assistive technology and holds no fact that the panel lacks. Without WebGL, or if the chunk fails to load, a flat strip of the gates takes its place and the page stays fully usable.
 4. **three.js is plain three.js in its own lazy chunk.** It is loaded by dynamic import from the scene component, has its own size-limit budget, and a guard fails the build if it is preloaded or imported statically. No react-three-fiber.

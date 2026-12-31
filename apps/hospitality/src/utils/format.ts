@@ -337,6 +337,17 @@ export function formatCount(count: number, locale: string = LOCALE): string {
   return formatter.format(count);
 }
 
+/** A whole percentage, 0 to 100, in the locale's own form (25% / 25 %). */
+export function formatPercent(percent: number, locale: string = LOCALE): string {
+  const key = `percent\0${locale}`;
+  let formatter = numberFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, { style: "unit", unit: "percent" });
+    numberFormatters.set(key, formatter);
+  }
+  return formatter.format(percent);
+}
+
 /** An average rating to one decimal in the locale's digits (4.2 / 4,2). */
 export function formatRating(rating: number, locale: string = LOCALE): string {
   const key = `rating\0${locale}`;

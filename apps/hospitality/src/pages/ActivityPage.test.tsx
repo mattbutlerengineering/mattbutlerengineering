@@ -6,7 +6,10 @@ import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter } from "react-router";
 import type * as ReactRouter from "react-router";
 import { axe } from "vitest-axe";
-import type { ActivityPage as ActivityPageData, Venue } from "@mbe/types";
+import type { ActivityPage as ActivityPageData, AvailabilityChangeEntry, Venue } from "@mbe/types";
+import type * as UseAvailability from "../hooks/useAvailability.js";
+import type * as UseAvailabilityV2 from "../hooks/useAvailabilityV2.js";
+import { ToastProvider } from "@mattbutlerengineering/rialto";
 import { ActivityPage } from "./ActivityPage.js";
 
 const mockNavigate = vi.fn();
@@ -56,7 +59,18 @@ vi.mock("../hooks/useIsManager.js", () => ({
   useIsHost: () => !role.isManager && !role.isPending,
 }));
 vi.mock("../hooks/useActivity.js", () => ({
+  ACTIVITY_QUERY_KEY: "activity",
   useActivity: (...args: unknown[]) => mockUseActivity(...(args as [])),
+}));
+
+const revertChange = vi.hoisted(() => vi.fn());
+vi.mock("../hooks/useAvailability.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof UseAvailability>()),
+  useRevertAvailabilityChange: () => ({ mutateAsync: revertChange }),
+}));
+vi.mock("../hooks/useAvailabilityV2.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof UseAvailabilityV2>()),
+  useAvailabilityConfigV2: () => ({ data: { version: 7 } }),
 }));
 
 vi.mock("../hooks/useSSESync.js", () => ({
@@ -97,6 +111,20 @@ const VENUE_BETA: Venue = {
   settings: null,
   createdAt: "2025-01-01T00:00:00Z",
   updatedAt: "2025-01-01T00:00:00Z",
+};
+
+const CLOSURE: AvailabilityChangeEntry = {
+  id: "chg-1",
+  actorId: "s-2",
+  at: "2026-12-24T18:00:00.000Z",
+  kind: "closure",
+  summary: "Closed patio for rain",
+  affectedFrom: "2026-12-26",
+  affectedTo: "2026-12-26",
+  notifiedGuests: false,
+  revertedById: null,
+  revertible: false,
+  outcome: { cancelled: 2, moved: 0, kept: 0, closeEarly: false },
 };
 
 const SAMPLE_PAGE: ActivityPageData = {
@@ -152,7 +180,7 @@ const SAMPLE_PAGE: ActivityPageData = {
       actorName: "Sam",
       actedVia: null,
       summary: "Closed patio for rain",
-      detail: { availabilityChangeId: "chg-1", serviceDate: "2026-12-26" },
+      detail: { change: CLOSURE, serviceDate: "2026-12-26" },
     },
   ],
   nextCursor: "cursor-next",
@@ -167,9 +195,15 @@ function renderPage(initialEntry = "/activity") {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
       <ActivityPage />
-    </MemoryRouter>
+    </MemoryRouter>,
+    { wrapper: ToastProvider }
   );
 }
+
+it("lands focus on the title, since the link that led here is gone with its page", () => {
+  renderPage();
+  expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+});
 
 describe("ActivityPage times", () => {
   it("follow the venue's clock, not the device's (#14330)", () => {
@@ -193,6 +227,7 @@ describe("ActivityPage", () => {
     vi.clearAllMocks();
     mockNow = new Date("2026-12-25T23:00:00.000Z");
     mockServiceDate = null;
+    role.isManager = true;
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
     mockVenueContext = {
       venues: [VENUE_ALPHA, VENUE_BETA],
@@ -357,6 +392,58 @@ describe("ActivityPage", () => {
 
     expect(mockSetVenueId).toHaveBeenCalledWith(VENUE_BETA.id);
     expect(mockNavigate).toHaveBeenCalledWith("/timeline?date=2026-12-25&selected=res-1");
+  });
+
+  describe("an availability change", () => {
+    const show = (change: Partial<AvailabilityChangeEntry>, venueId = "venue-a") => {
+      const item = {
+        ...SAMPLE_PAGE.items[2]!,
+        venueId,
+        detail: { change: { ...CLOSURE, ...change } },
+      };
+      mockActivityResult = {
+        ...mockActivityResult,
+        pages: [{ ...SAMPLE_PAGE, items: [item] }],
+      };
+      return renderPage();
+    };
+
+    it("says what happened, whether guests were told and whether it was undone", () => {
+      show({ notifiedGuests: true, revertedById: "chg-9" });
+      const entry = screen.getByTestId("activity-entry-availability:chg-1");
+      expect(entry).toHaveTextContent("Closed Sat, Dec 26: 2 bookings cancelled");
+      expect(within(entry).getByText("Guests were told")).toBeInTheDocument();
+      expect(within(entry).getByText("Undone")).toBeInTheDocument();
+    });
+
+    it("opens the calendar when the change has no single day", async () => {
+      show({});
+      await userEvent.click(screen.getByTestId("activity-entry-availability:chg-1"));
+      expect(mockNavigate).toHaveBeenCalledWith("/availability");
+    });
+
+    it("lets a Manager undo it from here", async () => {
+      revertChange.mockResolvedValue({ version: 8, changeId: "chg-2" });
+      show({ revertible: true });
+      await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+      expect(revertChange).toHaveBeenCalledWith({
+        venueId: "venue-a",
+        changeId: "chg-1",
+        expectedVersion: 7,
+      });
+    });
+
+    it("offers no undo to a Host, on a change past undoing, or at another venue", () => {
+      const undo = () => screen.queryByRole("button", { name: "Undo" });
+      show({ revertible: false }).unmount();
+      expect(undo()).not.toBeInTheDocument();
+      const elsewhere = show({ revertible: true }, "venue-b");
+      expect(undo()).not.toBeInTheDocument();
+      elsewhere.unmount();
+      role.isManager = false;
+      show({ revertible: true });
+      expect(undo()).not.toBeInTheDocument();
+    });
   });
 
   it("does not say nothing matched while older activity is still unsearched", () => {

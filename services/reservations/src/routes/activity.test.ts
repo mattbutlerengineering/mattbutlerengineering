@@ -101,10 +101,7 @@ describe("GET /api/venues/activity", () => {
           actedVia: null,
           summary: "Closed patio for rain",
           detail: {
-            availabilityChangeId: "chg-1",
             serviceDate: "2026-12-25",
-            notifiedGuests: true,
-            reverted: false,
           },
         },
       ],

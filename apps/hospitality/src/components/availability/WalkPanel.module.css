@@ -1,17 +1,4 @@
-/* The gate walkthrough: controls, the one-line answer, then the gates beside the open gate's panel. */
-/* Side by side where there is room, stacked on a phone. */
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--rialto-space-md);
-}
-
-.controls > * {
-  flex: 1 1 12rem;
-  max-inline-size: 20rem;
-}
-
+/* The gate walkthrough: the one-line answer, then the gates beside the open gate's panel. */
 /* The Passage: decoration only, so it never takes the gates' room or a pointer. */
 .passage {
   display: block;

@@ -191,7 +191,7 @@ function LiveTimelinePage() {
   // Captured at event time (architecture § Decisions): the Edit button that opened the drawer.
   const editOpenerRef = useRef<HTMLElement | null>(null);
   // Captured at event time, same pattern: whichever control opened the Walk-in dialog (the
-  // toolbar button or the quiet-night CTA — #5272) is where every dismissal path restores focus.
+  // header button or the quiet-night CTA — #5272) is where every dismissal path restores focus.
   const walkInOpenerRef = useRef<HTMLElement | null>(null);
   // Set just before any close this page itself drives (`closeWalkInDialog`), so the fallback below
   // knows not to run for those — they already sent their own `focusAfter` (#11038).
@@ -249,7 +249,7 @@ function LiveTimelinePage() {
   useEffect(() => {
     if (!walkInDialogOpen) return;
     walkInFocusHandledRef.current = false;
-    // Captured now, not read from the ref inside the cleanup: the toolbar button stays mounted
+    // Captured now, not read from the ref inside the cleanup: the header button stays mounted
     // for the page's whole lifetime, so this is the same element either way.
     const button = walkInButtonRef.current;
     return () => {
@@ -390,7 +390,7 @@ function LiveTimelinePage() {
 
   // A URL-opened dialog has no opener to restore; land focus where a click-open would have — the
   // Walk-in button (ux.md Decision (d)). A click-opened dialog restores its own captured opener —
-  // the toolbar button or the quiet-night CTA (#5272). Under an open modal surface the toolbar is
+  // the header button or the quiet-night CTA (#5272). Under an open modal surface the toolbar is
   // out of reach, so focus stays inside the surface instead (#8021).
   const walkInReturnTarget = (surface: SurfaceState) => {
     const button = walkInButtonRef.current;
@@ -751,8 +751,27 @@ function LiveTimelinePage() {
       <PageHeader
         title={t("timeline.page.title")}
         description={t("timeline.page.description")}
-        aside={<TimelineTonight selectedDate={selectedDate} />}
-        asideBesideTitle
+        aside={
+          <>
+            <TimelineTonight selectedDate={selectedDate} />
+            {walkInDisabled && (
+              <Text as="span" id={walkInCaptionId} variant="caption" color="secondary">
+                {t("timeline.page.walkInDisabled")}
+              </Text>
+            )}
+            <Button
+              ref={walkInButtonRef}
+              variant="primary"
+              size="md"
+              onClick={(event) => openWalkInDialog(event.currentTarget)}
+              className={styles.walkInButton}
+              disabled={walkInDisabled}
+              aria-describedby={walkInDisabled ? walkInCaptionId : undefined}
+            >
+              {t("timeline.page.walkIn")}
+            </Button>
+          </>
+        }
       />
 
       <LiveStatus status={status} />
@@ -787,28 +806,6 @@ function LiveTimelinePage() {
               >
                 {t("timeline.page.today")}
               </Button>
-            )}
-            <Button
-              ref={walkInButtonRef}
-              variant="primary"
-              size="md"
-              onClick={(event) => openWalkInDialog(event.currentTarget)}
-              className={styles.walkInButton}
-              disabled={walkInDisabled}
-              aria-describedby={walkInDisabled ? walkInCaptionId : undefined}
-            >
-              {t("timeline.page.walkIn")}
-            </Button>
-            {walkInDisabled && (
-              <Text
-                as="span"
-                id={walkInCaptionId}
-                variant="caption"
-                color="secondary"
-                className={styles.walkInCaption}
-              >
-                {t("timeline.page.walkInDisabled")}
-              </Text>
             )}
           </div>
 

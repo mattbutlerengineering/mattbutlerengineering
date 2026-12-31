@@ -1,54 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { availabilityPath, readWalkAddress, walkPathForTime } from "./availability-address.js";
+import {
+  availabilityPath,
+  readExplainAddress,
+  walkMinuteOf,
+  walkTimeOf,
+} from "./availability-address.js";
 
-describe("walk address", () => {
-  it("round-trips the whole request through the URL", () => {
-    const path = availabilityPath({
-      view: "walk",
+describe("the walk an Explain address names", () => {
+  it("round-trips the whole request", () => {
+    const request = {
       date: "2026-12-07",
       time: "19:30",
       partySize: 6,
       channel: "phone",
-    });
-    expect(path).toBe(
-      "/availability/explain/walk?date=2026-12-07&partySize=6&time=19:30&channel=phone"
+    } as const;
+    const path = availabilityPath({ view: "explain", ...request });
+    expect(path).toBe("/availability/explain?date=2026-12-07&partySize=6&time=19:30&channel=phone");
+    expect(readExplainAddress({ search: path.slice(path.indexOf("?")) })).toEqual(request);
+  });
+
+  it("opens none without a time, and says nothing of the channel then", () => {
+    expect(availabilityPath({ view: "explain", date: "2026-12-07", channel: "phone" })).toBe(
+      "/availability/explain?date=2026-12-07"
     );
-    const [, search] = path.split("?");
-    expect(readWalkAddress({ search: `?${search}` })).toEqual({
-      date: "2026-12-07",
-      time: "19:30",
-      partySize: 6,
-      channel: "phone",
-    });
+    for (const search of ["", "?time=nope", "?time=30:00", "?time=19:75"]) {
+      expect(readExplainAddress({ search }).time, search).toBeNull();
+    }
+    expect(readExplainAddress({ search: "?time=19:00&channel=fax" }).channel).toBe("online");
   });
 
-  it("reads defaults for a bare address", () => {
-    expect(readWalkAddress({ search: "" })).toEqual({
-      date: null,
-      time: "19:00",
-      partySize: 2,
-      channel: "online",
-    });
-  });
-
-  it("drops each invalid field on its own", () => {
-    expect(
-      readWalkAddress({ search: "?date=2026-02-31&time=30:00&partySize=99&channel=fax" })
-    ).toEqual({ date: null, time: "19:00", partySize: 2, channel: "online" });
-    expect(readWalkAddress({ search: "?date=2026-12-07&time=nope" }).date).toBe("2026-12-07");
-  });
-
-  it("builds the walk for an Explain row, past midnight included", () => {
-    expect(
-      walkPathForTime({ date: "2026-12-04", minute: 1140, partySize: 4, channel: "online" })
-    ).toBe("/availability/explain/walk?date=2026-12-04&partySize=4&time=19:00&channel=online");
-    expect(
-      walkPathForTime({ date: "2026-12-04", minute: 1530, partySize: 2, channel: "phone" })
-    ).toContain("time=25:30");
-  });
-
-  it("pads a one-digit hour and accepts a service past midnight", () => {
-    expect(readWalkAddress({ search: "?time=9:05" }).time).toBe("09:05");
-    expect(readWalkAddress({ search: "?time=25:30" }).time).toBe("25:30");
+  it("keeps a time after midnight on the night it belongs to", () => {
+    expect(walkTimeOf(1530)).toBe("25:30");
+    expect(walkMinuteOf("25:30")).toBe(1530);
+    expect(readExplainAddress({ search: "?time=25:30" }).time).toBe("25:30");
+    expect(readExplainAddress({ search: "?time=9:05" }).time).toBe("09:05");
   });
 });

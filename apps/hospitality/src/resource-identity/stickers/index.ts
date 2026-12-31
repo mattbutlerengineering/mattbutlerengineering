@@ -6,12 +6,11 @@ import {
   ChatSticker,
   DashboardSticker,
   EventsSticker,
+  HelpSticker,
   HostSticker,
   MenusSticker,
   NightSticker,
-  ProfileSticker,
   SettingsSticker,
-  TerminologySticker,
   TimelineSticker,
 } from "./concepts.js";
 import { GuestSticker, ReservationSticker, WalkInSticker } from "./guest.js";
@@ -58,8 +57,7 @@ export const STICKERS: Readonly<Record<StickerId, () => ReactElement>> = {
   menus: MenusSticker,
   events: EventsSticker,
   chat: ChatSticker,
-  profile: ProfileSticker,
   settings: SettingsSticker,
-  terminology: TerminologySticker,
+  help: HelpSticker,
   activity: ActivitySticker,
 };
