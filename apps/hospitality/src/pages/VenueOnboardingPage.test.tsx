@@ -821,7 +821,7 @@ describe("VenueOnboardingPage", () => {
     fireEvent.change(durationInput, { target: { value: "-5" } });
     fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
-    expect(screen.getByText("Duration must be a positive number")).toBeTruthy();
+    expect(screen.getByText("Use a whole number of minutes from 15 to 480.")).toBeTruthy();
   });
 
   it("refuses to advance from step 5 without a template and surfaces the required-layout sentence", () => {
