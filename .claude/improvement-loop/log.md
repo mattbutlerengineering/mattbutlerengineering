@@ -1323,3 +1323,17 @@ none this run (0 `agent-skip`).
 **Step 4 (regression triage):** not run — `sensorResult.regressions` is `[]` (composite 0.759, carried over from 2026-12-30T11:41:43Z per `carried_over_from` — live `gh`/GraphQL collection hit the usual CCR 403, so the prior `available:true` reading was reused per `carryOverEnvironmentUnavailable`'s <48h rule, not a fresh measurement). 0 issues filed under this step.
 **Step 5 (async eval):** fired detached per the routine ("either way", unconditional on regression) — see command below.
 **Issues filed:** 0 (no regression, no tooling finding cleared the Step 3d bar; the context-budget finding resolved to a documented policy decision, not a defect).
+
+## 2026-12-31 — mbe-ui-quality
+
+- State: `state.mjs checkout` source `branch` (ui-quality/ledger, merged origin/main fc286dd3, no conflicts).
+- Routes: 20 due / 19 captured / 19 audited; 35 `unreachable:auth`, 1 `unreachable:build` (rialto-web `*`, no-fixture). All 3 app builds green; marketing had no routes planned this fire (capture skipped), rialto-web 9 and hospitality 10 captured.
+- Judged: 19 routes, 0 unjudged, 0 dropped tells, 0 judged findings. Note: yesterday's judge named `agent-built/gray-card-border` on hospitality `i/:token` and `p/:token`; this fire judged them clean (separate stacked cards, not boxes-in-boxes) — judge disagreement across fires, consistent with the failed calibration.
+- Mechanical findings: 0.
+- Calibration stamp: `failed` (claude-opus-5-5 / r3: agreement 0.4, 3 inversions vs pass 0.8/0). Rating pairs + record skipped.
+- Rubric migration: none needed (all r1/r2 keys closed).
+- Issues created 0 / reopened 0 / commented 0; seeds 0.
+- Fix PRs: none (no `fix_pr_candidate` actions).
+- P1 breaches escalated: 0 (0 open P1 issues).
+- Coverage before this fire: 100% (183/183).
+- Judge side-notes (not rubric tells, unfiled): hospitality `book/:venueSlug` @375 the sticky "Find Available Times" CTA overlaps the Party Size label and first row of buttons in the full-page capture; rialto-web `components/textarea` @375 full-page capture blank below "Features" (capture timing or inner scroll).
