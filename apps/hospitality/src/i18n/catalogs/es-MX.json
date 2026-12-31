@@ -2419,6 +2419,8 @@
       "invalidLinkDescription": "Este enlace venció o no corresponde a esta reservación. Pide un enlace nuevo.",
       "missingLinkHeading": "Enlace de pago incompleto",
       "missingLinkDescription": "A este enlace de pago le faltan los datos de tu reserva temporal o sesión. Regresa a la página de reservas para comenzar una nueva.",
+      "alreadyConfirmedHeading": "Tu reserva está confirmada",
+      "alreadyConfirmedDescription": "Esta reserva ya está confirmada, así que no hay nada más que pagar. Revisa tu correo para ver la confirmación y el enlace para administrarla.",
       "expiredHeading": "La reserva temporal venció",
       "expiredDescription": "Ya no encontramos una reserva temporal activa para este enlace. Elige un nuevo horario en la página de reservas.",
       "unavailableHeading": "Depósito en línea no disponible",

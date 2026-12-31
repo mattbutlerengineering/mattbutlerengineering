@@ -47,6 +47,8 @@ vi.mock("../components/booking-widget/PaymentStep.js", () => ({
     guestToken,
     depositConfig,
     onIntentCreated,
+    onDepositExists,
+    finalizing,
   }: {
     depositConfig: { amountCents: number | null };
     onIntentCreated?: (
@@ -55,6 +57,8 @@ vi.mock("../components/booking-widget/PaymentStep.js", () => ({
       intentType: "payment",
       amountCents: number
     ) => void;
+    onDepositExists?: () => void;
+    finalizing?: boolean;
     guestToken?: string;
     holdId: string;
     venueSlug: string;
@@ -66,6 +70,7 @@ vi.mock("../components/booking-widget/PaymentStep.js", () => ({
     onCancel?: () => void;
   }) => (
     <div data-testid="payment-step">
+      <span data-testid="payment-finalizing">{String(Boolean(finalizing))}</span>
       <span>{`${venueSlug}:${holdId}:${partySize}`}</span>
       <span data-testid="payment-guest-token">{guestToken}</span>
       <span data-testid="payment-guest">{`${guest.name}|${guest.email}|${guest.phone}`}</span>
@@ -92,6 +97,11 @@ vi.mock("../components/booking-widget/PaymentStep.js", () => ({
       <button type="button" onClick={() => onSuccess("pi_checkout_1")}>
         Complete payment
       </button>
+      {onDepositExists && (
+        <button type="button" onClick={onDepositExists}>
+          Deposit exists
+        </button>
+      )}
       {onCancel && (
         <button type="button" onClick={onCancel}>
           Cancel checkout
@@ -340,6 +350,67 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
     expect(window.sessionStorage.getItem("mbe:checkout-session:hold_1")).toBeNull();
   });
 
+  // A reload after the card was authorised: the deposit request answers 409 (#15455).
+  it("finishes the booking when a deposit already exists and the server accepts it", async () => {
+    window.sessionStorage.setItem("mbe:checkout-session:hold_1", "sess_from_storage");
+    mockConfirmForVenue.mockResolvedValueOnce({
+      reservation: { id: "res_resumed", status: "CONFIRMED" },
+      manageToken: "manage_resumed",
+    });
+    renderPage("/book/the-oak-table/checkout?holdId=hold_1");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Deposit exists" }));
+
+    expect(await screen.findByTestId("confirmation-view")).toHaveTextContent("res_resumed");
+    expect(window.sessionStorage.getItem("mbe:checkout-session:hold_1")).toBeNull();
+  });
+
+  it("stays on the payment step when the existing deposit was never authorised", async () => {
+    window.sessionStorage.setItem("mbe:checkout-session:hold_1", "sess_from_storage");
+    mockConfirmForVenue.mockRejectedValueOnce(
+      new ApiClientError(
+        { type: "about:blank", title: "Payment Required", status: 402, detail: "Pay first." },
+        "POST",
+        "/public/v1/venues/the-oak-table/holds/hold_1/confirm"
+      )
+    );
+    renderPage("/book/the-oak-table/checkout?holdId=hold_1");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Deposit exists" }));
+
+    await waitFor(() => expect(mockConfirmForVenue).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId("payment-step")).toBeInTheDocument();
+    expect(screen.queryByTestId("confirmation-view")).not.toBeInTheDocument();
+  });
+
+  // Cancel releases the hold, so it must be locked while the confirm is in flight.
+  it("marks the payment step finalizing while it confirms an existing deposit", async () => {
+    window.sessionStorage.setItem("mbe:checkout-session:hold_1", "sess_from_storage");
+    mockConfirmForVenue.mockReturnValueOnce(new Promise(() => {}));
+    renderPage("/book/the-oak-table/checkout?holdId=hold_1");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Deposit exists" }));
+
+    await waitFor(() => expect(screen.getByTestId("payment-finalizing")).toHaveTextContent("true"));
+  });
+
+  it("says the hold expired when confirming an existing deposit answers 410", async () => {
+    window.sessionStorage.setItem("mbe:checkout-session:hold_1", "sess_from_storage");
+    mockConfirmForVenue.mockRejectedValueOnce(
+      new ApiClientError(
+        { type: "about:blank", title: "Gone", status: 410, detail: "Hold expired." },
+        "POST",
+        "/public/v1/venues/the-oak-table/holds/hold_1/confirm"
+      )
+    );
+    renderPage("/book/the-oak-table/checkout?holdId=hold_1");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Deposit exists" }));
+
+    await waitFor(() => expect(screen.queryByTestId("payment-step")).not.toBeInTheDocument());
+    expect(window.sessionStorage.getItem("mbe:checkout-session:hold_1")).toBeNull();
+  });
+
   it("names the day the guest should arrive for a table after midnight (#14334)", async () => {
     // Tuesday's service; 12:30 AM on Wednesday in New York.
     mockGetForVenue.mockResolvedValue({
@@ -358,6 +429,25 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
 
     expect(screen.getByText("Checkout link incomplete")).toBeInTheDocument();
     expect(mockGetForVenue).not.toHaveBeenCalled();
+  });
+
+  it("does not invite a second booking when the guest reloads after paying (#15457)", async () => {
+    window.history.replaceState(null, "", "#session=sess_secret");
+    mockConfirmForVenue.mockResolvedValueOnce({
+      reservation: { id: "res_1", status: "CONFIRMED" },
+      manageToken: "manage_1",
+    });
+    const first = renderPage("/book/the-oak-table/checkout?holdId=hold_1#session=sess_secret");
+    fireEvent.click(await screen.findByRole("button", { name: "Complete payment" }));
+    await screen.findByTestId("confirmation-view");
+    first.unmount();
+
+    // The reload: same URL, fragment stripped, session already cleared from storage.
+    renderPage("/book/the-oak-table/checkout?holdId=hold_1");
+
+    expect(screen.getByText("Your booking is confirmed")).toBeInTheDocument();
+    expect(screen.queryByText("Checkout link incomplete")).toBeNull();
+    expect(screen.queryByText(/start a new reservation/i)).toBeNull();
   });
 
   it("lets the guest call when a deposit cannot be taken online (#15328)", async () => {

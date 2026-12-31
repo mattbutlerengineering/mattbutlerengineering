@@ -2419,6 +2419,8 @@
       "invalidLinkDescription": "Ce lien est expiré ou ne correspond pas à cette réservation. Demandez un nouveau lien.",
       "missingLinkHeading": "Lien de paiement incomplet",
       "missingLinkDescription": "Il manque les détails de votre réservation retenue ou de votre session dans ce lien. Retournez à la page de réservation pour recommencer.",
+      "alreadyConfirmedHeading": "Votre réservation est confirmée",
+      "alreadyConfirmedDescription": "Cette réservation est déjà confirmée; il n'y a plus rien à payer. Consultez votre courriel pour la confirmation et un lien pour la gérer.",
       "expiredHeading": "La réservation retenue a expiré",
       "expiredDescription": "Nous ne trouvons plus de réservation retenue active pour ce lien. Choisissez une nouvelle heure sur la page de réservation.",
       "unavailableHeading": "Dépôt en ligne indisponible",
