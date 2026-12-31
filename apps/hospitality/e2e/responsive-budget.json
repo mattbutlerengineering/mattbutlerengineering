@@ -1,12 +1,12 @@
 {
   "default": {
-    "captures": 176,
+    "captures": 156,
     "budget": {
       "pageOverflow": 0,
       "offscreen": 0,
-      "tapTarget": 26,
+      "tapTarget": 23,
       "unevenRow": 0,
-      "smallText": 136,
+      "smallText": 116,
       "clippedBox": 0,
       "touching": 0
     }
