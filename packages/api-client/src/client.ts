@@ -1,3 +1,4 @@
+import { anySignal } from "./any-signal.js";
 import type {
   AnyEndpointDefinition,
   EndpointInput,
@@ -528,7 +529,7 @@ function createCombinedSignal(timeoutMs: number, callerSignal?: AbortSignal | nu
     return timeoutSignal;
   }
 
-  return AbortSignal.any([timeoutSignal, callerSignal]);
+  return anySignal([timeoutSignal, callerSignal]);
 }
 
 /**
