@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { captureHandledError } from "@mbe/sentry/node";
 import { UnrecoverableError } from "bullmq";
 import type { Prisma, PrismaClient, ScheduledJobStatus } from "../generated/prisma/index.js";
 import { dispatchJob } from "../jobs/dispatch-job.js";
 import { jobOptionsFor } from "../jobs/job-types.js";
 import type { JobHandlerMap, JobType } from "../jobs/job-types.js";
+import { InvalidRecipientError } from "../notifications/provider-rejected-error.js";
 import { assumeAppRole } from "./assume-app-role.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { runWithVenueContext } from "./venue-context-store.js";
@@ -70,6 +72,35 @@ function extractPayloadVenueId(payload: unknown): string | undefined {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return undefined;
   const raw = (payload as Record<string, unknown>).venueId;
   return typeof raw === "string" ? raw : undefined;
+}
+
+/** Twilio's codes for a number it will never deliver to. */
+const REFUSED_NUMBER_CODES: ReadonlySet<unknown> = new Set([21211, 21614]);
+
+/** A guest address the provider refuses is data, not a defect (as in transitions/run.ts). */
+function isRefusedRecipient(error: unknown): boolean {
+  if (error instanceof InvalidRecipientError) return true;
+  if (!(error instanceof Error)) return false;
+  return (
+    error.cause instanceof InvalidRecipientError ||
+    REFUSED_NUMBER_CODES.has((error as { code?: unknown }).code)
+  );
+}
+
+/** Name and code only: a provider's message can quote the guest's number or address. */
+function describeWithoutMessage(error: unknown): string {
+  if (!(error instanceof Error)) return "unknown error";
+  const { code } = error as { code?: unknown };
+  return /^\w{1,40}$/.test(String(code ?? "")) ? `${error.name} (${String(code)})` : error.name;
+}
+
+/** `error`'s stack frames under a message of our own. */
+function reportable(summary: string, error?: unknown): Error {
+  const report = new Error(`scheduled job gave up: ${summary}`);
+  const frames =
+    error instanceof Error ? error.stack?.split("\n").filter((line) => /^\s+at /.test(line)) : [];
+  if (frames?.length) report.stack = [`Error: ${report.message}`, ...frames].join("\n");
+  return report;
 }
 
 /**
@@ -221,6 +252,7 @@ export class PostgresJobWorker {
         "scheduled job failed closed: missing venueId"
       );
       await this.failJob(job, null, reason, this.now());
+      this.reportGivenUp(job, reportable(reason));
       return "failed";
     }
 
@@ -242,6 +274,7 @@ export class PostgresJobWorker {
         "scheduled job failed closed: venueId mismatch"
       );
       await this.failJob(job, venueId, reason, this.now());
+      this.reportGivenUp(job, reportable(reason));
       return "failed";
     }
 
@@ -289,6 +322,9 @@ export class PostgresJobWorker {
 
       if (isUnrecoverable || exhausted) {
         await this.failJob(job, venueId, errorMessage, this.now());
+        if (!isRefusedRecipient(err)) {
+          this.reportGivenUp(job, reportable(describeWithoutMessage(err), err));
+        }
         return "failed";
       }
 
@@ -299,6 +335,15 @@ export class PostgresJobWorker {
       const nextRunAt = new Date(this.now().getTime() + backoffMs);
       await this.retryJob(job, venueId, nextRunAt, errorMessage, this.now());
       return "retried";
+    }
+  }
+
+  /** Nothing reruns a `FAILED` row, so each one is reported (#15711). */
+  private reportGivenUp(job: ScheduledJobRow, error: Error): void {
+    try {
+      captureHandledError(error, { jobType: job.jobType });
+    } catch (err) {
+      this.logger?.error({ err, jobId: job.id }, "scheduled job failure could not be reported");
     }
   }
 

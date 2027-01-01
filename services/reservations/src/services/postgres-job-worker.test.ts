@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { UnrecoverableError } from "bullmq";
-import { describe, expect, it, vi } from "vitest";
+import { captureHandledError } from "@mbe/sentry/node";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { InvalidRecipientError } from "../notifications/provider-rejected-error.js";
 import type { PrismaClient } from "../generated/prisma/index.js";
 import { JOB_TYPES } from "../jobs/job-types.js";
 import {
@@ -11,6 +13,8 @@ import {
 } from "./postgres-job-worker.js";
 import { MIGRATIONS_DIR } from "./rls-force-coverage.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
+
+vi.mock("@mbe/sentry/node", () => ({ captureHandledError: vi.fn() }));
 
 /**
  * In-memory simulation of Postgres `scheduled_jobs` + `app_claim_scheduled_jobs`
@@ -363,6 +367,55 @@ describe("PostgresJobWorker", () => {
       lockedAt: null,
       lockedBy: null,
       lastError: "recipient permanently bounced",
+    });
+  });
+
+  describe("error reporting", () => {
+    beforeEach(() => vi.mocked(captureHandledError).mockClear());
+
+    const workerThrowing = (error: Error, maxAttempts: number) =>
+      new PostgresJobWorker({
+        prisma: createFakeQueueDb([makeRow({ maxAttempts })]).prisma,
+        handlers: {
+          [JOB_TYPES.BOOKING_REMINDER]: async () => {
+            throw error;
+          },
+        },
+        now: () => baseTime,
+      });
+
+    it("reports a job that gives up, with its job type", async () => {
+      const error = new Error("provider down");
+      await workerThrowing(error, 1).pollOnce();
+      expect(captureHandledError).toHaveBeenCalledWith(
+        expect.objectContaining({ message: "scheduled job gave up: Error" }),
+        { jobType: JOB_TYPES.BOOKING_REMINDER }
+      );
+    });
+
+    it("keeps the provider's message, and any guest number in it, out of the report", async () => {
+      const error = Object.assign(new Error("Unable to reach +15551234567"), { code: 30006 });
+      await workerThrowing(error, 1).pollOnce();
+
+      const reported = vi.mocked(captureHandledError).mock.calls[0]?.[0] as Error;
+      expect(reported.message).toBe("scheduled job gave up: Error (30006)");
+      expect(reported.stack).not.toContain("+15551234567");
+    });
+
+    it.each([
+      ["a failure that will be retried", new Error("transient"), 3],
+      ["a refused guest address", new InvalidRecipientError("bounced"), 1],
+      [
+        "a refused guest address the handler made unrecoverable",
+        Object.assign(new UnrecoverableError("bounced"), {
+          cause: new InvalidRecipientError("bounced"),
+        }),
+        3,
+      ],
+      ["a refused guest number", Object.assign(new Error("bad number"), { code: 21211 }), 1],
+    ])("does not report %s", async (_label, error, maxAttempts) => {
+      await workerThrowing(error, maxAttempts).pollOnce();
+      expect(captureHandledError).not.toHaveBeenCalled();
     });
   });
 

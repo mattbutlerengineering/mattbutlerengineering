@@ -206,7 +206,9 @@ describe("Big Table email job", () => {
 
   it("does not retry a refused address", async () => {
     send.mockRejectedValueOnce(new InvalidRecipientError("bad to"));
-    await expect(run("confirmation")).rejects.toBeInstanceOf(UnrecoverableError);
+    await expect(run("confirmation")).rejects.toSatisfy(
+      (e) => e instanceof UnrecoverableError && e.cause instanceof InvalidRecipientError
+    );
   });
 
   it("lets any other failure retry", async () => {

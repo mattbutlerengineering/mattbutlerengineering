@@ -181,7 +181,9 @@ export function createBigTableEmailJobs(mailer: BigTableMailer): BigTableEmailJo
     try {
       await mailer.sendClosureEmail(mail);
     } catch (error) {
-      if (error instanceof InvalidRecipientError) throw new UnrecoverableError(error.message);
+      if (error instanceof InvalidRecipientError) {
+        throw Object.assign(new UnrecoverableError(error.message), { cause: error });
+      }
       throw error;
     }
   };
