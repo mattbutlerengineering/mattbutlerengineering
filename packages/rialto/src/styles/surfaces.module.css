@@ -65,7 +65,7 @@
    ──────────────────────────────────────────────── */
 .recessed {
   background: var(--rialto-surface-recessed);
-  border: 1px solid var(--rialto-border-subtle);
+  border: 1px solid var(--rialto-border);
   box-shadow: var(--rialto-shadow-pressed);
 }
 

@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 /**
  * ADR-096: the subtle line is 1.54:1, so it must not be the only edge of something a person can
  * operate. A class that outlines itself with it and also answers the pointer or takes focus is such
- * a thing. This sees one class at a time; a container whose child is the control is for review.
+ * a thing. It follows `composes`. A class with no state of its own that is put on a link, and a container whose
+ * child is the control, are for review.
  */
 // The parser stylelint itself uses; it is not a dependency of the root package.
 const require = createRequire(import.meta.url);
@@ -26,26 +27,50 @@ const NOT_OPERATED = new Map(
   ].map((name) => [name, "a scroll region: focusable so a keyboard can scroll it"])
 );
 
-function operableWithSubtleEdge(css) {
-  const outlined = new Set();
-  const operable = new Set();
+/** What each class in a sheet draws and answers to, before any `composes` is followed. */
+function classesOf(css) {
+  const classes = new Map();
   postcss.parse(css).walkRules((rule) => {
     for (const selector of rule.selectors) {
       const [, name, state = ""] =
         /^\.([\w-]+)((?::[\w-]+(?:\([^)]*\))?|\[[^\]]*\])*)$/.exec(selector) ?? [];
       if (!name) continue;
-      if (/:(?:hover|focus|active|disabled)/.test(state)) operable.add(name);
-      rule.walkDecls((decl) => {
-        if (decl.parent !== rule) return;
-        if (decl.prop === "border" && decl.value.includes("--rialto-border-subtle") && !state) {
-          outlined.add(name);
+      const entry = classes.get(name) ?? { operable: false, composes: [] };
+      classes.set(name, entry);
+      if (/:(?:hover|focus|active|disabled)/.test(state)) entry.operable = true;
+      rule.each((decl) => {
+        if (decl.type !== "decl") return;
+        if (/^border(?:-color)?$/.test(decl.prop) && !state) {
+          entry.subtle = decl.value.includes("--rialto-border-subtle");
         }
-        if (decl.prop === "cursor" && decl.value === "pointer") operable.add(name);
-        if (decl.prop === "composes" && decl.value.includes("focusRing")) operable.add(name);
+        if (decl.prop === "cursor" && decl.value === "pointer") entry.operable = true;
+        if (decl.prop === "composes") {
+          const [names, from] = decl.value.split(/\s+from\s+/);
+          for (const other of names.trim().split(/\s+/)) {
+            entry.composes.push({ name: other, from: from?.replace(/["']/g, "") });
+            if (other === "focusRing") entry.operable = true;
+          }
+        }
       });
     }
   });
-  return [...outlined].filter((name) => operable.has(name));
+  return classes;
+}
+
+/** Whether the class ends up with the subtle outline: its own border wins over a composed one. */
+function isSubtle(file, name, read) {
+  const entry = classesOf(read(file)).get(name);
+  if (!entry) return false;
+  if (entry.subtle !== undefined) return entry.subtle;
+  return entry.composes.some((other) =>
+    isSubtle(other.from ? join(dirname(file), other.from) : file, other.name, read)
+  );
+}
+
+function operableWithSubtleEdge(file, read) {
+  return [...classesOf(read(file))]
+    .filter(([name, { operable }]) => operable && isSubtle(file, name, read))
+    .map(([name]) => name);
 }
 
 describe("the subtle line (ADR-096)", () => {
@@ -57,8 +82,17 @@ describe("the subtle line (ADR-096)", () => {
     ],
     [".a { border: 1px solid var(--rialto-border); cursor: pointer; }", []],
     [".a { border: 1px solid var(--rialto-border-subtle); }", []],
+    ['.a { composes: row from "./panel.css"; } .a:hover { color: red; }', ["a"]],
+    [
+      '.a { composes: row from "./panel.css"; border-color: var(--rialto-border); cursor: pointer; }',
+      [],
+    ],
   ])("in %s is flagged on %j", (css, expected) => {
-    expect(operableWithSubtleEdge(css)).toEqual(expected);
+    const sheets = {
+      "a.css": css,
+      "panel.css": ".row { border: 1px solid var(--rialto-border-subtle); }",
+    };
+    expect(operableWithSubtleEdge("a.css", (file) => sheets[file])).toEqual(expected);
   });
 
   it("outlines nothing that can be operated", () => {
@@ -69,7 +103,7 @@ describe("the subtle line (ADR-096)", () => {
       .split("\n")
       .filter((file) => file.includes("/src/"));
     const offenders = files.flatMap((file) =>
-      operableWithSubtleEdge(readFileSync(join(ROOT, file), "utf8")).map(
+      operableWithSubtleEdge(file, (path) => readFileSync(join(ROOT, path), "utf8")).map(
         (name) => `${file} .${name}`
       )
     );

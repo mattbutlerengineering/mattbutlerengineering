@@ -74,6 +74,7 @@
 .menuLink {
   composes: row from "../styles/panel.module.css";
   display: block;
+  border-color: var(--rialto-border);
   padding: var(--rialto-space-md);
   color: inherit;
   text-decoration: none;
