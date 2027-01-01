@@ -15,6 +15,9 @@ interface StepBack {
   forMs: number;
 }
 
+/** Two changes this close are one press: "Mark available" on a dirty table goes through Ready. */
+const ONE_PRESS_MS = 3_000;
+
 /**
  * The status a table can go back to, while its latest recorded change is fresh and nothing followed
  * it. A change that seated an open booking's party, or cleared its table, is not offered here:
@@ -47,6 +50,21 @@ async function stepBackOf(
         select: { id: true },
       }));
     if (booking) return null;
+  }
+  if (latest.fromStatus === "READY") {
+    const before = await tx.tableEvent.findFirst({
+      where: { tableId: table.id },
+      orderBy: { createdAt: "desc" },
+      skip: 1,
+      select: { fromStatus: true, toStatus: true, createdAt: true },
+    });
+    if (
+      before?.fromStatus === "DIRTY" &&
+      before.toStatus === "READY" &&
+      latest.createdAt.getTime() - before.createdAt.getTime() <= ONE_PRESS_MS
+    ) {
+      return { status: "DIRTY", forMs };
+    }
   }
   return { status: latest.fromStatus, forMs };
 }

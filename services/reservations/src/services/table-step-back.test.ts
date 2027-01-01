@@ -29,7 +29,8 @@ const change = (fromStatus: string, toStatus: string, overrides: Record<string, 
 function given(
   status: string,
   latest: ReturnType<typeof change> | null,
-  lastSitting: { reservationId: string | null } | null = null
+  lastSitting: { reservationId: string | null } | null = null,
+  before: ReturnType<typeof change> | null = null
 ) {
   vi.mocked(prisma.table.findUnique).mockResolvedValue({
     id: "t1",
@@ -40,7 +41,11 @@ function given(
   } as never);
   vi.mocked(prisma.tableEvent.findFirst).mockImplementation(((args: {
     where: { toStatus?: string };
-  }) => Promise.resolve(args.where.toStatus === "OCCUPIED" ? lastSitting : latest)) as never);
+    skip?: number;
+  }) =>
+    Promise.resolve(
+      args.where.toStatus === "OCCUPIED" ? lastSitting : args.skip ? before : latest
+    )) as never);
   vi.mocked(prisma.table.updateMany).mockResolvedValue({ count: 1 } as never);
 }
 
@@ -105,6 +110,32 @@ describe("taking back a wrong table status (ADR-099)", () => {
     given("DIRTY", change("OCCUPIED", "DIRTY"), { reservationId: "r1" });
     vi.mocked(prisma.reservation.findFirst).mockResolvedValue(null);
     await expect(stepBackOffer("t1")).resolves.toEqual({ status: "OCCUPIED", forMs: 295_000 });
+  });
+
+  // "Mark available" on a dirty table writes Ready and then Available.
+  it("puts a table back to dirty when one press took it through ready", async () => {
+    given(
+      "AVAILABLE",
+      change("READY", "AVAILABLE"),
+      null,
+      change("DIRTY", "READY", { createdAt: ago(5_400) })
+    );
+    await expect(stepBackOffer("t1")).resolves.toEqual({ status: "DIRTY", forMs: 295_000 });
+    await stepTableBack("t1", "DIRTY");
+    expect(prisma.table.updateMany).toHaveBeenCalledWith({
+      where: { id: "t1", status: "AVAILABLE" },
+      data: { status: "DIRTY" },
+    });
+  });
+
+  it("puts it back to ready when ready was a press of its own", async () => {
+    given(
+      "AVAILABLE",
+      change("READY", "AVAILABLE"),
+      null,
+      change("DIRTY", "READY", { createdAt: ago(20_000) })
+    );
+    await expect(stepBackOffer("t1")).resolves.toEqual({ status: "READY", forMs: 295_000 });
   });
 
   it("refuses a status the table did not come from", async () => {
