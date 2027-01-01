@@ -252,6 +252,19 @@ describe("WalkInDialog", () => {
     expect(screen.getByRole("button", { name: "Seat now" })).toBeEnabled();
   });
 
+  it("resets the stale party size when Other is cleared (#party-size-other-guard)", () => {
+    render(<WalkInDialog {...defaultProps} />);
+
+    const otherField = screen.getByLabelText(/other party size/i);
+    fireEvent.change(otherField, { target: { value: "12" } });
+    expect(screen.getByText(/nothing free for a party of 12/i)).toBeDefined();
+
+    fireEvent.change(otherField, { target: { value: "" } });
+
+    expect(screen.queryByText(/nothing free for a party of 12/i)).toBeNull();
+    expect(screen.getByRole("button", { name: "2" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("should update table selection when party size changes", () => {
     render(<WalkInDialog {...defaultProps} />);
 

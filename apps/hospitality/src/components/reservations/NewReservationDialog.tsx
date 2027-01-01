@@ -611,6 +611,10 @@ export function NewReservationDialog({
                     onChange={(e) => {
                       const raw = e.target.value;
                       setOtherPartySize(raw);
+                      if (raw === "") {
+                        handlePartySizeChange(2);
+                        return;
+                      }
                       const parsed = parseOtherPartySize(raw);
                       if (parsed !== null) {
                         handlePartySizeChange(parsed);

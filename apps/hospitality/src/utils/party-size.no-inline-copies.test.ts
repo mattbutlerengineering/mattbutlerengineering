@@ -14,9 +14,16 @@ import { describe, it, expect } from "vitest";
  * ("1e2") and hex ("0x10") as valid integers — silently turning a typo into a much larger party
  * size with no error shown. Parsing now goes through `parseOtherPartySize` (party-size.ts); this
  * test also fails if a component reintroduces that inline parsing.
+ *
+ * Same class again: two of the three `onChange` handlers cleared the typed text
+ * (`setOtherPartySize("")`) without resetting the applied party size, so clearing the field left
+ * the booking silently pinned to the last custom number with no control showing it. Each handler
+ * must reset the party size as soon as `raw === ""`, before it calls `parseOtherPartySize`.
  */
 const INLINE_CHECK_PATTERN = /Number\.isInteger\(Number\(otherPartySize\)\)/;
 const INLINE_PARSE_PATTERN = /setOtherPartySize\(raw\)[\s\S]*?Number\.isInteger\(/;
+const PARSE_WITHOUT_CLEAR_GUARD_PATTERN =
+  /setOtherPartySize\(raw\);\s*\n\s*const parsed = parseOtherPartySize\(raw\);/;
 
 function listTsxFiles(dir: string): string[] {
   const files: string[] = [];
@@ -42,6 +49,15 @@ describe("Other party-size invalid check has one implementation", () => {
     const srcDir = join(import.meta.dirname, "..");
     const offenders = listTsxFiles(srcDir)
       .filter((path) => INLINE_PARSE_PATTERN.test(readFileSync(path, "utf8")))
+      .map((path) => path.slice(srcDir.length + 1));
+
+    expect(offenders).toEqual([]);
+  });
+
+  it("resets the party size when Other is cleared, in every component", () => {
+    const srcDir = join(import.meta.dirname, "..");
+    const offenders = listTsxFiles(srcDir)
+      .filter((path) => PARSE_WITHOUT_CLEAR_GUARD_PATTERN.test(readFileSync(path, "utf8")))
       .map((path) => path.slice(srcDir.length + 1));
 
     expect(offenders).toEqual([]);

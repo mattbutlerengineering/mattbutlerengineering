@@ -225,6 +225,19 @@ describe("NewReservationDialog", () => {
     expect(screen.getByRole("button", { name: "Create Reservation" })).toBeEnabled();
   });
 
+  it("resets the stale party size when Other is cleared (#party-size-other-guard)", () => {
+    render(<NewReservationDialog {...defaultProps} />);
+
+    const otherField = screen.getByLabelText(/other party size/i);
+    fireEvent.change(otherField, { target: { value: "12" } });
+    expect(screen.getByText(/no tables available for a party of 12/i)).toBeDefined();
+
+    fireEvent.change(otherField, { target: { value: "" } });
+
+    expect(screen.queryByText(/no tables available for a party of 12/i)).toBeNull();
+    expect(screen.getByRole("button", { name: "2" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("should exclude inactive tables from the table select", () => {
     render(<NewReservationDialog {...defaultProps} />);
 
