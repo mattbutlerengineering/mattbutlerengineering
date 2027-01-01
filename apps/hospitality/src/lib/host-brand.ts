@@ -22,6 +22,8 @@ export interface HostConfig {
   readonly basename: string;
   /** True when the host serves only this app (no marketing / rialto / gen pages). */
   readonly standalone: boolean;
+  /** The web app manifest in `public/` that installs the app under this host's name. */
+  readonly manifest: string;
 }
 
 const EAT_SHEET_HOSTS: ReadonlySet<string> = new Set(["eat-sheet.com", "www.eat-sheet.com"]);
@@ -30,12 +32,14 @@ const EAT_SHEET: HostConfig = {
   brand: { name: "eat-sheet", logo: "eat-sheet" },
   basename: "",
   standalone: true,
+  manifest: "eat-sheet.webmanifest",
 };
 
 const MBE: HostConfig = {
   brand: { name: "Matt Butler Engineering", logo: "MBE" },
   basename: "/hospitality",
   standalone: false,
+  manifest: "app.webmanifest",
 };
 
 export function hostConfig(hostname: string): HostConfig {

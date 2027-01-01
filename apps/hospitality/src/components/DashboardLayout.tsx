@@ -64,6 +64,8 @@ import { BrokenPage } from "./error-page/BrokenPage.js";
 import { DashboardSidebar } from "./DashboardSidebar.js";
 import { CommandPalette } from "./CommandPalette.js";
 import { FeedbackControl } from "./FeedbackControl.js";
+import { currentHostConfig } from "../lib/host-brand.js";
+import { InstallLinks } from "./InstallLinks.js";
 import { SiteRow } from "./SiteRow.js";
 import { SignedInUser } from "./SignedInUser.js";
 import { SystemHealthBadge } from "./SystemHealthBadge.js";
@@ -608,6 +610,7 @@ function DashboardLayoutInner() {
     <RecordCrumbContext.Provider value={recordCrumb}>
       <SubnavSlotContext.Provider value={subnav}>
         <div className={styles.root} data-testid="dashboard-layout">
+          <InstallLinks host={currentHostConfig()} />
           <a href="#main-content" className={styles.skipLink}>
             {t("shell.skipToContent")}
           </a>
