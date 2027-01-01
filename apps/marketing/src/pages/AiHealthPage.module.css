@@ -130,7 +130,7 @@
 
 /* Sensor status list */
 .sensorGrid {
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   overflow: hidden;
 }
@@ -141,7 +141,7 @@
   align-items: center;
   gap: var(--rialto-space-md);
   padding: var(--rialto-space-sm) var(--rialto-space-md);
-  border-top: 1px solid var(--rialto-border);
+  border-top: 1px solid var(--rialto-border-subtle);
   font-size: var(--rialto-text-sm);
 }
 

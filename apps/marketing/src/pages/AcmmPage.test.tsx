@@ -219,7 +219,7 @@ describe("AcmmPage", () => {
     const levelNumberRule = css.match(/\.levelNumber\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(levelNumberRule).toMatch(/font-size:\s*var\(--rialto-text-3xl\)/);
     expect(levelNumberRule).toMatch(/font-weight:\s*var\(--rialto-weight-medium\)/);
-    expect(levelNumberRule).toMatch(/color:\s*var\(--rialto-accent\)/);
+    expect(levelNumberRule).toMatch(/color:\s*var\(--rialto-text-primary\)/);
 
     const wsNameRule = css.match(/\.wsName\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(wsNameRule).toMatch(/font-size:\s*var\(--rialto-text-md\)/);

@@ -9,7 +9,7 @@
   max-inline-size: 100%;
   min-inline-size: 0;
   border-radius: var(--rialto-radius-soft);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
 }
 
 /* ── Table ───────────────────────────────────── */
@@ -38,7 +38,7 @@
   text-transform: uppercase;
   text-align: start;
   white-space: nowrap;
-  border-bottom: 1px solid var(--rialto-border);
+  border-bottom: 1px solid var(--rialto-border-subtle);
   user-select: none;
 }
 
@@ -107,7 +107,7 @@
   padding: var(--rialto-space-sm) var(--rialto-space-md);
   color: var(--rialto-text-primary);
   text-align: start;
-  border-bottom: 1px solid var(--rialto-border);
+  border-bottom: 1px solid var(--rialto-border-subtle);
 }
 
 /* Beats the start alignment above so the checkbox stays centered in its column. */

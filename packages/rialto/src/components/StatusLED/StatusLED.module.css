@@ -61,6 +61,7 @@
 
 .accent {
   background: var(--rialto-accent);
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- the lamp glow, not text */
   color: var(--rialto-accent);
 }
 

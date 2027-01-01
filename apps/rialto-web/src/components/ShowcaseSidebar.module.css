@@ -7,7 +7,7 @@
   flex-shrink: 0;
   height: 100%;
   background: var(--rialto-surface-elevated);
-  border-inline-end: 1px solid var(--rialto-border);
+  border-inline-end: 1px solid var(--rialto-border-subtle);
   overflow: hidden;
   position: relative;
   z-index: var(--rialto-z-local);
@@ -139,7 +139,7 @@
 /* ── Section ─────────────────────────────────── */
 
 .section {
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
 }
 
 .section:last-child {

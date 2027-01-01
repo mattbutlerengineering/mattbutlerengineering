@@ -1,6 +1,6 @@
 /* ── Aluminum Matte ──────────────────────────────
    Subtle linear gradient with warm gray base.
-   The default interactive surface — buttons, toolbars.
+   The default surface of a container: a sidebar, a stat.
    ──────────────────────────────────────────────── */
 .aluminum {
   background: linear-gradient(
@@ -8,7 +8,14 @@
     var(--rialto-surface-elevated) 0%,
     var(--rialto-surface) 100%
   );
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
+}
+
+/* The same metal on a control, with the edge that shows where to press (ADR-096). A component cannot
+   set this itself: the order in which a bundle loads its sheet and this one is not fixed. */
+.aluminumControl {
+  composes: aluminum;
+  border-color: var(--rialto-border);
 }
 
 /* ── Aluminum Polished ───────────────────────────
@@ -22,7 +29,7 @@
     var(--rialto-surface-elevated) 100%
   );
   /* stylelint-enable color-named */
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   box-shadow: var(--rialto-shadow-elevated);
 }
 
@@ -98,8 +105,9 @@
   --rialto-surface-recessed: rgb(30 28 26);
   --rialto-surface-matte: rgb(58 54 51); /* dark-theme matte; AvatarGroup "+N" sits on it */
   --rialto-text-primary: rgb(253 252 250 / 0.92);
-  --rialto-text-secondary: rgb(253 252 250 / 0.6);
-  --rialto-text-tertiary: rgb(253 252 250 / 0.38);
+  --rialto-text-secondary: rgb(253 252 250 / 0.72);
+  --rialto-text-tertiary: rgb(253 252 250 / 0.5);
+  --rialto-border-subtle: rgb(255 255 255 / 0.18);
   --rialto-border: rgb(255 255 255 / 0.35); /* 3.24:1 on #1a1918 — WCAG AA UI */
   --rialto-border-strong: rgb(255 255 255 / 0.5); /* 5.24:1 on #1a1918 — WCAG AA UI */
 }

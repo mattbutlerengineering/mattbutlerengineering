@@ -78,6 +78,7 @@ export const generatedSchemas = {
   }),
   Card: z.object({
     variant: z.enum(["elevated", "flat", "glass"]).optional(),
+    interactive: z.boolean().optional(),
     tilt: z.boolean().optional(),
     title: z.string().max(60).optional(),
     headingLevel: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6)]).optional(),

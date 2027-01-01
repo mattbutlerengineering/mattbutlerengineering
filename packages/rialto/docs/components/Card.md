@@ -12,7 +12,7 @@ A guest summary, a booking, a settings group: content that belongs together on a
 
 ## States
 
-Static by default. `tilt` adds a hover tilt that follows the cursor and is off for `glass`. Loading, error and empty belong to the content; use [Skeleton](Skeleton.md) or [EmptyState](EmptyState.md) inside.
+Static by default. `interactive` marks a card that is clickable as a whole: it lifts on hover. `tilt` adds a hover tilt that follows the cursor and is off for `glass`. Loading, error and empty belong to the content; use [Skeleton](Skeleton.md) or [EmptyState](EmptyState.md) inside.
 
 ## Accessibility
 

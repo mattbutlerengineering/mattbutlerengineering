@@ -86,7 +86,7 @@
 }
 
 .row + .row {
-  border-block-start: 1px solid color-mix(in srgb, var(--rialto-border) 35%, transparent);
+  border-block-start: 1px solid color-mix(in srgb, var(--rialto-border-subtle) 35%, transparent);
 }
 
 /* The rule that decided the checked date. The marker beside its title says so in words. */

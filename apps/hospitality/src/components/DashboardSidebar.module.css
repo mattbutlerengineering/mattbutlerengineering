@@ -7,7 +7,7 @@
   flex: 1;
   min-height: 0;
   background: var(--rialto-surface-elevated);
-  border-inline-end: 1px solid var(--rialto-border);
+  border-inline-end: 1px solid var(--rialto-border-subtle);
   overflow: hidden;
 }
 
@@ -31,7 +31,7 @@
   flex-direction: column;
   gap: var(--rialto-space-xs);
   padding: var(--rialto-space-sm);
-  border-block-start: 1px solid var(--rialto-border);
+  border-block-start: 1px solid var(--rialto-border-subtle);
 }
 
 /* Footer triggers read like nav rows: full width, start-aligned. Rialto's Button centres its
@@ -53,7 +53,7 @@
    when there is not. A rule marks where venue work ends. */
 .sectionEnd {
   margin-block-start: auto;
-  border-block-start: 1px solid var(--rialto-border);
+  border-block-start: 1px solid var(--rialto-border-subtle);
 }
 
 /* ── Section header (collapsible toggle) ─────── */
@@ -239,7 +239,7 @@
     width: 280px;
     max-width: 80vw;
     height: 100dvh;
-    border-inline-end: 1px solid var(--rialto-border);
+    border-inline-end: 1px solid var(--rialto-border-subtle);
     box-shadow: var(--rialto-shadow-lg);
     transform: translateX(-100%);
     transition: transform var(--rialto-duration-slow) ease;
@@ -277,7 +277,7 @@
   color: var(--rialto-text-secondary);
   background: transparent;
   border: none;
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   cursor: pointer;
   text-align: start;
 }

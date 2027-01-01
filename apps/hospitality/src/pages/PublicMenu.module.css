@@ -72,7 +72,7 @@
 }
 
 .menuLink {
-  composes: row from "../styles/panel.module.css";
+  composes: linkRow from "../styles/panel.module.css";
   display: block;
   padding: var(--rialto-space-md);
   color: inherit;
@@ -119,7 +119,7 @@
   overscroll-behavior-inline: contain;
   scrollbar-width: none;
   background: var(--rialto-surface);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
 }
 
 .courseLink {
@@ -236,7 +236,7 @@
   scroll-margin-block-start: var(--rialto-space-4xl);
   margin-block-end: var(--rialto-space-md);
   padding-block-end: var(--rialto-space-sm);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   overflow-wrap: anywhere;
 }
 
@@ -267,7 +267,7 @@
 .leader {
   flex: 1 1 var(--rialto-space-lg);
   min-inline-size: var(--rialto-space-lg);
-  border-block-end: 1px dotted var(--rialto-border);
+  border-block-end: 1px dotted var(--rialto-border-subtle);
 }
 
 /* A phone wraps most dish names, which leaves a leader too short to read as one. */

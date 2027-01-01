@@ -11,7 +11,7 @@
   /* The room's proportions come from the layout, set inline by the component. */
   aspect-ratio: 4 / 3;
   background: var(--rialto-surface-elevated);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
 }
 
@@ -39,7 +39,7 @@
   top: 1px;
   inset-inline-start: 3px;
   font-family: var(--rialto-font-sans);
-  /* The scale bottoms out at --rialto-text-xs (~11px), which fills this
+  /* The scale bottoms out at --rialto-text-xs (12px), which fills this
      thumbnail; derive the sub-scale size from it rather than hardcoding
      one, so a change to the scale still carries. */
   font-size: calc(var(--rialto-text-xs) * 0.72);

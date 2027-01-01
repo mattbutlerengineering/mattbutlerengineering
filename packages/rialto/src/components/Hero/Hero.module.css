@@ -71,9 +71,9 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    var(--rialto-border) 20%,
+    var(--rialto-border-subtle) 20%,
     var(--rialto-border-strong) 50%,
-    var(--rialto-border) 80%,
+    var(--rialto-border-subtle) 80%,
     transparent 100%
   );
 }
@@ -111,7 +111,6 @@
 
 /* Accent spans inside title */
 .title :global(.accent) {
-  color: var(--rialto-accent);
   font-style: italic;
 }
 

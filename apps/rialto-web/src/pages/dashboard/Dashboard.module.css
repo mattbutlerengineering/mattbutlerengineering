@@ -62,7 +62,7 @@
 }
 
 .footerLink:hover {
-  color: var(--rialto-accent-hover);
+  color: var(--rialto-text-primary);
 }
 
 .footerLink:focus-visible {

@@ -35,7 +35,7 @@
 .walk {
   padding: var(--rialto-space-md);
   margin-block-end: var(--rialto-space-sm);
-  border-inline-start: 2px solid var(--rialto-border);
+  border-inline-start: 2px solid var(--rialto-border-subtle);
 }
 
 @media (pointer: coarse), (max-width: 1024px) {

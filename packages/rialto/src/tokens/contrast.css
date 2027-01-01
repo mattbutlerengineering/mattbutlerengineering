@@ -9,47 +9,55 @@
     --rialto-text-secondary: var(--rialto-text-primary);
     --rialto-text-tertiary: var(--rialto-text-primary);
     --rialto-border: var(--rialto-border-strong);
+    --rialto-border-subtle: var(--rialto-border-strong);
   }
 
   [data-theme="dark"] {
     --rialto-text-secondary: var(--rialto-text-primary);
     --rialto-text-tertiary: var(--rialto-text-primary);
     --rialto-border: var(--rialto-border-strong);
+    --rialto-border-subtle: var(--rialto-border-strong);
   }
 
   [data-theme="dark"] [data-theme="light"] {
     --rialto-text-secondary: var(--rialto-text-primary);
     --rialto-text-tertiary: var(--rialto-text-primary);
     --rialto-border: var(--rialto-border-strong);
+    --rialto-border-subtle: var(--rialto-border-strong);
   }
 
   [data-surface="tinted"] {
     --rialto-text-secondary: var(--rialto-text-primary);
     --rialto-text-tertiary: var(--rialto-text-primary);
     --rialto-border: var(--rialto-border-strong);
+    --rialto-border-subtle: var(--rialto-border-strong);
   }
 
   [data-theme="dark"] [data-theme="light"] [data-surface="tinted"] {
     --rialto-text-secondary: var(--rialto-text-primary);
     --rialto-text-tertiary: var(--rialto-text-primary);
     --rialto-border: var(--rialto-border-strong);
+    --rialto-border-subtle: var(--rialto-border-strong);
   }
 
   [data-surface="velvet"] {
     --rialto-text-secondary: var(--rialto-text-primary);
     --rialto-text-tertiary: var(--rialto-text-primary);
     --rialto-border: var(--rialto-border-strong);
+    --rialto-border-subtle: var(--rialto-border-strong);
   }
 
   [data-theme="dark"] [data-surface="velvet"] {
     --rialto-text-secondary: var(--rialto-text-primary);
     --rialto-text-tertiary: var(--rialto-text-primary);
     --rialto-border: var(--rialto-border-strong);
+    --rialto-border-subtle: var(--rialto-border-strong);
   }
 
   [data-theme="dark"] [data-theme="light"] [data-surface="velvet"] {
     --rialto-text-secondary: var(--rialto-text-primary);
     --rialto-text-tertiary: var(--rialto-text-primary);
     --rialto-border: var(--rialto-border-strong);
+    --rialto-border-subtle: var(--rialto-border-strong);
   }
 }

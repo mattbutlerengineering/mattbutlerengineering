@@ -5,7 +5,7 @@
   text-align: center;
   gap: var(--rialto-space-md);
   padding: calc(var(--rialto-space-xl) * 2) var(--rialto-space-xl);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   background: var(--rialto-surface-recessed);
 }

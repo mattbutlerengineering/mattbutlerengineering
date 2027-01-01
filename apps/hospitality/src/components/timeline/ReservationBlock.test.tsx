@@ -78,6 +78,7 @@ describe("ReservationBlock", () => {
     ["PENDING", "Pending"],
     ["NO_SHOW", "No Show"],
     ["CANCELLED", "Cancelled"],
+    ["COMPLETED", "Completed"],
   ] as const)("shows a visible %s word so status is not colour-only", (status, word) => {
     render(<ReservationBlock reservation={makeReservation({ status })} style={defaultStyle} />);
     const cue = screen.getByTestId("reservation-block-status-word");

@@ -185,7 +185,7 @@
 
 .tbody tr {
   position: relative;
-  border-block-start: 1px solid var(--rialto-border);
+  border-block-start: 1px solid var(--rialto-border-subtle);
 }
 
 .tbody tr:not(.groupRow):hover {

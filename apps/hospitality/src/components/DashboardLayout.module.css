@@ -174,7 +174,7 @@
   border: none;
   border-radius: 0;
   box-shadow: none;
-  border-block-start: 1px solid var(--rialto-border);
+  border-block-start: 1px solid var(--rialto-border-subtle);
   background: var(--rialto-surface-elevated);
   color: var(--rialto-text-tertiary);
   cursor: pointer;
@@ -218,7 +218,7 @@
   /* A floor, not a height: on a phone the trail wraps and the bar grows with it. */
   min-block-size: var(--hospitality-chrome-row);
   padding-block: var(--rialto-space-xs);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   background: var(--rialto-surface);
   flex-shrink: 0;
 }

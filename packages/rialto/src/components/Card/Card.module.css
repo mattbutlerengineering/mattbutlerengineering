@@ -10,15 +10,23 @@
   position: relative;
 }
 
+/* Only a clickable card moves: a lift promises an action (ADR-097). */
 @media (hover: hover) and (pointer: fine) {
-  .card:hover {
+  .interactive:hover {
     box-shadow: var(--rialto-shadow-luminous);
     transform: translateY(-3px);
   }
 }
 
+/* A card that is clicked is a control, so it keeps the edge of one (ADR-096). Two classes, to win over
+   the composed surface and over `.flat` whatever loads last. */
+.card.interactive,
+.flat.interactive {
+  border-color: var(--rialto-border);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .card:hover {
+  .interactive:hover {
     transform: none;
   }
 }
@@ -63,7 +71,7 @@
 /* ── Subtle variant (minimal elevation) ──────── */
 .flat {
   background: var(--rialto-surface-elevated);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   padding: var(--rialto-space-lg);
   position: relative;

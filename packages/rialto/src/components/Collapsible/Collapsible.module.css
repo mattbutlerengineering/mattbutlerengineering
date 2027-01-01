@@ -1,5 +1,5 @@
 .collapsible {
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   overflow: hidden;
 }

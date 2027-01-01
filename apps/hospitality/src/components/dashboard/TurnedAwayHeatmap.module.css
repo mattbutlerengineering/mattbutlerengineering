@@ -74,7 +74,7 @@
 
 .anyTimeRow th,
 .anyTimeRow td {
-  border-block-start: 1px solid var(--rialto-border);
+  border-block-start: 1px solid var(--rialto-border-subtle);
 }
 
 .note {

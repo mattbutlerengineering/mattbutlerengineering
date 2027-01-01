@@ -8,7 +8,7 @@
   font-size: var(--rialto-text-sm);
   color: var(--rialto-text-primary);
   background: var(--rialto-surface-elevated);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
 }
 

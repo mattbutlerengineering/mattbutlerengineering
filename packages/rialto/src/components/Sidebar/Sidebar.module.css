@@ -3,7 +3,7 @@
 
   display: flex;
   flex-direction: column;
-  border-inline-end: 1px solid var(--rialto-border);
+  border-inline-end: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   overflow: hidden;
 }
@@ -28,7 +28,7 @@
 .section + .section {
   margin-top: var(--rialto-space-sm);
   padding-top: var(--rialto-space-sm);
-  border-top: 1px solid var(--rialto-border);
+  border-top: 1px solid var(--rialto-border-subtle);
 }
 
 .sectionLabel {

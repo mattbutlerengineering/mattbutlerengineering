@@ -8,7 +8,7 @@
   font-size: var(--rialto-text-sm);
   color: var(--rialto-text-primary);
   background: var(--rialto-surface-elevated);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-inline-start: 3px solid var(--rialto-border-strong);
   border-radius: var(--rialto-radius-default);
   overflow: hidden;
@@ -82,6 +82,7 @@
   color: var(--rialto-error);
 }
 .accent .icon {
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- an icon, not text */
   color: var(--rialto-accent);
 }
 .success .icon {

@@ -21,7 +21,7 @@
 
 /* ── Secondary (aluminum — the default) ──────── */
 .secondary {
-  composes: aluminum from "../../styles/surfaces.module.css";
+  composes: aluminumControl from "../../styles/surfaces.module.css";
   color: var(--rialto-text-primary);
   /* stylelint-disable function-disallowed-list -- fixed shadow: the text tokens turn light in the dark theme */
   box-shadow:
