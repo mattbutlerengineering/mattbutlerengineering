@@ -64,6 +64,7 @@ import { BrokenPage } from "./error-page/BrokenPage.js";
 import { DashboardSidebar } from "./DashboardSidebar.js";
 import { CommandPalette } from "./CommandPalette.js";
 import { FeedbackControl } from "./FeedbackControl.js";
+import { SiteRow } from "./SiteRow.js";
 import { SignedInUser } from "./SignedInUser.js";
 import { SystemHealthBadge } from "./SystemHealthBadge.js";
 import { availabilityPath } from "./availability/availability-address.js";
@@ -634,6 +635,7 @@ function DashboardLayoutInner() {
                   <>
                     <FeedbackControl />
                     <SignedInUser name={userName} onSignOut={() => void signOut()} />
+                    <SiteRow theme={resolvedTheme} onThemeToggle={toggleTheme} />
                   </>
                 }
               />
@@ -730,26 +732,22 @@ function DashboardLayoutInner() {
                     </Text>
                   </Button>
                 )}
-                {userName && (
-                  <Button
-                    className={styles.mobileSidebarToggle}
-                    onClick={handleMobileToggle}
-                    aria-expanded={isMobileMenuOpen}
-                    type="button"
-                  >
-                    <Avatar name={userName} alt="" size="sm" title="" />{" "}
-                    <VisuallyHidden>{t("layout.signedInAs", { name: userName })}</VisuallyHidden>
-                  </Button>
-                )}
                 {/* In the bar rather than floating, so it never sits over the page (visible < 768px). */}
                 <Button
                   className={styles.mobileSidebarToggle}
                   onClick={handleMobileToggle}
-                  aria-label={isMobileMenuOpen ? t("layout.closeSidebar") : t("layout.openSidebar")}
                   aria-expanded={isMobileMenuOpen}
                   type="button"
                 >
-                  <UtilityIcon glyph="menu" />
+                  {/* One button (ADR-101). It also shows who is signed in (#15201). */}
+                  <Text as="span" className={styles.mobileSidebarToggleContent}>
+                    <UtilityIcon glyph="menu" />
+                    {userName && <Avatar name={userName} alt="" size="sm" title="" />}{" "}
+                    <VisuallyHidden>
+                      {isMobileMenuOpen ? t("layout.closeSidebar") : t("layout.openSidebar")}
+                      {userName && `. ${t("layout.signedInAs", { name: userName })}`}
+                    </VisuallyHidden>
+                  </Text>
                 </Button>
               </div>
               {selectedVenue && <PreServiceNudgesIndicator venueId={selectedVenue.id} />}

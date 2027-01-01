@@ -106,6 +106,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-098](ADR-098-a-component-token-exists-only-if-it-is-read.md)                        | A Component Token Exists Only If It Is Read                                                      | active                                          | 2027-01-01 |
 | [ADR-099](ADR-099-a-destructive-press-offers-undo-or-asks-first.md)                      | A Destructive Press Offers Undo or Asks First                                                    | active                                          | 2027-01-01 |
 | [ADR-100](ADR-100-typed-input-is-not-discarded-by-accident.md)                           | Typed Input Is Not Discarded by Accident                                                         | active                                          | 2027-01-01 |
+| [ADR-101](ADR-101-signed-in-pages-carry-only-the-apps-navigation.md)                     | Signed-In Pages Carry Only the App's Navigation                                                  | active                                          | 2027-01-01 |
 
 ## Format
 
