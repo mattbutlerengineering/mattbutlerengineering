@@ -265,6 +265,9 @@ describe("useReservationDisplay", () => {
         );
 
         expect(result.current.stats.cancelled).toBe(1);
+        // The same list behind every count the page shows, and the rows it renders.
+        expect(result.current.reservations.map((r) => r.id)).toEqual(["r1", "r2"]);
+        expect(result.current.filteredData.map((r) => r.id)).toEqual(["r1", "r2"]);
       }
     );
 

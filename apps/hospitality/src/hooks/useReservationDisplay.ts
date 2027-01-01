@@ -33,6 +33,11 @@ export interface ReservationDisplayStats {
 export interface UseReservationDisplayResult {
   /** Raw data from the API (undefined while loading) */
   data: Reservation[] | undefined;
+  /**
+   * The day's bookings: `data` without the tables a released Big Table hold left behind. Every
+   * count the page shows comes from this, so the KPI cards and the status menu agree.
+   */
+  reservations: Reservation[];
   /** Aggregate stats computed from the full dataset (not affected by filters) */
   stats: ReservationDisplayStats;
   /** Reservations after applying statusFilter and searchQuery */
@@ -66,14 +71,17 @@ export function useReservationDisplay({
     enabled: Boolean(venueId),
   });
 
-  const allReservations = useMemo(() => data ?? [], [data]);
+  // Tables held for a Big Table event and let go were never booked, so nobody cancelled them and
+  // the book should not carry them. Dropped once here, so every count and row downstream agrees.
+  const allReservations = useMemo(
+    () => (data ?? []).filter((r) => !RELEASED_HOLDS.includes(r.cancellationReason)),
+    [data]
+  );
 
   const stats = useMemo<ReservationDisplayStats>(() => {
     const confirmed = allReservations.filter((r) => r.status === "CONFIRMED").length;
     const pending = allReservations.filter((r) => r.status === "PENDING").length;
-    // Tables held for a Big Table event and let go were never booked, so nobody cancelled them.
-    const booked = allReservations.filter((r) => !RELEASED_HOLDS.includes(r.cancellationReason));
-    const cancelled = booked.filter((r) => r.status === "CANCELLED").length;
+    const cancelled = allReservations.filter((r) => r.status === "CANCELLED").length;
     return { total: dayTotals(allReservations).bookings, confirmed, pending, cancelled };
   }, [allReservations]);
 
@@ -101,5 +109,15 @@ export function useReservationDisplay({
     return result;
   }, [allReservations, statusFilter, searchQuery]);
 
-  return { data, stats, filteredData, isLoading, error, refetch, isFromCache, lastSyncedAt };
+  return {
+    data,
+    reservations: allReservations,
+    stats,
+    filteredData,
+    isLoading,
+    error,
+    refetch,
+    isFromCache,
+    lastSyncedAt,
+  };
 }

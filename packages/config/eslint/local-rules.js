@@ -1548,35 +1548,54 @@ export default {
         };
       },
     },
-    "no-unfiltered-cancellation-count": {
+    "no-unguarded-cancelled-filter": {
       meta: {
         type: "problem",
         docs: {
           description:
-            "Counting CANCELLED reservations straight off a reservation list counts the tables " +
-            "held for a Big Table event and then let go (EVENT_HOLD_RELEASE_REASONS): those are " +
-            "cancelled rows nobody ever booked, so they inflate every cancellation figure a venue " +
-            "reads (#15647 on the dashboard, the same bug on the Reservations page KPI row). " +
-            "Drop the released holds first, then count.",
+            "Picking the CANCELLED reservations out of a list that still holds the tables a " +
+            "released Big Table hold left behind (EVENT_HOLD_RELEASE_REASONS) treats rows nobody " +
+            "ever booked as guest cancellations, inflating every cancellation figure a venue " +
+            "reads (#15647 on the dashboard, the same bug on the Reservations page KPI row and " +
+            "status menu). Drop the released holds from the list first.",
         },
         schema: [],
       },
       create(context) {
         const sourceCode = context.sourceCode ?? context.getSourceCode();
+        // Methods that only narrow or reorder a list, so a guard at the chain's root still holds.
+        const PASS_THROUGH = new Set([
+          "filter",
+          "slice",
+          "sort",
+          "toSorted",
+          "reverse",
+          "toReversed",
+        ]);
 
-        /** Does this expression (or the value it was declared from) already drop released holds? */
-        function dropsReleasedHolds(node) {
+        /** Does this expression, or the value it was declared from, already drop released holds? */
+        function dropsReleasedHolds(node, seen = new Set()) {
           if (!node) return false;
           const text = sourceCode.getText(node);
           if (text.includes("RELEASED_HOLDS") || text.includes("EVENT_HOLD_RELEASE_REASONS")) {
             return true;
           }
-          if (node.type !== "Identifier") return false;
+          if (
+            node.type === "CallExpression" &&
+            node.callee.type === "MemberExpression" &&
+            !node.callee.computed &&
+            node.callee.property.type === "Identifier" &&
+            PASS_THROUGH.has(node.callee.property.name)
+          ) {
+            return dropsReleasedHolds(node.callee.object, seen);
+          }
+          if (node.type !== "Identifier" || seen.has(node.name)) return false;
+          seen.add(node.name);
           for (let scope = sourceCode.getScope(node); scope; scope = scope.upper) {
             const variable = scope.variables.find((v) => v.name === node.name);
             const declarator = variable?.defs?.[0]?.node;
             if (declarator?.type !== "VariableDeclarator") continue;
-            return dropsReleasedHolds(declarator.init);
+            return dropsReleasedHolds(declarator.init, seen);
           }
           return false;
         }
@@ -1607,22 +1626,22 @@ export default {
         }
 
         return {
-          "MemberExpression[computed=false][property.name='length']"(node) {
-            const call = node.object;
+          CallExpression(node) {
+            const callee = node.callee;
             if (
-              call.type !== "CallExpression" ||
-              call.callee.type !== "MemberExpression" ||
-              call.callee.computed ||
-              call.callee.property.name !== "filter"
+              callee.type !== "MemberExpression" ||
+              callee.computed ||
+              callee.property.type !== "Identifier" ||
+              callee.property.name !== "filter"
             ) {
               return;
             }
-            if (!isCancelledPredicate(call.arguments[0])) return;
-            if (dropsReleasedHolds(call.callee.object)) return;
+            if (!isCancelledPredicate(node.arguments[0])) return;
+            if (dropsReleasedHolds(callee.object)) return;
             context.report({
               node,
               message:
-                'Counting .filter((r) => r.status === "CANCELLED") off this list counts the tables held for a Big Table event and then let go, which no guest cancelled. Filter EVENT_HOLD_RELEASE_REASONS out of the list first, then count the cancellations.',
+                'This list still holds the tables a released Big Table hold left behind, so .filter((r) => r.status === "CANCELLED") picks up rows no guest cancelled. Drop EVENT_HOLD_RELEASE_REASONS from the list first.',
             });
           },
         };

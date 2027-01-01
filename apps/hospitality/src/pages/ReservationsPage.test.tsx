@@ -265,6 +265,7 @@ function makeDisplayResult(
 ): UseReservationDisplayResult {
   return {
     data: undefined,
+    reservations: [],
     stats: { total: 0, confirmed: 0, pending: 0, cancelled: 0 },
     filteredData: [],
     isLoading: false,
@@ -325,14 +326,17 @@ const defaultReservations: Reservation[] = [
 const defaultStats = { total: 2, confirmed: 1, pending: 1, cancelled: 1 };
 
 function mockDisplayHook(overrides: Partial<UseReservationDisplayResult> = {}) {
+  const result = {
+    data: defaultReservations,
+    stats: defaultStats,
+    filteredData: defaultReservations,
+    lastSyncedAt: Date.now(),
+    ...overrides,
+  };
+  // As the hook does: the booked list is `data` minus the released Big Table holds, which the
+  // fixtures carry none of unless a test adds them.
   vi.mocked(useReservationDisplay).mockReturnValue(
-    makeDisplayResult({
-      data: defaultReservations,
-      stats: defaultStats,
-      filteredData: defaultReservations,
-      lastSyncedAt: Date.now(),
-      ...overrides,
-    })
+    makeDisplayResult({ reservations: result.data ?? [], ...result })
   );
 }
 
@@ -433,6 +437,33 @@ describe("ReservationsPage", () => {
     renderPage();
     const options = within(statusFilter()).getAllByRole("option");
     // Each status carries tonight's count, so a phone that drops the status cards still sees it.
+    expect(options.map((o) => o.textContent)).toEqual([
+      "All statuses · 3",
+      "Confirmed · 1",
+      "Pending · 1",
+      "Cancelled · 1",
+      "No-show · 0",
+      "Completed · 0",
+    ]);
+  });
+
+  it("counts the booked reservations in the status menu, not the released Big Table holds", () => {
+    // A phone drops the three status cards, so this menu is the only cancelled count it shows.
+    const released = Array.from({ length: 4 }, (_, i) =>
+      makeReservation({
+        id: `hold-${i}`,
+        status: "CANCELLED",
+        cancellationReason: "event_hold_expired",
+      })
+    );
+    mockDisplayHook({
+      data: [...defaultReservations, ...released],
+      reservations: defaultReservations,
+      stats: defaultStats,
+      filteredData: defaultReservations,
+    });
+    renderPage();
+    const options = within(statusFilter()).getAllByRole("option");
     expect(options.map((o) => o.textContent)).toEqual([
       "All statuses · 3",
       "Confirmed · 1",

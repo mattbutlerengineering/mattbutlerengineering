@@ -131,14 +131,14 @@ export default [
     rules: { "mbe-local/no-member-list-owner-derivation": "error" },
   },
   {
-    // A Big Table event holds one reservation per table and cancels them all when the
-    // hold is let go, so a bare CANCELLED count reads those as guest cancellations and
-    // inflates every cancellation figure the venue sees (#15647 on the dashboard, the
-    // same bug on the Reservations page KPI row). Scoped to src/** — the only place the
-    // app counts cancellations for a venue to read.
+    // A Big Table event holds one reservation per table and cancels them all when the hold
+    // is let go, so picking the CANCELLED rows out of a raw reservation list reads those as
+    // guest cancellations and inflates every cancellation figure the venue sees (#15647 on
+    // the dashboard, the same bug on the Reservations page KPI row and status menu). Scoped
+    // to src/** — wherever the app reads a venue's cancellations.
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["**/*.test.{ts,tsx}"],
-    rules: { "mbe-local/no-unfiltered-cancellation-count": "error" },
+    rules: { "mbe-local/no-unguarded-cancelled-filter": "error" },
   },
   {
     // The venue slug feeds a guest-facing booking URL: stripping non-ASCII
