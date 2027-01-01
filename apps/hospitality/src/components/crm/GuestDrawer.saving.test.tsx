@@ -64,7 +64,10 @@ describe("GuestDrawer while an edit saves (#14981)", () => {
 
     await act(async () => fail(new Error("boom")));
     expect(screen.getByRole("alert")).toBeInTheDocument();
+    // The note is still unsaved, so Escape asks before it throws it away (ADR-100).
     await user.keyboard("{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Discard" }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

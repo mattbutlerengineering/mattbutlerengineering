@@ -41,6 +41,7 @@ import { useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { venueDate } from "../utils/service-day.js";
+import { useUnsavedChanges } from "../hooks/useUnsavedChanges.js";
 import styles from "./EventsPage.module.css";
 
 const PAGE_SIZE = 25;
@@ -129,6 +130,21 @@ function NewEventInquiryDialog({ open, venueId, onClose }: NewEventInquiryDialog
   const [occasion, setOccasion] = useState("");
   const [budgetBand, setBudgetBand] = useState("");
   const [notes, setNotes] = useState("");
+  const hasUnsavedChanges = useUnsavedChanges(
+    {
+      guestName,
+      guestEmail,
+      guestPhone,
+      partySize,
+      requestedDate,
+      startTime,
+      endTime,
+      occasion,
+      budgetBand,
+      notes,
+    },
+    open
+  );
   const [error, setError] = useState<string | null>(null);
   const submittingRef = useRef(false);
 
@@ -216,6 +232,7 @@ function NewEventInquiryDialog({ open, venueId, onClose }: NewEventInquiryDialog
       onClose={() => {
         if (!createRequest.isPending) handleClose();
       }}
+      hasUnsavedChanges={hasUnsavedChanges && !createRequest.isPending}
       title={t("events.newInquiry.title")}
       footer={
         <Stack direction="row" gap="sm" justify="end">

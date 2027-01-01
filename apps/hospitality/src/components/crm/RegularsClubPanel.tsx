@@ -23,6 +23,7 @@ import { useInviteMember, useMembers, useRevokeMember } from "../../hooks/useReg
 import { useVenueTeam } from "../../hooks/useVenueTeam.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { MemberWindowForm } from "./MemberWindowForm.js";
+import { ConfirmButton } from "../ConfirmButton.js";
 import styles from "./RegularsClubPanel.module.css";
 
 /** Statuses where the server's own `detail` says what happened (the invitation email was not sent). */
@@ -229,15 +230,21 @@ export function RegularsClubPanel() {
                   })}
                 </Text>
                 {member.status === "ACTIVE" && (
-                  <Button
+                  <ConfirmButton
                     type="button"
                     variant="ghost"
                     disabled={revoke.isPending}
                     aria-label={t("guests.regulars.revokeAria", { name: member.guestName })}
-                    onClick={() => handleRevoke(member.guestId)}
+                    ask={{
+                      title: t("guests.regulars.revokeAsk.title", { name: member.guestName }),
+                      description: t("guests.regulars.revokeAsk.description"),
+                      confirmLabel: t("guests.regulars.revokeAsk.confirm"),
+                      keepLabel: t("guests.regulars.revokeAsk.keep"),
+                    }}
+                    onConfirm={() => void handleRevoke(member.guestId)}
                   >
                     {t("guests.regulars.revoke")}
-                  </Button>
+                  </ConfirmButton>
                 )}
               </li>
             ))}

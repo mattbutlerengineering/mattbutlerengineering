@@ -18,7 +18,7 @@ import {
 import { useVenue } from "../contexts/VenueContext.js";
 import { useFloorPlanSections, useFloorPlans } from "../hooks/useFloorPlans.js";
 import { useTables, useUpdateTableStatus } from "../hooks/useTables.js";
-import { useClearUndo } from "../hooks/useClearUndo.js";
+import { useTableStatusUndo } from "../hooks/useTableStatusUndo.js";
 import { useWaitlist } from "../hooks/useWaitlist.js";
 import { useReservations } from "../hooks/useReservations.js";
 import { liveFloorStatuses } from "../utils/floor-statuses.js";
@@ -216,7 +216,7 @@ export function HostStandPage() {
   );
   const pausedTableIds = usePausedTableIds(tonight, planTables, now);
   const updateTableStatus = useUpdateTableStatus();
-  const offerClearUndo = useClearUndo();
+  const offerStatusUndo = useTableStatusUndo();
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const [tableStatusError, setTableStatusError] = useState<string | null>(null);
   const [updatingTableStatus, setUpdatingTableStatus] = useState<TableStatus | null>(null);
@@ -311,23 +311,18 @@ export function HostStandPage() {
         if (targetTable.status === "DIRTY" && targetStatus === "AVAILABLE") {
           await updateTableStatus.mutateAsync({ tableId: targetTable.id, status: "READY" });
           markedReady = true;
-          await updateTableStatus.mutateAsync({ tableId: targetTable.id, status: "AVAILABLE" });
-        } else {
-          const { undo } = await updateTableStatus.mutateAsync({
-            tableId: targetTable.id,
-            status: targetStatus,
-          });
-          if (undo) {
-            offerClearUndo(targetTable.id, tableLabel(targetTable), undo);
-            return;
-          }
         }
-        tell(
-          t("hostStand.tableDrawer.statusUpdated", {
-            table: tableLabel(targetTable),
-            status: t(TABLE_STATUS_KEYS[targetStatus]),
-          })
-        );
+        const change = await updateTableStatus.mutateAsync({
+          tableId: targetTable.id,
+          status: targetStatus,
+        });
+        const message = t("hostStand.tableDrawer.statusUpdated", {
+          table: tableLabel(targetTable),
+          status: t(TABLE_STATUS_KEYS[targetStatus]),
+        });
+        const table = { id: targetTable.id, name: tableLabel(targetTable) };
+        if (offerStatusUndo(table, message, change)) announce(message);
+        else tell(message);
       } catch (err) {
         const { detail } = describeApiError(err);
         setTableStatusError(
@@ -339,7 +334,7 @@ export function HostStandPage() {
         setUpdatingTableStatus(null);
       }
     },
-    [updatingTableStatus, updateTableStatus, offerClearUndo, tell, t]
+    [updatingTableStatus, updateTableStatus, offerStatusUndo, announce, tell, t]
   );
 
   const handleDragCancel = useCallback(

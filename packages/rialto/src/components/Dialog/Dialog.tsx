@@ -18,6 +18,7 @@ import { Heading } from "../Heading/Heading";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { cn } from "../../utils/class-composer";
 import { DialogLayerContext } from "./DialogLayerContext";
+import buttons from "../ConfirmDialog/ConfirmDialog.module.css";
 import styles from "./Dialog.module.css";
 
 /**
@@ -29,7 +30,7 @@ import styles from "./Dialog.module.css";
  * <Dialog open={showDialog} onClose={() => setShowDialog(false)} title="Edit profile">
  *   <p>Dialog body content here.</p>
  * </Dialog>
- * @keyboard Escape - Closes the dialog
+ * @keyboard Escape - Closes the dialog, or asks first when `hasUnsavedChanges`
  * @keyboard Tab / Shift+Tab - Cycles within the dialog
  * @keyboard focus - Moves to the first control after the close button on open, returns to the trigger on close
  */
@@ -52,6 +53,57 @@ export interface DialogProps {
    * places focus itself on every close path. Default `true`.
    */
   returnFocus?: boolean;
+  /**
+   * The form inside holds something the user would lose. Escape and the backdrop, which are easy to hit
+   * by accident, then ask before they close; the close button and the caller's own buttons do not.
+   */
+  hasUnsavedChanges?: boolean;
+}
+
+/**
+ * How Dialog and Drawer answer Escape and the backdrop while a form in them is dirty (ADR-100).
+ * Returns what those two should call, and the question to render.
+ */
+export function useDiscardGuard(
+  open: boolean,
+  onClose: () => void,
+  hasUnsavedChanges: boolean | undefined
+): [dismiss: () => void, question: ReactNode] {
+  const { messages } = useRialtoLocale();
+  const [asking, setAsking] = useState(false);
+  // A surface closed by other means must not ask when it opens again.
+  if (asking && !(open && hasUnsavedChanges)) setAsking(false);
+  if (hasUnsavedChanges === undefined) return [onClose, null];
+
+  const keep = () => setAsking(false);
+  return [
+    hasUnsavedChanges ? () => setAsking(true) : onClose,
+    <Dialog
+      key="discard"
+      open={asking}
+      onClose={keep}
+      role="alertdialog"
+      title={messages.discardTitle}
+      description={messages.discardDescription}
+      footer={
+        <>
+          <button type="button" className={cn(buttons.button, buttons.cancel)} onClick={keep}>
+            {messages.keepEditing}
+          </button>
+          <button
+            type="button"
+            className={cn(buttons.button, buttons.confirm, buttons.destructive)}
+            onClick={() => {
+              setAsking(false);
+              onClose();
+            }}
+          >
+            {messages.discardChanges}
+          </button>
+        </>
+      }
+    />,
+  ];
 }
 
 export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
@@ -66,6 +118,7 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
       role = "dialog",
       className,
       returnFocus = true,
+      hasUnsavedChanges,
     },
     ref
   ) => {
@@ -91,7 +144,8 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
     const descriptionId = useId();
 
     useReturnFocus(open && returnFocus);
-    useEscapeKey(onClose, open);
+    const [dismiss, discardQuestion] = useDiscardGuard(open, onClose, hasUnsavedChanges);
+    useEscapeKey(dismiss, open);
     useFocusTrap(panelRef, open);
 
     // A scroll container must be keyboard-reachable (WCAG 2.1.1) or its overflow
@@ -171,7 +225,10 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
               {description}
             </p>
           )}
-          <DialogLayerContext.Provider value={layer}>{children}</DialogLayerContext.Provider>
+          <DialogLayerContext.Provider value={layer}>
+            {children}
+            {discardQuestion}
+          </DialogLayerContext.Provider>
         </div>
         {footer && <div className={styles.footer}>{footer}</div>}
       </>
@@ -185,7 +242,7 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
           className={styles.overlay}
           data-rialto-dialog-overlay=""
           onClick={(e) => {
-            if (e.target === e.currentTarget) onClose();
+            if (e.target === e.currentTarget) dismiss();
           }}
         >
           <div
@@ -217,7 +274,7 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
             exit={{ opacity: 0, transition: motionPreset.precisionExit }}
             transition={motionPreset.precision}
             onClick={(e) => {
-              if (e.target === e.currentTarget) onClose();
+              if (e.target === e.currentTarget) dismiss();
             }}
           >
             <motion.div

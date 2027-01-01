@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { goAhead } from "../../test/answer-question.js";
 import {
   QueryClient,
   QueryClientProvider,
@@ -12,6 +13,22 @@ import type { SlotAlertStatusView } from "@mbe/types";
 import { SlotAlertManageView } from "./SlotAlertManageView.js";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  ConfirmDialog: ({
+    open,
+    title,
+    confirmLabel,
+    onConfirm,
+  }: {
+    open: boolean;
+    title: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+  }) =>
+    open ? (
+      <div role="alertdialog" aria-label={title}>
+        <button onClick={onConfirm}>{confirmLabel}</button>
+      </div>
+    ) : null,
   Button: ({ children, disabled, onClick, type }: any) => (
     <button disabled={disabled} onClick={onClick} type={type ?? "button"}>
       {children}
@@ -140,6 +157,7 @@ describe("SlotAlertManageView (#13122)", () => {
     expect(screen.getByText(/Prime dinner/i)).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: /cancel request/i }));
+    goAhead("Cancel request");
 
     expect(await screen.findByRole("heading", { name: /request cancelled/i })).toBeDefined();
     expect(api.publicVenue.cancelSlotAlert).toHaveBeenCalledWith("the-oak-table", "mgr-tok-1");
@@ -164,6 +182,7 @@ describe("SlotAlertManageView (#13122)", () => {
     expect(screen.getByRole("button", { name: /claim table/i })).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: /decline offer/i }));
+    goAhead("Decline offer");
 
     expect(await screen.findByRole("heading", { name: /offer declined/i })).toBeDefined();
     expect(api.publicVenue.declineSlotAlert).toHaveBeenCalledWith("the-oak-table", "mgr-tok-1");

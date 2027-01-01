@@ -222,6 +222,7 @@ export const generatedSchemas = {
     footer: z.string().optional(),
     role: z.enum(["alertdialog", "dialog"]).optional(),
     returnFocus: z.boolean().optional(),
+    hasUnsavedChanges: z.boolean().optional(),
   }),
   DisabledTooltip: z.object({
     disabled: z.boolean().optional(),
@@ -245,6 +246,7 @@ export const generatedSchemas = {
     side: z.enum(["bottom", "left", "right"]).optional(),
     size: z.enum(["compact", "default", "full", "wide"]).optional(),
     mode: z.enum(["docked", "modal"]).optional(),
+    hasUnsavedChanges: z.boolean().optional(),
   }),
   DropdownMenu: z.object({
     trigger: z.string().max(40),

@@ -1019,6 +1019,29 @@ describe("AvailabilityExceptionsPage", () => {
     await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
   });
 
+  it("opens the next holiday with nothing to lose, so Escape closes it at once (ADR-100)", async () => {
+    useAvailabilityScopeMock.mockReturnValue({
+      ...useAvailabilityScopeMock(),
+      state: { version: 1, source: "rows", config: {} },
+    });
+    const onSettled = vi.fn();
+    const rows = ["2027-08-01", "2027-09-06"].map((date) => ({ date, name: date }));
+    upcomingHolidaysMock.mockImplementation((props) => (
+      <button onClick={() => props.onClose(rows, "Close 2 dates", { onSettled })}>
+        Trigger close
+      </button>
+    ));
+    createClosure.mockResolvedValue({ ruleId: "ex-new", outcomes: [] });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Trigger close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+    await waitFor(() => expect(screen.getByLabelText("Starts on")).toHaveValue("2027-09-06"));
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+  });
+
   it("stops at the date being saved when the rest are cancelled, on its own version", async () => {
     useAvailabilityScopeMock.mockReturnValue({
       ...useAvailabilityScopeMock(),

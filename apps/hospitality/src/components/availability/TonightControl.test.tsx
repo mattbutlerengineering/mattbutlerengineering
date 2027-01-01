@@ -702,7 +702,7 @@ describe("TonightControl", () => {
         fireEvent.click(within(step2).getByRole("button", CANCEL));
         await within(step2).findByText(/bookings changed while you were deciding/i);
 
-        fireEvent.click(within(step2).getByRole("button", { name: "Cancel" }));
+        fireEvent.click(within(step2).getByRole("button", { name: "Don't close" }));
 
         const ask = screen.getByRole("alertdialog", { name: "Discard this closure?" });
         expect(within(ask).getByText(/Nothing has been closed/)).toBeTruthy();
@@ -750,7 +750,7 @@ describe("TonightControl", () => {
         await within(step2).findByText(/may have gone through/);
         refresh.mockClear();
 
-        fireEvent.click(within(step2).getByRole("button", { name: "Cancel" }));
+        fireEvent.click(within(step2).getByRole("button", { name: "Don't close" }));
 
         const ask = screen.getByRole("alertdialog", { name: "Leave this closure?" });
         expect(within(ask).getByText(/may have gone through/)).toBeTruthy();
@@ -769,7 +769,7 @@ describe("TonightControl", () => {
         const step2 = await screen.findByRole("dialog", STEP2);
         refresh.mockClear();
 
-        fireEvent.click(within(step2).getByRole("button", { name: "Cancel" }));
+        fireEvent.click(within(step2).getByRole("button", { name: "Don't close" }));
 
         expect(screen.queryByRole("dialog", STEP2)).toBeNull();
         expect(refresh).not.toHaveBeenCalled();
@@ -1023,6 +1023,7 @@ describe("TonightControl", () => {
       await waitFor(() =>
         expect(endTonight).toHaveBeenCalledWith({ venueId: "venue-1", ruleId: "r-pause" })
       );
+      expect(await screen.findByRole("button", { name: "Undo" })).toBeInTheDocument();
     });
 
     it("shows the pause toggle on and ends it when switched off", async () => {

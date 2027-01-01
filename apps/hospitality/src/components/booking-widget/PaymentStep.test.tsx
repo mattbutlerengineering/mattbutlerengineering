@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { goAhead } from "../../test/answer-question.js";
 import React from "react";
 import { ApiClientError } from "@mbe/api-client";
 import { PaymentStep } from "./PaymentStep.js";
@@ -29,6 +30,22 @@ vi.mock("@stripe/stripe-js/pure", () => ({
 }));
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  ConfirmDialog: ({
+    open,
+    title,
+    confirmLabel,
+    onConfirm,
+  }: {
+    open: boolean;
+    title: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+  }) =>
+    open ? (
+      <div role="alertdialog" aria-label={title}>
+        <button onClick={onConfirm}>{confirmLabel}</button>
+      </div>
+    ) : null,
   Button: ({
     children,
     onClick,
@@ -372,6 +389,7 @@ describe("PaymentStep", () => {
     expect(onBack).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByTestId("cancel-button"));
+    goAhead("Cancel booking");
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 

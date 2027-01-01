@@ -156,6 +156,10 @@ test.describe("SlotAlert future-opening requests & offer management (#13122)", (
       directEntryPage.getByRole("heading", { name: "Waiting for an opening" })
     ).toBeVisible();
     await directEntryPage.getByRole("button", { name: "Cancel request" }).click();
+    await directEntryPage
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Cancel request" })
+      .click();
     await expect(directEntryPage.getByRole("heading", { name: "Request cancelled" })).toBeVisible();
     await expect(directEntryPage.getByRole("button", { name: "Cancel request" })).toHaveCount(0);
 
@@ -203,6 +207,10 @@ test.describe("SlotAlert future-opening requests & offer management (#13122)", (
       directEntryPage.getByRole("heading", { name: "A table is available" })
     ).toBeVisible();
     await directEntryPage.getByRole("button", { name: "Decline offer" }).click();
+    await directEntryPage
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Decline offer" })
+      .click();
 
     await expect(directEntryPage.getByRole("heading", { name: "Offer declined" })).toBeVisible();
     await expect(directEntryPage.getByRole("button", { name: /claim|decline|retry/i })).toHaveCount(

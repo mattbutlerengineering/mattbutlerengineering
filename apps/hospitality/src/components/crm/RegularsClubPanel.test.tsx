@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { goAhead } from "../../test/answer-question.js";
 import userEvent from "@testing-library/user-event";
 import { ApiClientError } from "@mbe/api-client";
 import type { GuestMember } from "@mbe/types";
@@ -149,6 +150,7 @@ describe("RegularsClubPanel", () => {
     render(<RegularsClubPanel />, { wrapper: ToastProvider });
 
     await user.click(screen.getByRole("button", { name: "Revoke Alice" }));
+    goAhead("Revoke");
 
     await waitFor(() => expect(mockRevoke).toHaveBeenCalledWith("g1"));
   });
@@ -212,6 +214,7 @@ describe("RegularsClubPanel", () => {
   });
 
   it("ignores synchronous double-click while a revoke is in flight", async () => {
+    const user = userEvent.setup();
     const resolvers: Array<(value: { revoked: boolean }) => void> = [];
     mockRevoke.mockImplementation(
       () =>
@@ -221,7 +224,10 @@ describe("RegularsClubPanel", () => {
     );
     render(<RegularsClubPanel />, { wrapper: ToastProvider });
 
-    const revokeBtn = screen.getByRole("button", { name: "Revoke Alice" });
+    await user.click(screen.getByRole("button", { name: "Revoke Alice" }));
+    const revokeBtn = within(screen.getByRole("alertdialog")).getByRole("button", {
+      name: "Revoke",
+    });
     act(() => {
       revokeBtn.click();
       revokeBtn.click();
@@ -233,8 +239,8 @@ describe("RegularsClubPanel", () => {
       resolvers[0]!({ revoked: true });
     });
 
-    const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Revoke Alice" }));
+    goAhead("Revoke");
     await waitFor(() => {
       expect(mockRevoke).toHaveBeenCalledTimes(2);
     });

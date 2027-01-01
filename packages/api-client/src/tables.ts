@@ -23,6 +23,8 @@ export interface TableStatusChange {
   table: Table;
   /** Set when the party's booking is about to be completed; seating it again within `forMs` undoes the clear. */
   undo?: { reservationId: string; forMs: number };
+  /** Set when `stepStatusBack()` can take the change back for `forMs`. */
+  stepBack?: { status: TableStatus; forMs: number };
 }
 
 /**
@@ -90,11 +92,17 @@ export class TablesClient {
     tableStatus: string,
     reservationId?: string
   ): Promise<TableStatusChange> {
-    const { data, undo } = await this.client.call(tableEndpoints.updateStatus, {
+    const { data, undo, stepBack } = await this.client.call(tableEndpoints.updateStatus, {
       params: { id },
       body: { status: tableStatus as TableStatus, ...(reservationId ? { reservationId } : {}) },
     });
-    return { table: data, ...(undo && { undo }) };
+    return { table: data, ...(undo && { undo }), ...(stepBack && { stepBack }) };
+  }
+
+  /** Takes the table's latest status change back to the status it was before (ADR-099). */
+  async stepStatusBack(id: string, tableStatus: TableStatus): Promise<Table> {
+    const body = { status: tableStatus, stepBack: true };
+    return (await this.client.call(tableEndpoints.updateStatus, { params: { id }, body })).data;
   }
 
   /**

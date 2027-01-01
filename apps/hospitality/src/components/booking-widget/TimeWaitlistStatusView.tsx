@@ -11,6 +11,7 @@ import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { describeGuestApiError } from "../../lib/describe-api-error.js";
 import { arrivalDate } from "../../utils/service-day.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
+import { ConfirmButton } from "../ConfirmButton.js";
 import styles from "./WaitlistConfirmationView.module.css";
 
 const POLL_MS = 30_000;
@@ -165,16 +166,22 @@ export function TimeWaitlistStatusView({
       )}
 
       {(status === "WAITING" || status === "OFFERED") && (
-        <Button
+        <ConfirmButton
           variant="secondary"
-          onClick={handleLeave}
+          ask={{
+            title: t("bookingWidget.timeWaitlist.leaveAsk.title"),
+            description: t("bookingWidget.timeWaitlist.leaveAsk.description"),
+            confirmLabel: t("bookingWidget.timeWaitlist.leaveAsk.confirm"),
+            keepLabel: t("bookingWidget.timeWaitlist.leaveAsk.keep"),
+          }}
+          onConfirm={() => void handleLeave()}
           disabled={leaving || claiming}
           type="button"
           isLoading={leaving}
           loadingText={t("bookingWidget.timeWaitlist.leaving")}
         >
           {t("bookingWidget.timeWaitlist.leave")}
-        </Button>
+        </ConfirmButton>
       )}
 
       <Button variant="ghost" onClick={onNewBooking} type="button">

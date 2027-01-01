@@ -133,4 +133,8 @@
     min-inline-size: 44px;
     min-block-size: 44px;
   }
+
+  .control {
+    min-block-size: 44px;
+  }
 }

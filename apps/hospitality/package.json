@@ -307,9 +307,9 @@
       "limit": "8.5 kB"
     },
     {
-      "name": "Blocks page (ADR-041 Concept 3, #12840; 4.10 kB brotlied measured; 4.86 kB at #14259 and #14260 for edits that replace their row, the given-back question and the Reopen dialog; raised to 5.3 kB for the weekday names and skip-date fix, #14506, 5.05 kB measured)",
+      "name": "Blocks page (ADR-041 Concept 3, #12840; 4.10 kB brotlied measured; 4.86 kB at #14259 and #14260 for edits that replace their row, the given-back question and the Reopen dialog; raised to 5.3 kB for the weekday names and skip-date fix, #14506, 5.05 kB measured; raised to 5.5 kB for the unsaved-changes prompt, #15533, 5.31 kB measured)",
       "path": "dist/assets/AvailabilityBlocksPage-*.js",
-      "limit": "5.3 kB"
+      "limit": "5.5 kB"
     },
     {
       "name": "Shared closure outcomes chunk (CloseStepTwo and the given-back choice; rollup names it for GivenBackChoice since the Blocks page imports that too, #14259)",

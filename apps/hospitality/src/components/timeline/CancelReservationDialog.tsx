@@ -10,6 +10,7 @@ import {
   describeGuestApiError,
   type ApiErrorDescription,
 } from "../../lib/describe-api-error.js";
+import { useUnsavedChanges } from "../../hooks/useUnsavedChanges.js";
 import styles from "./CancelReservationDialog.module.css";
 
 interface CancelReservationDialogProps {
@@ -112,10 +113,13 @@ export function CancelReservationDialog({
     }
   };
 
+  const hasUnsavedChanges = useUnsavedChanges({ reason, note });
+
   return (
     <Dialog
       open
       onClose={dismiss}
+      hasUnsavedChanges={hasUnsavedChanges && !isLoading}
       title={t("timeline.cancel.title")}
       footer={
         <div className={styles.actions}>
