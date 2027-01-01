@@ -17,21 +17,18 @@ describe("fetchAllPages", () => {
     expect(http.mock.calls[0]![0].url).toContain("state=open&per_page=5&page=1");
   });
 
-  it("pages past the 100-per-page cap until `limit` items are collected", () => {
-    const http = vi
-      .fn()
-      .mockReturnValueOnce({
-        status: 200,
-        body: JSON.stringify(Array.from({ length: 100 }, (_, i) => i)),
-      })
-      .mockReturnValueOnce({
-        status: 200,
-        body: JSON.stringify(Array.from({ length: 50 }, (_, i) => 100 + i)),
-      });
-    const items = fetchAllPages(makeCtx(http), "/repos/o/r/issues", 150, undefined);
-    expect(items).toHaveLength(150);
+  it("returns the first `limit` rows, each once, past the 100-per-page cap", () => {
+    // Pages like GitHub: the offset of a page is (page - 1) * per_page.
+    const rows = Array.from({ length: 300 }, (_, i) => i);
+    const http = vi.fn(({ url }: { url: string }) => {
+      const params = new URL(url).searchParams;
+      const perPage = Number(params.get("per_page"));
+      const start = (Number(params.get("page")) - 1) * perPage;
+      return { status: 200, body: JSON.stringify(rows.slice(start, start + perPage)) };
+    });
+    const items = fetchAllPages(makeCtx(http), "/repos/o/r/issues", 150);
+    expect(items).toEqual(rows.slice(0, 150));
     expect(http).toHaveBeenCalledTimes(2);
-    expect(http.mock.calls[1]![0].url).toContain("per_page=50&page=2");
   });
 
   it("unwraps an itemsKey envelope (Search API / Actions runs shape)", () => {

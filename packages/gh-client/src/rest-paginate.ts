@@ -16,8 +16,10 @@ export function fetchAllPages(
   const results: unknown[] = [];
   const separator = basePath.includes("?") ? "&" : "?";
 
+  // The same on every page: GitHub's page offset is (page - 1) * per_page.
+  const perPage = Math.min(100, limit);
+
   for (let page = 1; results.length < limit; page++) {
-    const perPage = Math.min(100, limit - results.length);
     const { json } = apiRequest(
       ctx,
       "GET",
