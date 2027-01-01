@@ -146,6 +146,16 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
     useReturnFocus(open && returnFocus);
     const [dismiss, discardQuestion] = useDiscardGuard(open, onClose, hasUnsavedChanges);
     useEscapeKey(dismiss, open);
+    // A drag from inside the panel released on the backdrop clicks the backdrop: not a dismissal.
+    const pressedInside = useRef(false);
+    const overlayProps = {
+      onPointerDown: (e: React.PointerEvent) => {
+        pressedInside.current = e.target !== e.currentTarget;
+      },
+      onClick: (e: React.MouseEvent) => {
+        if (e.target === e.currentTarget && !pressedInside.current) dismiss();
+      },
+    };
     useFocusTrap(panelRef, open);
 
     // A scroll container must be keyboard-reachable (WCAG 2.1.1) or its overflow
@@ -241,9 +251,7 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
           role="presentation"
           className={styles.overlay}
           data-rialto-dialog-overlay=""
-          onClick={(e) => {
-            if (e.target === e.currentTarget) dismiss();
-          }}
+          {...overlayProps}
         >
           <div
             ref={attachPanelRef}
@@ -273,9 +281,7 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, transition: motionPreset.precisionExit }}
             transition={motionPreset.precision}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) dismiss();
-            }}
+            {...overlayProps}
           >
             <motion.div
               ref={attachPanelRef}
