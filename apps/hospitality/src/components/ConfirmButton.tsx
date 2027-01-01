@@ -15,19 +15,26 @@ export interface ConfirmButtonProps extends Omit<ButtonProps, "onClick"> {
 /** A button whose action cannot be taken back: it asks before it acts (ADR-099). */
 export function ConfirmButton({ ask, onConfirm, ...button }: ConfirmButtonProps) {
   const [asking, setAsking] = useState(false);
-  const isBlocked = button["aria-disabled"] === true || button["aria-disabled"] === "true";
+  const isLocked =
+    button.disabled === true ||
+    button["aria-disabled"] === true ||
+    button["aria-disabled"] === "true";
+  // The button can lock behind an open question, e.g. a booking that starts to confirm by itself.
+  if (asking && isLocked) setAsking(false);
 
   return (
     <>
-      <Button {...button} onClick={() => !isBlocked && setAsking(true)} />
+      <Button {...button} onClick={() => !isLocked && setAsking(true)} />
       <ConfirmDialog
-        open={asking}
+        open={asking && !isLocked}
         variant="destructive"
         title={ask.title}
         description={ask.description}
         confirmLabel={ask.confirmLabel}
         cancelLabel={ask.keepLabel}
         onConfirm={() => {
+          // Still on screen while it fades out.
+          if (isLocked || !asking) return;
           setAsking(false);
           onConfirm();
         }}

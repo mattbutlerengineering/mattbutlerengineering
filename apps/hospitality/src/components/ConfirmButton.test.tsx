@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ConfirmButton } from "./ConfirmButton.js";
 
@@ -45,3 +45,24 @@ it("does not ask while it is marked as disabled", async () => {
   await user.click(screen.getByRole("button", { name: "Delete" }));
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 });
+
+// The action can start by itself behind the question, e.g. a booking that confirms after a reload.
+it.each([{ disabled: true }, { "aria-disabled": true }])(
+  "takes the question away when the button locks (%o), and does not bring it back",
+  (locked) => {
+    const onConfirm = vi.fn();
+    const button = (props: object) => (
+      <ConfirmButton ask={ask} onConfirm={onConfirm} {...props}>
+        Delete
+      </ConfirmButton>
+    );
+    const { rerender } = render(button({}));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const confirm = screen.getByRole("button", { name: "Delete set" });
+    rerender(button(locked));
+    fireEvent.click(confirm);
+    expect(onConfirm).not.toHaveBeenCalled();
+    rerender(button({}));
+    expect(screen.queryByRole("button", { name: "Delete set" })).toBeNull();
+  }
+);
