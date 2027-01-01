@@ -150,26 +150,33 @@ export function useCombobox({
       typeaheadTimerRef.current = setTimeout(() => (typeaheadRef.current = ""), TYPEAHEAD_RESET_MS);
 
       const query = typeaheadRef.current;
-      // A first letter moves on; more letters keep the current match while it still fits.
-      const from = query.length > 1 ? focusedIndex : focusedIndex + 1;
-      const startIndex = open ? Math.max(from, 0) : 0;
-
-      // Search from current position, then wrap around.
-      for (let i = 0; i < items.length; i++) {
-        const idx = (startIndex + i) % items.length;
-        const opt = items[idx];
-        if (opt && !opt.disabled && searchText(opt.label).startsWith(query)) {
-          if (open) {
-            setFocusedIndex(idx);
-          } else {
-            // When closed, type-ahead selects directly.
-            select(opt.value);
-          }
-          return;
+      const current = open ? focusedIndex : items.findIndex((o) => o.value === value);
+      // First enabled match at or after `start`, wrapping around.
+      const find = (prefix: string, start: number) => {
+        for (let i = 0; i < items.length; i++) {
+          const idx = (Math.max(start, 0) + i) % items.length;
+          const opt = items[idx];
+          if (opt && !opt.disabled && searchText(opt.label).startsWith(prefix)) return idx;
         }
+        return -1;
+      };
+
+      // A first letter moves on; more letters keep the current match while it still fits.
+      let match = find(query, query.length > 1 ? current : current + 1);
+      // Like a native select, one letter repeated steps through its matches.
+      const first = query.charAt(0);
+      if (match < 0 && query === first.repeat(query.length)) match = find(first, current + 1);
+
+      const found = items[match];
+      if (!found) return;
+      if (open) {
+        setFocusedIndex(match);
+      } else {
+        // When closed, type-ahead selects directly.
+        select(found.value);
       }
     },
-    [open, focusedIndex, items, select]
+    [open, focusedIndex, value, items, select]
   );
 
   // Input mode: only Up/Down, Enter, Escape and Tab; text keys belong to the input.
