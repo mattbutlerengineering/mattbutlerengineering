@@ -71,3 +71,16 @@ describe("ExperienceSettings fields", () => {
     ).toMatchObject({ durationMinutes: 60, until: "20:00" });
   });
 });
+
+describe("ExperienceSettings cleared number field", () => {
+  it("stays empty and blocks the save", () => {
+    mutateAsync.mockClear();
+    render(<ExperienceSettings />);
+    const spend = screen.getByLabelText(/^Average spend/);
+    fireEvent.change(spend, { target: { value: "" } });
+    expect(spend).toHaveProperty("value", "");
+    fireEvent.submit(spend.closest("form")!);
+    expect(mutateAsync).not.toHaveBeenCalled();
+    expect(screen.getByRole("status").textContent).not.toBe("");
+  });
+});

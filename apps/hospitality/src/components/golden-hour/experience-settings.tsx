@@ -73,7 +73,8 @@ function Editor({ venue }: { venue: Venue }) {
                       key === "name" ? "text" : typeof item[key] === "number" ? "number" : "time"
                     }
                     step={key === "spend" ? 0.01 : undefined}
-                    value={item[key]}
+                    // A cleared number field is NaN: it stays blank and fails the schema on save.
+                    value={Number.isNaN(item[key]) ? "" : item[key]}
                     onChange={(event) =>
                       setItems(
                         items.map((other) =>
@@ -82,7 +83,7 @@ function Editor({ venue }: { venue: Venue }) {
                                 ...item,
                                 [key]:
                                   typeof item[key] === "number"
-                                    ? Number(event.target.value)
+                                    ? Number(event.target.value || NaN)
                                     : event.target.value,
                               }
                             : other
