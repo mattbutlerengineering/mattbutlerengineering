@@ -89,6 +89,8 @@ function computeUpcoming(reservations: readonly Reservation[]): number {
 
   return reservations.filter((r) => {
     if (r.status === "CANCELLED" || r.status === "NO_SHOW") return false;
+    // A party seated early keeps its CONFIRMED status; the table history says it has arrived.
+    if (r.seatedTableIds?.length || r.leftTableIds?.length) return false;
     const start = new Date(r.startTime);
     return start >= now && start <= twoHoursLater;
   }).length;
