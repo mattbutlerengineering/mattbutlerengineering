@@ -4,10 +4,7 @@ trigger_id_b: trig_01SCBCgqzEndz3WyCqo9yE3r
 trigger_id_c: trig_01YDiH3nZbzc1bfaL9SyMy62
 trigger_id_d: trig_01RArkJPZvvykNptfmCnkixY
 environment_id: env_012GDG167Tpz55u8MEpDkL2y
-cron: "2 * * * *"
-cron_b: "15 * * * *"
-cron_c: "30 * * * *"
-cron_d: "45 * * * *"
+cron: "2,15,30,45 * * * *"
 model: sonnet
 cadence: Every 15 minutes (four hourly triggers, at :02, :15, :30 and :45)
 ---

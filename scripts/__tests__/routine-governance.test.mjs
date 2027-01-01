@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseFrontmatter } from "../routines/run.mjs";
+import { parseCronToCalendarIntervals } from "../routines/install-launchd.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const stems = (dir, ext) =>
@@ -34,6 +35,12 @@ const series = (fm, base) =>
     .filter((k) => k === base || k.startsWith(`${base}_`))
     .sort()
     .map((k) => fm[k]);
+
+/** Sorted launchd fire times for a cron expression, as `install-launchd.mjs` computes them. */
+const fires = (cronExpr) =>
+  parseCronToCalendarIntervals(cronExpr)
+    .map((i) => JSON.stringify(i))
+    .sort();
 
 describe("routine governance", () => {
   const fragments = stems("scripts/routines", ".json");
@@ -70,27 +77,38 @@ describe("routine governance", () => {
   });
   it("every prompt file's frontmatter lists the same triggers as its own trigger table", () => {
     const offenders = [];
+    const scanned = [];
     for (const name of prompts) {
       const md = readFileSync(join(root, "docs/routines", `${name}.md`), "utf8");
       const table = triggerTable(md);
-      if (table.length === 0) continue;
+      if (table.length === 0) {
+        // A whole-table format change would otherwise pass vacuously.
+        if (/^\|.*trig_/m.test(md))
+          offenders.push(`${name}.md has trigger rows the row pattern missed`);
+        continue;
+      }
+      scanned.push(name);
       const fm = parseFrontmatter(md);
       const ids = series(fm, "trigger_id");
-      const crons = series(fm, "cron");
       if (ids.join(",") !== table.map((r) => r.id).join(",")) {
         offenders.push(
           `${name}.md trigger ids: frontmatter ${ids.join(" ")} vs table ${table.map((r) => r.id).join(" ")}`
         );
       }
-      if (crons.join(",") !== table.map((r) => r.cron).join(",")) {
+      // `install-launchd.mjs` and `export-antigravity.mjs` read `cron` alone, so
+      // it has to fire exactly when the documented triggers do, not once.
+      const want = [...new Set(table.flatMap((r) => fires(r.cron)))].sort();
+      const got = [...new Set(series(fm, "cron").flatMap(fires))].sort();
+      if (got.join(",") !== want.join(",")) {
         offenders.push(
-          `${name}.md crons: frontmatter ${crons.join(" ")} vs table ${table.map((r) => r.cron).join(" ")}`
+          `${name}.md cron fires at ${got.join(" ")} but its triggers fire at ${want.join(" ")}`
         );
       }
     }
+    expect(scanned, "mbe-bug-hunt.md documents four triggers in a table").toContain("mbe-bug-hunt");
     expect(
       offenders,
-      "a fanned-out routine's frontmatter must name every live trigger and its real cron, so a sync touches all of them"
+      "a fanned-out routine's frontmatter must name every live trigger, and its cron must fire for all of them"
     ).toEqual([]);
   });
 });
