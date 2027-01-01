@@ -1327,6 +1327,7 @@ none this run (0 `agent-skip`).
 **Not done.** Three copies of the two-line `RELEASED_HOLDS` constant now exist (`recent-visits.ts`, `useDashboardStatsQuery.ts`, `useReservationDisplay.ts`). Extracting a shared helper would have meant editing two files the finding does not otherwise touch; the lint rule, not the constant's location, guards the invariant.
 
 **Environment note.** `packages/agent-core`'s `src/__tests__/tool-enforcement.integration.test.ts` fails 3 tests in this sandbox (`Claude Code returned an error result`); verified identical on a clean `origin/main` checkout, so pre-existing and environmental, not this fire's.
+
 ## 2027-01-01 — mbe-learning-loop
 
 **Sensors:** sensor-report.mjs did NOT complete this fire — see Regressions below; no fresh `sensor-report.json` to report sensor counts from.
