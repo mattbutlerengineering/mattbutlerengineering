@@ -67,6 +67,8 @@ describe("committed shipped-videos.json", () => {
   const availabilitySlug =
     "venue-availability-phase-1-time-structure-closures-enforcement-tracking-7493";
   const chooseYourTableSlug = "choose-your-table-12508";
+  const timeUpgradesSlug =
+    "tracking-reservation-time-upgrades-for-guests-who-accept-a-fallback-time-13115";
 
   it("is valid and includes the published promo videos", () => {
     expect(isShippedVideosFile(committedVideos)).toBe(true);
@@ -80,7 +82,11 @@ describe("committed shipped-videos.json", () => {
     expect(chooseYourTable?.src).toBe(`/videos/${chooseYourTableSlug}.mp4`);
     expect(chooseYourTable?.recordedAt).toBe("2026-12-20");
 
-    expect(latestShippedVideoIn(videos)?.slug).toBe(chooseYourTableSlug);
+    const timeUpgrades = findShippedVideoIn(videos, timeUpgradesSlug);
+    expect(timeUpgrades?.src).toBe(`/videos/${timeUpgradesSlug}.mp4`);
+    expect(timeUpgrades?.recordedAt).toBe("2027-01-01");
+
+    expect(latestShippedVideoIn(videos)?.slug).toBe(timeUpgradesSlug);
   });
 
   it("points at mp4 files that exist in public/videos", () => {
