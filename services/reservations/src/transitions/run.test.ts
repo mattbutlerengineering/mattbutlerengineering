@@ -74,6 +74,29 @@ const replace: PlannedEffect = {
 };
 
 describe("runEffects — executor", () => {
+  it("a failed confirmation email still schedules both reminders (#15696)", async () => {
+    const now = new Date("2027-01-01T00:00:00.000Z");
+    const startTime = new Date("2027-01-04T00:00:00.000Z").toISOString();
+    const planned = planEffects(
+      {
+        kind: "hold-confirmed",
+        door: "public-hold",
+        reservation: { ...reservation, startTime },
+        manageToken: "t",
+      },
+      { outbound: "live" },
+      now
+    );
+    const { ports, logger, messaging, jobs } = setup();
+    messaging.failNext("booking-confirmation");
+
+    await runEffects(planned, ports, logger);
+    await flush();
+
+    expect(jobs.jobs.has("booking-reminder_res-1")).toBe(true);
+    expect(jobs.jobs.has("day-of-reminder_res-1")).toBe(true);
+  });
+
   it("runs awaited effects in sequence before resolving", async () => {
     const { ports, logger, messaging, events, jobs } = setup();
     await runEffects([modified("await", "log"), schedule("await", "log"), evt], ports, logger);
