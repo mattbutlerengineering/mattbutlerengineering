@@ -1548,5 +1548,85 @@ export default {
         };
       },
     },
+    "no-unfiltered-cancellation-count": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Counting CANCELLED reservations straight off a reservation list counts the tables " +
+            "held for a Big Table event and then let go (EVENT_HOLD_RELEASE_REASONS): those are " +
+            "cancelled rows nobody ever booked, so they inflate every cancellation figure a venue " +
+            "reads (#15647 on the dashboard, the same bug on the Reservations page KPI row). " +
+            "Drop the released holds first, then count.",
+        },
+        schema: [],
+      },
+      create(context) {
+        const sourceCode = context.sourceCode ?? context.getSourceCode();
+
+        /** Does this expression (or the value it was declared from) already drop released holds? */
+        function dropsReleasedHolds(node) {
+          if (!node) return false;
+          const text = sourceCode.getText(node);
+          if (text.includes("RELEASED_HOLDS") || text.includes("EVENT_HOLD_RELEASE_REASONS")) {
+            return true;
+          }
+          if (node.type !== "Identifier") return false;
+          for (let scope = sourceCode.getScope(node); scope; scope = scope.upper) {
+            const variable = scope.variables.find((v) => v.name === node.name);
+            const declarator = variable?.defs?.[0]?.node;
+            if (declarator?.type !== "VariableDeclarator") continue;
+            return dropsReleasedHolds(declarator.init);
+          }
+          return false;
+        }
+
+        /** `(r) => r.status === "CANCELLED"`, block body or not. */
+        function isCancelledPredicate(fn) {
+          if (fn?.type !== "ArrowFunctionExpression" && fn?.type !== "FunctionExpression") {
+            return false;
+          }
+          if (fn.params.length !== 1 || fn.params[0].type !== "Identifier") return false;
+          const param = fn.params[0].name;
+          const body =
+            fn.body.type === "BlockStatement"
+              ? fn.body.body.find((s) => s.type === "ReturnStatement")?.argument
+              : fn.body;
+          if (body?.type !== "BinaryExpression" || body.operator !== "===") return false;
+          const { left, right } = body;
+          return (
+            left.type === "MemberExpression" &&
+            !left.computed &&
+            left.property.type === "Identifier" &&
+            left.property.name === "status" &&
+            left.object.type === "Identifier" &&
+            left.object.name === param &&
+            right.type === "Literal" &&
+            right.value === "CANCELLED"
+          );
+        }
+
+        return {
+          "MemberExpression[computed=false][property.name='length']"(node) {
+            const call = node.object;
+            if (
+              call.type !== "CallExpression" ||
+              call.callee.type !== "MemberExpression" ||
+              call.callee.computed ||
+              call.callee.property.name !== "filter"
+            ) {
+              return;
+            }
+            if (!isCancelledPredicate(call.arguments[0])) return;
+            if (dropsReleasedHolds(call.callee.object)) return;
+            context.report({
+              node,
+              message:
+                'Counting .filter((r) => r.status === "CANCELLED") off this list counts the tables held for a Big Table event and then let go, which no guest cancelled. Filter EVENT_HOLD_RELEASE_REASONS out of the list first, then count the cancellations.',
+            });
+          },
+        };
+      },
+    },
   },
 };
