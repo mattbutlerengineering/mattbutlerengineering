@@ -65,7 +65,7 @@ describe("listIssuesByFilters", () => {
       }));
       return { status: 200, body: JSON.stringify(items) };
     });
-    const filters = parseSearchFilters("created:2026-12-25..2027-01-01", none);
+    const filters = parseSearchFilters("closed:2026-12-25..2027-01-01", none);
     expect(filters).not.toBeNull();
 
     // Bounded, and loud: a scan cut off by the budget must not look complete (#15691).
@@ -73,5 +73,51 @@ describe("listIssuesByFilters", () => {
       PaginationBudgetExceededError
     );
     expect(http.mock.calls.length).toBeLessThan(500);
+  });
+
+  it("uses sort=created for created-only windows so old updated items stop the scan immediately (#15692)", () => {
+    const urls: string[] = [];
+    const http = vi.fn((req: { url: string }) => {
+      urls.push(req.url);
+      const items = [
+        {
+          number: 2,
+          title: "new",
+          state: "open",
+          labels: [],
+          created_at: "2026-12-30T10:00:00Z",
+          updated_at: "2027-01-01T00:00:00Z",
+        },
+        {
+          number: 1,
+          title: "old but recently commented",
+          state: "open",
+          labels: [],
+          created_at: "2025-01-01T00:00:00Z",
+          updated_at: "2027-01-01T00:00:00Z",
+        },
+      ];
+      return { status: 200, body: JSON.stringify(items) };
+    });
+    const filters = parseSearchFilters("created:2026-12-25..2027-01-01", none);
+    const result = listIssuesByFilters(makeCtx(http as SyncHttp), none, filters!, 1000);
+
+    expect(result.map((i) => i.number)).toEqual([2]);
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toContain("sort=created");
+    expect(urls[0]).not.toContain("since=");
+  });
+
+  it("passes server-side since on updated-sorted /issues queries (#15692)", () => {
+    const urls: string[] = [];
+    const http = vi.fn((req: { url: string }) => {
+      urls.push(req.url);
+      return { status: 200, body: JSON.stringify([]) };
+    });
+    const filters = parseSearchFilters("closed:2026-12-25..2027-01-01", none);
+    listIssuesByFilters(makeCtx(http as SyncHttp), none, filters!, 1000);
+
+    expect(urls[0]).toContain("sort=updated");
+    expect(urls[0]).toContain("since=2026-12-25T00%3A00%3A00Z");
   });
 });
