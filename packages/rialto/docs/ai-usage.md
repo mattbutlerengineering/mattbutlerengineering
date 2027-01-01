@@ -135,16 +135,16 @@ src/components/ComponentName/
 
 ## Component token overrides
 
-Component-scoped tokens live in `src/tokens/component-tokens.css`. These allow theming individual components without touching the component CSS:
+Component-scoped tokens live in `src/tokens/component-tokens.css`. They let a surface or an app change one component's paint without touching its CSS:
 
 ```css
-/* Override button primary color */
-:root {
-  --rialto-button-primary-bg: var(--rialto-accent);
+/* A lighter well for inputs on a tinted band */
+[data-surface="tinted"] {
+  --rialto-input-bg: var(--rialto-surface-elevated);
 }
 ```
 
-Available component token groups: Button, Input, Toggle, Checkbox, Radio, Card, Dialog, Badge, Toast, Tabs, SegmentedControl, Avatar, Link, Focus Ring.
+The file lists every one, for Button, Input, Select, Card, Tabs and the focus ring. Other components read semantic tokens directly and have no override. A token exists only if a stylesheet reads it ([ADR-098](../../../docs/adr/ADR-098-a-component-token-exists-only-if-it-is-read.md)).
 
 ## Reference files
 

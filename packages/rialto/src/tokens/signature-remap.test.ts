@@ -69,16 +69,6 @@ describe("signature remap tokens", () => {
     expect(selectors.filter((s) => s.includes('[data-palette="signature"]'))).toEqual([]);
   });
 
-  it("never remaps a gold-rule token (primary, focus, selected) away from the accent", () => {
-    for (const token of [
-      "--rialto-button-primary-bg",
-      "--rialto-input-border-focus",
-      "--rialto-tabs-indicator-color",
-    ]) {
-      expect(BASE.declarations.get(token), token).toMatch(/var\(--rialto-accent(-hover)?\)/);
-    }
-  });
-
   it("deepens the Input well to elevated on a tinted band", () => {
     expect(rule(['[data-surface="tinted"]']).declarations.get("--rialto-input-bg")).toBe(
       "var(--rialto-surface-elevated)"

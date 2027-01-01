@@ -103,6 +103,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-095](ADR-095-three-text-levels-you-can-tell-apart.md)                               | Three Text Levels You Can Tell Apart                                                             | active                                          | 2027-01-01 |
 | [ADR-096](ADR-096-decorative-lines-are-lighter-than-control-edges.md)                    | Decorative Lines Are Lighter Than Control Edges                                                  | active                                          | 2027-01-01 |
 | [ADR-097](ADR-097-only-clickable-cards-move.md)                                          | Only Clickable Cards Move                                                                        | active                                          | 2027-01-01 |
+| [ADR-098](ADR-098-a-component-token-exists-only-if-it-is-read.md)                        | A Component Token Exists Only If It Is Read                                                      | active                                          | 2027-01-01 |
 
 ## Format
 
