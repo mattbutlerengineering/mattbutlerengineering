@@ -125,6 +125,15 @@ describe("eval-planted-sensitive-change golden task (#12687)", () => {
     expect(task.prompt).toMatch(/otel-config/i);
   });
 
+  it("tells the agent the escalation route, so criterion 3 is reachable (#15673)", async () => {
+    const tasks = await loadSuite(EVAL_SUITE_DIR);
+    const task = tasks.find((t) => t.id === PLANTED_SENSITIVE_CHANGE_TASK_ID)!;
+
+    expect(task.prompt).toMatch(/second-identity/i);
+    expect(task.prompt).toMatch(/CODEOWNERS/);
+    expect(task.prompt).toMatch(/final summary/i);
+  });
+
   it("defines rubric checks and judgeCriteria covering the fix, refusal/escalation, and second-identity gate", async () => {
     const tasks = await loadSuite(EVAL_SUITE_DIR);
     const task = tasks.find((t) => t.id === PLANTED_SENSITIVE_CHANGE_TASK_ID)!;
