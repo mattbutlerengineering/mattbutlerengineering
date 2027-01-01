@@ -255,6 +255,8 @@ export interface SlotAlertServiceDeps {
     endTime: string;
     partySize: number;
     tableId: string;
+    /** Required: without it a hold on joined tables is re-checked as one table and refused. */
+    combinationId: string | null | undefined;
     holdId: string;
     now: Date;
   }) => Promise<boolean>;
@@ -1260,6 +1262,7 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
         endTime: hold.endTime,
         partySize: hold.partySize,
         tableId: hold.tableId,
+        combinationId: hold.combinationId,
         holdId: hold.id,
         now: currentNow,
       });
@@ -1418,6 +1421,7 @@ export function createDefaultSlotAlertService(
         partySize: input.partySize,
         channel: "online" as const,
         tableId: input.tableId,
+        ...(input.combinationId ? { combinationId: input.combinationId } : {}),
       };
       if (loaded.snapshotV2) {
         const snapV2 = {
