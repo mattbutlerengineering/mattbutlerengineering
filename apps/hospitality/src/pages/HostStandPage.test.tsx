@@ -368,6 +368,16 @@ describe("HostStandPage", () => {
       expect(screen.getByRole("dialog")).toHaveAccessibleName(/Table 10/);
     });
 
+    it("puts the keep-awake switch beside the list button, so the header stays on one line", () => {
+      vi.stubGlobal("navigator", { ...navigator, wakeLock: { request: vi.fn() } });
+      viewport.set("phone");
+      renderPage();
+      const beside = screen.getByRole("button", { name: "Tables as a list" }).parentElement!;
+      expect(within(beside).getByRole("switch", { name: "Keep screen awake" })).toBeVisible();
+      expect(screen.getAllByRole("switch", { name: "Keep screen awake" })).toHaveLength(1);
+      vi.unstubAllGlobals();
+    });
+
     it("is not offered where the plan is large enough to tap", () => {
       renderPage();
       expect(screen.queryByRole("button", { name: "Tables as a list" })).toBeNull();

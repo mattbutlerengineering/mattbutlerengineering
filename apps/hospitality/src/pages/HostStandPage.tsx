@@ -38,6 +38,7 @@ import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { venueDate } from "../utils/service-day.js";
 import { usePausedTableIds } from "../hooks/usePausedTableIds.js";
+import { useKeepAwake } from "../hooks/useKeepAwake.js";
 import { PageHeader } from "../components/PageHeader";
 import { KeepAwake } from "../components/KeepAwake.js";
 import { PageBody } from "../components/PageBody.js";
@@ -137,6 +138,7 @@ export function HostStandPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const onPhone = useViewport() === "phone";
+  const keepAwake = useKeepAwake();
   const { selectedVenueId, selectedVenue } = useVenue();
   // Floor plans are managers' pages, so a host is told whom to ask instead.
   const isHost = useIsHost();
@@ -678,7 +680,7 @@ export function HostStandPage() {
           <Text variant="label" color="primary" data-testid="host-stand-clock">
             {fmt.formatInstant(now, { hour: "numeric", minute: "2-digit" })}
           </Text>
-          <KeepAwake />
+          {!onPhone && <KeepAwake {...keepAwake} />}
           <Button variant="primary" onClick={() => navigate("/timeline?walkin=true")}>
             {t("timeline.page.walkIn")}
           </Button>
@@ -743,6 +745,7 @@ export function HostStandPage() {
                     tables={planTables}
                     statuses={displayStatuses}
                     onSelect={handleTableSelect}
+                    aside={<KeepAwake {...keepAwake} />}
                   />
                 )}
                 <FloorPlanCanvas
