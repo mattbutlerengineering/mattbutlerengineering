@@ -42,6 +42,7 @@ import { OpenTimesStrip } from "./OpenTimesStrip.js";
 import { StaffCheckNotice } from "./StaffCheckNotice.js";
 import { TableSuggestionList } from "../seating/TableSuggestionList.js";
 import { toSuggestBookings } from "../seating/suggestion-reason.js";
+import { useUnsavedChanges } from "../../hooks/useUnsavedChanges.js";
 import styles from "./NewReservationDialog.module.css";
 
 interface NewReservationDialogProps {
@@ -418,10 +419,25 @@ export function NewReservationDialog({
     </Button>
   );
 
+  const hasUnsavedChanges = useUnsavedChanges({
+    guestName,
+    guestEmailValue,
+    guestPhoneValue,
+    startTime,
+    // The date moves by itself once the service day is known.
+    date: dirtyFields.date ? date : undefined,
+    partySize,
+    otherPartySize,
+    occasion,
+    seatingPreference,
+    overrideReason,
+  });
+
   return (
     <Dialog
       open
       onClose={dismiss}
+      hasUnsavedChanges={hasUnsavedChanges && !isLoading}
       title={t("newReservation.title")}
       footer={
         <>

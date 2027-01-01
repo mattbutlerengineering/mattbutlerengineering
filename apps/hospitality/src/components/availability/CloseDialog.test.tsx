@@ -381,7 +381,7 @@ describe("CloseDialog", () => {
       next();
       expect(screen.getByRole("checkbox", { name: "Online" })).toHaveFocus();
       expect(screen.getByRole("alert")).toHaveTextContent(/at least one/i);
-      screen.getByRole("button", { name: /^Cancel/ }).focus();
+      screen.getByRole("button", { name: "Don't close" }).focus();
       next();
       expect(screen.getByRole("checkbox", { name: "Online" })).toHaveFocus();
     });

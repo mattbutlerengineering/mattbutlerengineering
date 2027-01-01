@@ -151,6 +151,8 @@ describe("CancelReservationDialog", () => {
       await screen.findByRole("alert");
 
       fireEvent.keyDown(document, { key: "Escape" });
+      // The picked reason is not saved, so it asks first (ADR-100).
+      fireEvent.click(screen.getByRole("button", { name: "Discard" }));
 
       expect(defaultProps.onClose).toHaveBeenCalledOnce();
     });

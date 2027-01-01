@@ -23,6 +23,7 @@ import {
   useAvailabilityConfigV2,
   useSaveAvailabilityConfigV2,
 } from "../hooks/useAvailabilityV2.js";
+import { useAvailabilityUndo } from "../hooks/useAvailabilityUndo.js";
 import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { SETTLE_AFTER_RESTORE, useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
@@ -70,6 +71,7 @@ import {
   type WeekdayServicePatch,
 } from "../components/availability/v2/schedule-v2.js";
 import { describeV2Refusal } from "../components/availability/v2/conflict-v2.js";
+import { useUnsavedChanges } from "../hooks/useUnsavedChanges.js";
 import styles from "./AvailabilityV2Pages.module.css";
 
 interface EditingCell {
@@ -146,6 +148,7 @@ export function AvailabilitySchedulesPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { toast } = useToast();
+  const offerUndo = useAvailabilityUndo();
   const { focusAfter } = useFocusAfter();
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
 
@@ -417,18 +420,25 @@ export function AvailabilitySchedulesPage() {
     if (!scope.venueId || !v2) return;
     setError(null);
     try {
-      await saveConfig.mutateAsync({
+      const saved = await saveConfig.mutateAsync({
         venueId: scope.venueId,
         body: {
           expectedVersion: v2.version,
           changes: { upsert: {}, remove: { weeklySchedules: [schedule.id] } },
         },
       });
-      toast({ title: t("availabilityV2.schedules.saved"), variant: "success" });
+      offerUndo({ venueId: scope.venueId, title: t("availabilityV2.schedules.saved"), saved });
     } catch (err) {
       setError(describeV2Refusal(err, t));
     }
   };
+
+  const cellChanged = useUnsavedChanges(
+    editingCell,
+    editingCell &&
+      `${editingCell.scheduleId}:${editingCell.venueServiceId}:${editingCell.groupDays}`
+  );
+  const futureChanged = useUnsavedChanges({ futureName, futureStart }, futureOpen);
 
   if (!scope.venueId) {
     return (
@@ -752,6 +762,7 @@ export function AvailabilitySchedulesPage() {
           <Drawer
             open
             onClose={() => setEditingCell(null)}
+            hasUnsavedChanges={cellChanged && !savingNow}
             title={`${editingCell.serviceName} · ${daysText(editingCell.groupDays, "short")}`}
             footer={
               <div className={styles.drawerFooter}>
@@ -876,6 +887,7 @@ export function AvailabilitySchedulesPage() {
           <Drawer
             open
             onClose={closeForms}
+            hasUnsavedChanges={futureChanged && !savingNow}
             title={t("availabilityV2.schedules.futureTitle")}
             footer={
               <div className={styles.drawerFooter}>
@@ -917,6 +929,7 @@ export function AvailabilitySchedulesPage() {
           <Drawer
             open
             onClose={closeForms}
+            hasUnsavedChanges={Boolean(newAltName.trim()) && !savingNow}
             title={t("availabilityV2.schedules.newAlternate")}
             footer={
               <div className={styles.drawerFooter}>

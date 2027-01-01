@@ -977,7 +977,13 @@
       "nameRequired": "Enter a combination name.",
       "minTablesError": "Select at least two tables to combine.",
       "seatRangeError": "Min guests must be at least 1 and no greater than max guests.",
-      "save": "Save combination"
+      "save": "Save combination",
+      "deleteAsk": {
+        "title": "Delete {{name}}?",
+        "description": "These tables can no longer be booked together.",
+        "confirm": "Delete",
+        "keep": "Keep"
+      }
     }
   },
   "localePicker": {
@@ -1831,7 +1837,13 @@
       "windowSaved": "Early booking saved",
       "noEarlyTitle": "No early booking yet",
       "noEarlyLead": "Members see the same dates as everyone else. Set days early above 0 before you invite.",
-      "noEarlyLimit": "This venue has no limit on how far ahead guests can book, so members get no head start. Set “How far ahead guests can book (days)” in Availability, under Booking rules."
+      "noEarlyLimit": "This venue has no limit on how far ahead guests can book, so members get no head start. Set “How far ahead guests can book (days)” in Availability, under Booking rules.",
+      "revokeAsk": {
+        "title": "Remove {{name}} from the club?",
+        "description": "Their personal booking link stops working.",
+        "confirm": "Revoke",
+        "keep": "Keep member"
+      }
     },
     "search": {
       "label": "Search guests",
@@ -2155,12 +2167,18 @@
       "processing": "Processing...",
       "authorize": "Authorize {{amount}}",
       "saveCard": "Save Payment Method",
-      "cancel": "Cancel",
+      "cancel": "Cancel booking",
       "depositExists": "There is already a deposit on this booking. Don't cancel or pay again. Contact the venue.",
       "depositNotNeeded": "This booking doesn't need a deposit right now. Reload the page to book again, or contact the venue.",
       "errorTitle": "Payment didn't go through",
       "sessionExpired": "Your booking session has expired. Please start your booking again.",
-      "failed": "Payment failed"
+      "failed": "Payment failed",
+      "cancelAsk": {
+        "title": "Cancel this booking?",
+        "description": "We stop holding the table, and someone else can take it.",
+        "confirm": "Cancel booking",
+        "keep": "Keep booking"
+      }
     },
     "cancellationTerms_one": "Free cancellation up to {{count}} hour before your reservation. After that, a {{lateFeePercent}}% fee ({{lateFee}}) applies. If you don't show up for your reservation, a {{noShowFeePercent}}% no-show fee ({{noShowFee}}) applies.",
     "cancellationTerms_other": "Free cancellation up to {{count}} hours before your reservation. After that, a {{lateFeePercent}}% fee ({{lateFee}}) applies. If you don't show up for your reservation, a {{noShowFeePercent}}% no-show fee ({{noShowFee}}) applies.",
@@ -2228,7 +2246,13 @@
       "claimFailedTitle": "Offer unavailable",
       "leaveFailedTitle": "Could not leave waitlist",
       "leave": "Leave waitlist",
-      "leaving": "Leaving..."
+      "leaving": "Leaving...",
+      "leaveAsk": {
+        "title": "Leave the waitlist?",
+        "description": "You lose your place, and we won't offer you a table for this time.",
+        "confirm": "Leave waitlist",
+        "keep": "Keep my place"
+      }
     },
     "slotAlert": {
       "heading": "Notify me if a table opens",
@@ -2303,7 +2327,19 @@
         "offerExpiredBody": "This offer has expired and the hold was released. Return to search to check other times.",
         "cancelFailedTitle": "Couldn't cancel request",
         "declineFailedTitle": "Couldn't decline offer",
-        "actionUnavailableBody": "This request can no longer be updated."
+        "actionUnavailableBody": "This request can no longer be updated.",
+        "cancelAsk": {
+          "title": "Cancel this request?",
+          "description": "We won't tell you when a table opens up.",
+          "confirm": "Cancel request",
+          "keep": "Keep request"
+        },
+        "declineAsk": {
+          "title": "Decline this offer?",
+          "description": "The table goes to the next guest who is waiting.",
+          "confirm": "Decline offer",
+          "keep": "Keep offer"
+        }
       }
     },
     "waitlist": {
@@ -2615,7 +2651,13 @@
         "neverExpires": "No expiration",
         "revoke": "Revoke",
         "revokeNamed": "Revoke {{label}}",
-        "revokedStatus": "Revoked {{label}}."
+        "revokedStatus": "Revoked {{label}}.",
+        "revokeAsk": {
+          "title": "Revoke {{label}}?",
+          "description": "This assistant can no longer see or change your reservation.",
+          "confirm": "Revoke",
+          "keep": "Keep access"
+        }
       },
       "errors": {
         "actionTitle": "Action could not be completed",
@@ -3025,7 +3067,10 @@
       "autonomyTitle": "Autonomy modes",
       "memoryTitle": "Venue memory",
       "manage": "Manage",
-      "removeNote": "Delete memory note: {{note}}"
+      "removeNote": "Delete memory note: {{note}}",
+      "noteDeleted": "Note deleted",
+      "undoDelete": "Undo",
+      "undoFailed": "The note could not be put back"
     },
     "actions": {
       "create_reservation": "Book a reservation",
@@ -3720,7 +3765,7 @@
       "step": "Step {{step}} of 2",
       "next": "Next",
       "back": "Back",
-      "cancel": "Cancel",
+      "cancel": "Don't close",
       "saveError": "Couldn't close",
       "versionConflict": "Availability changed since you opened this. We're loading the latest, so check your choices and save again.",
       "groupsChanged": "The bookings changed while you were deciding. Review the updated list and choose again.",
@@ -4169,7 +4214,8 @@
         "closedNotified_one": "{{closed}} · {{count}} reservation notified",
         "closedNotified_other": "{{closed}} · {{count}} reservations notified",
         "closedNotified_many": "{{closed}} · {{count}} reservations notified",
-        "callList": "Call list"
+        "callList": "Call list",
+        "ended": "Change ended"
       },
       "loadError": "Couldn't load Tonight, including Emergency close."
     },
@@ -4607,7 +4653,8 @@
       "leave": {
         "title": "Leave this pause?",
         "description": "The last save didn't finish, so online booking may already be paused. Check the status at the top of Availability before pausing again."
-      }
+      },
+      "cancel": "Cancel"
     },
     "hub": {
       "rulesHeading": "Your rules",
@@ -5045,6 +5092,18 @@
         "seated": "Seated",
         "expired": "Expired",
         "cancelled": "Cancelled"
+      },
+      "dismissAsk": {
+        "title": "Dismiss this case?",
+        "description": "It leaves the list and can't be reopened.",
+        "confirm": "Dismiss",
+        "keep": "Keep open"
+      },
+      "resolveAsk": {
+        "title": "Mark this case resolved?",
+        "description": "It leaves the list and can't be reopened.",
+        "confirm": "Mark resolved",
+        "keep": "Keep open"
       }
     },
     "noComment": "No comment left",
@@ -6712,7 +6771,13 @@
       "raceExpired": "This time-upgrade request already expired before your withdrawal arrived. We refreshed your latest reservation details.",
       "raceConflict": "Your reservation changed while we were processing your withdrawal. We refreshed your latest details.",
       "feedbackWarningTitle": "Request updated",
-      "feedbackErrorTitle": "Action could not be completed"
+      "feedbackErrorTitle": "Action could not be completed",
+      "withdrawAsk": {
+        "title": "Withdraw this request?",
+        "description": "Your reservation stays as it is. We won't move you to the earlier choice.",
+        "confirm": "Withdraw request",
+        "keep": "Keep request"
+      }
     }
   },
   "groupCommandCenter": {

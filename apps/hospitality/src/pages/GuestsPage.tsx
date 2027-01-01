@@ -96,11 +96,8 @@ function AddGuestDialog({
   onSubmit,
 }: AddGuestDialogProps) {
   const { t } = useTranslation();
-  const { fields, setField, isPending, error, fieldErrors, reset, handleSubmit } = useFormState(
-    ADD_GUEST_INITIAL,
-    onSubmit,
-    AddGuestFormSchema
-  );
+  const { fields, setField, isPending, error, fieldErrors, isDirty, reset, handleSubmit } =
+    useFormState(ADD_GUEST_INITIAL, onSubmit, AddGuestFormSchema);
 
   const handleClose = () => {
     if (isPending) return;
@@ -112,6 +109,7 @@ function AddGuestDialog({
     <Dialog
       open={open}
       onClose={handleClose}
+      hasUnsavedChanges={isDirty && !isPending}
       title={t("guests.addDialog.title")}
       footer={
         <Stack direction="row" gap="sm" justify="end">

@@ -270,6 +270,10 @@ test.describe("Reservation time upgrades — guest UI (#13120)", () => {
     await expect(card.getByTestId("time-upgrade-status-badge")).toHaveText("Active");
 
     await card.getByRole("button", { name: "Withdraw request" }).click();
+    await directEntryPage
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Withdraw request" })
+      .click();
 
     const movedNotice = directEntryPage.getByTestId("manage-time-upgrade-notice");
     await expect(movedNotice).toBeVisible();

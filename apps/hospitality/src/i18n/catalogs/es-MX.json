@@ -997,7 +997,13 @@
       "nameRequired": "Ingresa un nombre para la combinación.",
       "minTablesError": "Selecciona al menos dos mesas para combinar.",
       "seatRangeError": "El mínimo de comensales debe ser al menos 1 y no mayor que el máximo.",
-      "save": "Guardar combinación"
+      "save": "Guardar combinación",
+      "deleteAsk": {
+        "title": "¿Eliminar {{name}}?",
+        "description": "Estas mesas ya no se podrán reservar juntas.",
+        "confirm": "Eliminar",
+        "keep": "Conservar"
+      }
     }
   },
   "localePicker": {
@@ -1874,7 +1880,13 @@
       "windowSaved": "Reserva anticipada guardada",
       "noEarlyTitle": "Aún no hay reserva anticipada",
       "noEarlyLead": "Los miembros ven las mismas fechas que los demás. Indica más de 0 días de anticipación antes de invitar.",
-      "noEarlyLimit": "Este restaurante no limita con cuánta anticipación se puede reservar, así que los miembros no tienen ventaja. Configura “Con cuánta anticipación pueden reservar (días)” en Disponibilidad, en las reglas de reserva."
+      "noEarlyLimit": "Este restaurante no limita con cuánta anticipación se puede reservar, así que los miembros no tienen ventaja. Configura “Con cuánta anticipación pueden reservar (días)” en Disponibilidad, en las reglas de reserva.",
+      "revokeAsk": {
+        "title": "¿Quitar a {{name}} del club?",
+        "description": "Su enlace personal de reservación deja de funcionar.",
+        "confirm": "Revocar",
+        "keep": "Conservar"
+      }
     },
     "search": {
       "label": "Buscar clientes",
@@ -2201,12 +2213,18 @@
       "processing": "Procesando...",
       "authorize": "Autorizar {{amount}}",
       "saveCard": "Guardar método de pago",
-      "cancel": "Cancelar",
+      "cancel": "Cancelar reservación",
       "depositExists": "Esta reserva ya tiene un depósito. No la canceles ni vuelvas a pagar. Comunícate con el restaurante.",
       "depositNotNeeded": "Esta reserva no necesita un depósito en este momento. Recarga la página para reservar de nuevo o comunícate con el restaurante.",
       "errorTitle": "No se pudo procesar el pago",
       "sessionExpired": "Tu sesión de reserva expiró. Vuelve a iniciar tu reserva.",
-      "failed": "El pago no se pudo procesar"
+      "failed": "El pago no se pudo procesar",
+      "cancelAsk": {
+        "title": "¿Cancelar esta reservación?",
+        "description": "Dejamos de apartar la mesa y otra persona puede tomarla.",
+        "confirm": "Cancelar reservación",
+        "keep": "Continuar"
+      }
     },
     "cancellationTerms_one": "Cancelación gratuita hasta {{count}} hora antes de tu reserva. Después, se aplica un cargo del {{lateFeePercent}} % ({{lateFee}}). Si no te presentas a tu reserva, se aplica un cargo por inasistencia del {{noShowFeePercent}} % ({{noShowFee}}).",
     "cancellationTerms_many": "Cancelación gratuita hasta {{count}} de horas antes de tu reserva. Después, se aplica un cargo del {{lateFeePercent}} % ({{lateFee}}). Si no te presentas a tu reserva, se aplica un cargo por inasistencia del {{noShowFeePercent}} % ({{noShowFee}}).",
@@ -2277,7 +2295,13 @@
       "claimFailedTitle": "Oferta no disponible",
       "leaveFailedTitle": "No se pudo salir de la lista de espera",
       "leave": "Salir de la lista de espera",
-      "leaving": "Saliendo..."
+      "leaving": "Saliendo...",
+      "leaveAsk": {
+        "title": "¿Salir de la lista de espera?",
+        "description": "Pierdes tu lugar y no te ofreceremos una mesa para esta hora.",
+        "confirm": "Salir de la lista",
+        "keep": "Conservar mi lugar"
+      }
     },
     "slotAlert": {
       "heading": "Avísame si se libera una mesa",
@@ -2352,7 +2376,19 @@
         "offerExpiredBody": "Esta oferta venció y la retención fue liberada. Vuelve a buscar para ver otros horarios.",
         "cancelFailedTitle": "No se pudo cancelar la solicitud",
         "declineFailedTitle": "No se pudo rechazar la oferta",
-        "actionUnavailableBody": "Esta solicitud ya no se puede actualizar."
+        "actionUnavailableBody": "Esta solicitud ya no se puede actualizar.",
+        "cancelAsk": {
+          "title": "¿Cancelar esta solicitud?",
+          "description": "No te avisaremos cuando se libere una mesa.",
+          "confirm": "Cancelar solicitud",
+          "keep": "Conservar solicitud"
+        },
+        "declineAsk": {
+          "title": "¿Rechazar esta oferta?",
+          "description": "La mesa pasa al siguiente cliente en espera.",
+          "confirm": "Rechazar oferta",
+          "keep": "Conservar oferta"
+        }
       }
     },
     "waitlist": {
@@ -2668,7 +2704,13 @@
         "neverExpires": "Sin vencimiento",
         "revoke": "Revocar",
         "revokeNamed": "Revocar {{label}}",
-        "revokedStatus": "Se revocó {{label}}."
+        "revokedStatus": "Se revocó {{label}}.",
+        "revokeAsk": {
+          "title": "¿Revocar {{label}}?",
+          "description": "Este asistente ya no podrá ver ni cambiar tu reservación.",
+          "confirm": "Revocar",
+          "keep": "Conservar acceso"
+        }
       },
       "errors": {
         "actionTitle": "No se pudo completar la acción",
@@ -3087,7 +3129,10 @@
       "autonomyTitle": "Modos de autonomía",
       "memoryTitle": "Memoria del local",
       "manage": "Administrar",
-      "removeNote": "Eliminar nota de memoria: {{note}}"
+      "removeNote": "Eliminar nota de memoria: {{note}}",
+      "noteDeleted": "Nota eliminada",
+      "undoDelete": "Deshacer",
+      "undoFailed": "No se pudo recuperar la nota"
     },
     "actions": {
       "create_reservation": "Crear una reserva",
@@ -3796,7 +3841,7 @@
       "step": "Paso {{step}} de 2",
       "next": "Siguiente",
       "back": "Atrás",
-      "cancel": "Cancelar",
+      "cancel": "No cerrar",
       "saveError": "No se pudo cerrar",
       "versionConflict": "La disponibilidad cambió desde que abriste esto. Estamos cargando lo más reciente: revisa tus opciones y guarda de nuevo.",
       "groupsChanged": "Las reservaciones cambiaron mientras decidías. Revisa la lista actualizada y elige de nuevo.",
@@ -4251,7 +4296,8 @@
         "closedNotified_one": "{{closed}} · {{count}} reserva notificada",
         "closedNotified_other": "{{closed}} · {{count}} reservas notificadas",
         "closedNotified_many": "{{closed}} · {{count}} reservas notificadas",
-        "callList": "Lista de llamadas"
+        "callList": "Lista de llamadas",
+        "ended": "Cambio terminado"
       },
       "loadError": "No se pudo cargar Esta noche, incluido el cierre de emergencia."
     },
@@ -4694,7 +4740,8 @@
       "leave": {
         "title": "¿Salir de esta pausa?",
         "description": "El último guardado no terminó, así que las reservas en línea quizá ya estén en pausa. Revisa el estado en la parte superior de Disponibilidad antes de pausar otra vez."
-      }
+      },
+      "cancel": "Cancelar"
     },
     "hub": {
       "rulesHeading": "Tus reglas",
@@ -5147,6 +5194,18 @@
         "seated": "Sentado",
         "expired": "Vencido",
         "cancelled": "Cancelado"
+      },
+      "dismissAsk": {
+        "title": "¿Descartar este caso?",
+        "description": "Sale de la lista y no se puede volver a abrir.",
+        "confirm": "Descartar",
+        "keep": "Mantener abierto"
+      },
+      "resolveAsk": {
+        "title": "¿Marcar este caso como resuelto?",
+        "description": "Sale de la lista y no se puede volver a abrir.",
+        "confirm": "Marcar como resuelto",
+        "keep": "Mantener abierto"
       }
     },
     "noComment": "Sin comentario",
@@ -6835,7 +6894,13 @@
       "raceExpired": "Esta solicitud ya venció antes de recibir tu retiro. Actualizamos los detalles más recientes.",
       "raceConflict": "Tu reservación cambió mientras procesábamos tu retiro. Actualizamos los detalles más recientes.",
       "feedbackWarningTitle": "Solicitud actualizada",
-      "feedbackErrorTitle": "No se pudo completar la acción"
+      "feedbackErrorTitle": "No se pudo completar la acción",
+      "withdrawAsk": {
+        "title": "¿Retirar esta solicitud?",
+        "description": "Tu reservación queda igual. No te cambiaremos a otra hora.",
+        "confirm": "Retirar solicitud",
+        "keep": "Conservar solicitud"
+      }
     }
   },
   "groupCommandCenter": {
