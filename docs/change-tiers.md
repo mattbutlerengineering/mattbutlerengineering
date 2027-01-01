@@ -42,7 +42,7 @@ Rules are evaluated against the PR diff. Each rule maps a path glob (or a struct
 - Changes that modify `package.json` `dependencies` (production deps, including transitive via overrides).
 - Changes to `overrides` in `pnpm-workspace.yaml` (CVE pins or version locks).
 - Changes to `eslint.config.js`, `tsconfig*.json`, `turbo.json`, or other root-level build/lint config.
-- Changes to `scripts/check-*.js` (the gate-enforcement scripts).
+- Changes to `scripts/check-*` (the gate-enforcement scripts, any extension: the rule in `scripts/tier-escalation.mjs` is `/^scripts\/check-/`, not limited to `.js`).
 - Changes to `.husky/*` (pre-commit hook).
 - Changes to files that instruct agents (the automation's own guardrails, #10174): the root `CLAUDE.md` and `AGENTS.md`, their extracted reference docs `docs/claude-reference.md` and `docs/agents-reference.md`, `docs/routines/**`, and `.claude/**` except the automation-only `.claude/acmm/state.json` and `.claude/improvement-loop/log.md`. The authority on which paths count is the hold list in [`docs/routines/fix-protocol.md`](./routines/fix-protocol.md) § 3; the classifier rule is `isAgentInstructionPath()` in `scripts/tier-escalation.mjs`. These are therefore never T1, so no unreviewed merge path can land them on CI signal alone.
 - Changes to the remaining fix-protocol hold-list paths (#10215): `.github/**` other than `.github/workflows/**` (all of which is T4 above, #12685) and `.github/CODEOWNERS` (also T4), `scripts/reviewed-merge.mjs`, `scripts/fast-path-decision.mjs` and `packages/agent-core/src/pr-risk-classifier.ts`.
