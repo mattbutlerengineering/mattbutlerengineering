@@ -164,37 +164,7 @@ describe("live snapshot to proposals", () => {
     expect(out[0]!.reason).toContain("Table 1");
   });
 
-  it("holds a called party's table back from offers to the rest of the line", () => {
-    const table = { minCovers: 1, maxCovers: 4, capacity: 4, isActive: true };
-    const entry = (id: string, status: "waiting" | "notified", partySize: number, at: string) => ({
-      id,
-      status,
-      partySize,
-      guestName: id,
-      createdAt: at,
-    });
-    const alice = entry("alice", "notified", 4, "2026-11-24T18:20:00.000Z");
-    const bob = entry("bob", "waiting", 2, "2026-11-24T18:50:00.000Z");
-    const offers = (tableIds: string[]) => {
-      const { state, at } = buildLiveSnapshot(
-        input({
-          tables: tableIds.map((id) => ({
-            ...table,
-            id,
-            name: id,
-            status: "AVAILABLE" as const,
-          })),
-          waitlist: [alice, bob],
-        })
-      );
-      return proposeMoves(state, at);
-    };
-
-    expect(offers(["T1"])).toEqual([]);
-    expect(offers(["T1", "T2"])).toMatchObject([{ entryId: "bob", tableId: "T2" }]);
-  });
-
-  it("moves no booking onto the table held for a called party", () => {
+  it("offers nobody a table held for a called party, and moves no booking onto one", () => {
     const table = (id: string, capacity: number) => ({
       id,
       name: id,
@@ -204,26 +174,31 @@ describe("live snapshot to proposals", () => {
       isActive: true,
       status: "AVAILABLE" as const,
     });
-    const entry = (id: string, status: "waiting" | "notified", partySize: number) => ({
-      id,
-      status,
+    const bob = (partySize: number) => ({
+      id: "bob",
+      status: "waiting" as const,
       partySize,
-      guestName: id,
+      guestName: "bob",
       createdAt: "2026-11-24T18:35:00.000Z",
     });
-    const moves = (called: ReturnType<typeof entry>[]) => {
-      const { state, at } = buildLiveSnapshot(
-        input({
-          tables: [table("T2", 2), table("T4", 4)],
-          reservations: [reservation("r", "CONFIRMED", "T4", "2026-11-24T20:00:00.000Z")],
-          waitlist: [...called, entry("bob", "waiting", 4)],
-        })
-      );
+    const moves = (overrides: Partial<LiveSnapshotInput>) => {
+      const { state, at } = buildLiveSnapshot(input(overrides));
       return proposeMoves(state, at);
     };
 
-    expect(moves([])).toMatchObject([{ kind: "reseat", toTableId: "T2" }]);
-    expect(moves([entry("alice", "notified", 2)])).toEqual([]);
+    const pair = { tables: [table("A", 2), table("B", 2)], waitlist: [bob(2)] };
+    expect(moves({ ...pair, heldTableIds: ["A"] })).toMatchObject([{ tableId: "B" }]);
+    expect(moves({ ...pair, heldTableIds: ["A", "B"] })).toEqual([]);
+
+    const booked = {
+      tables: [table("T2", 2), table("T4", 4)],
+      reservations: [reservation("r", "CONFIRMED", "T4", "2026-11-24T20:00:00.000Z")],
+      waitlist: [bob(4)],
+    };
+    expect(moves(booked)).toMatchObject([{ kind: "reseat", toTableId: "T2" }]);
+    expect(moves({ ...booked, heldTableIds: ["T2"] })).toEqual([]);
+    // T4 is going to the called party, so freeing it helps nobody else.
+    expect(moves({ ...booked, heldTableIds: ["T4"] })).toEqual([]);
   });
 
   it("blocks waitlist offers on secondary member tables of a table-combination reservation", () => {
@@ -354,93 +329,5 @@ describe("live snapshot to proposals", () => {
     });
 
     expect(state.reservations[0]!.phase).toBe("seated");
-  });
-
-  it("holds the members of a free joining combination for a called party from offers and reseats (#15713)", () => {
-    const twoTop = (id: string, status: "AVAILABLE" | "OCCUPIED" = "AVAILABLE") => ({
-      id,
-      name: id,
-      capacity: 2,
-      minCovers: 1,
-      maxCovers: 2,
-      isActive: true,
-      status,
-    });
-    const fourTop = (id: string) => ({
-      id,
-      name: id,
-      capacity: 4,
-      minCovers: 1,
-      maxCovers: 4,
-      isActive: true,
-      status: "AVAILABLE" as const,
-    });
-    const entry = (id: string, status: "waiting" | "notified", partySize: number, at: string) => ({
-      id,
-      status,
-      partySize,
-      guestName: id,
-      createdAt: at,
-    });
-    const comboAB = { minSeats: 3, maxSeats: 4, tableIds: ["A", "B"] };
-    const called4 = entry("alice", "notified", 4, "2026-11-24T18:20:00.000Z");
-    const waiting2 = entry("bob", "waiting", 2, "2026-11-24T18:50:00.000Z");
-
-    // 4-top called party with free joining 2-tops A + B blocks offering A (or B) to a waiting 2-top.
-    const blocked = buildLiveSnapshot(
-      input({
-        tables: [twoTop("A"), twoTop("B")],
-        combinations: [comboAB],
-        waitlist: [called4, waiting2],
-      })
-    );
-    expect(proposeMoves(blocked.state, blocked.at)).toEqual([]);
-
-    // A third free 2-top C is still offered to the waiting 2-top.
-    const withExtra = buildLiveSnapshot(
-      input({
-        tables: [twoTop("A"), twoTop("B"), twoTop("C")],
-        combinations: [comboAB],
-        waitlist: [called4, waiting2],
-      })
-    );
-    expect(proposeMoves(withExtra.state, withExtra.at)).toMatchObject([
-      { kind: "waitlist_offer", entryId: "bob", tableId: "C" },
-    ]);
-
-    // Reseats cannot move a booked 2-top onto either member of the held combination A + B.
-    const reseatBlocked = buildLiveSnapshot(
-      input({
-        tables: [twoTop("A"), twoTop("B"), fourTop("T4")],
-        combinations: [comboAB],
-        reservations: [reservation("r1", "CONFIRMED", "T4", "2026-11-24T20:00:00.000Z")],
-        waitlist: [called4, entry("carol", "waiting", 4, "2026-11-24T18:50:00.000Z")],
-      })
-    );
-    expect(proposeMoves(reseatBlocked.state, reseatBlocked.at)).toEqual([]);
-
-    // If a single free 4-top fits the called 4-top, it holds the 4-top and leaves A + B free.
-    const singleFits = buildLiveSnapshot(
-      input({
-        tables: [twoTop("A"), twoTop("B"), fourTop("T4")],
-        combinations: [comboAB],
-        waitlist: [called4, waiting2],
-      })
-    );
-    expect(proposeMoves(singleFits.state, singleFits.at)).toMatchObject([
-      { kind: "waitlist_offer", entryId: "bob", tableId: "A" },
-    ]);
-
-    // If one member of A + B is occupied, the combination is not free and A can be offered to the 2-top.
-    const brokenCombo = buildLiveSnapshot(
-      input({
-        tables: [twoTop("A"), twoTop("B", "OCCUPIED")],
-        combinations: [comboAB],
-        waitlist: [called4, waiting2],
-      })
-    );
-    expect(proposeMoves(brokenCombo.state, brokenCombo.at)).toMatchObject([
-      { kind: "waitlist_offer", entryId: "bob", tableId: "A" },
-    ]);
   });
 });

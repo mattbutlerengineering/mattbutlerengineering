@@ -1096,6 +1096,57 @@ describe("waitlistService", () => {
     });
   });
 
+  describe("tablesHeldForCalled (#15719)", () => {
+    const two = { capacity: 2, minCovers: 1, maxCovers: null, isActive: true, status: "AVAILABLE" };
+    const [a, b] = ["a", "b"].map((id) => ({ ...two, id }));
+    const four = { ...two, id: "four", capacity: 4 };
+    const bookedAt = (tableId: string, minutes: number) => ({
+      id: `r-${tableId}`,
+      tableId,
+      status: "CONFIRMED",
+      startTime: new Date(NOW.getTime() + minutes * 60_000),
+      endTime: new Date(NOW.getTime() + (minutes + 90) * 60_000),
+    });
+    const held = async (tables: object[], reservations: object[] = [], partySizes = [4]) => {
+      vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({ settings: null } as never);
+      vi.mocked(prisma.table.findMany).mockResolvedValueOnce(tables as never);
+      vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce(reservations as never);
+      vi.mocked(prisma.tableCombination.findMany).mockResolvedValueOnce([
+        { minSeats: 3, maxSeats: 4, members: [{ tableId: "a" }, { tableId: "b" }] },
+      ] as never);
+      const called = partySizes.map((partySize, i) => ({ id: `called-${i}`, partySize }));
+      return waitlistService.tablesHeldForCalled("venue-1", called, NOW);
+    };
+
+    it("holds both joined tables for a called party that fits no single one", async () => {
+      expect(await held([a!, b!])).toEqual(["a", "b"]);
+      expect(await held([a!, { ...b!, status: "OCCUPIED" }])).toEqual([]);
+    });
+
+    it("holds the pair while one table is cleared, set, or booked much later", async () => {
+      for (const status of ["DIRTY", "READY"]) {
+        expect(await held([a!, { ...b!, status }])).toEqual(["a", "b"]);
+      }
+      expect(await held([a!, b!], [bookedAt("b", 360)])).toEqual(["a", "b"]);
+      expect(await held([a!, b!], [bookedAt("b", 10)])).toEqual([]);
+    });
+
+    it("leaves the pair alone when a single table will do, even one being cleared", async () => {
+      expect(await held([a!, b!, { ...four, status: "DIRTY" }])).toEqual(["four"]);
+      expect(await held([a!, b!, four], [bookedAt("four", 360)])).toEqual(["four"]);
+    });
+
+    it("gives each called party its own tables, first called first", async () => {
+      expect(await held([a!, b!, four], [], [4, 3])).toEqual(["four", "a", "b"]);
+    });
+
+    it("reads nothing when nobody has been called", async () => {
+      vi.mocked(prisma.table.findMany).mockClear();
+      expect(await waitlistService.tablesHeldForCalled("venue-1", [], NOW)).toEqual([]);
+      expect(prisma.table.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   it("tells a leftover from an earlier service day apart (#14326)", async () => {
     const before = new Date(DAY_START.getTime() - 1);
     expect(await waitlistService.isLeftOver(makeEntry({ createdAt: before }) as never)).toBe(true);
