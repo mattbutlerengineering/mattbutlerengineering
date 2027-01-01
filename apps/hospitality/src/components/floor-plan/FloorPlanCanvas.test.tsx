@@ -456,6 +456,11 @@ describe("FloorPlanCanvas", () => {
       expect(screen.getByText("Main Dining")).not.toBeVisible();
       rerender(<FloorPlanCanvas {...defaultProps} tables={[at(300, 300)]} />);
       expect(screen.getByText("Main Dining")).toBeVisible();
+      // The tabletop starts at y 70, below the label, but the chairs above it reach y 50.
+      rerender(<FloorPlanCanvas {...defaultProps} tables={[at(100, 100)]} />);
+      expect(screen.getByText("Main Dining")).not.toBeVisible();
+      // Out of sight only: a screen reader still hears which plan this is.
+      expect(screen.getByText("Main Dining")).not.toHaveStyle({ visibility: "hidden" });
     });
 
     it("does not show (Active) label when floor plan is not active", () => {

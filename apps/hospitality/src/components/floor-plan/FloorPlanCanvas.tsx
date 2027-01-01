@@ -17,7 +17,9 @@ import {
   CANVAS_WIDTH,
   CANVAS_HEIGHT,
   GRID_SIZE,
+  SEAT_GAP,
   SHAPE_DEFAULTS,
+  seatSize,
   snapToGrid,
   type Point,
   type WallEnd,
@@ -166,13 +168,13 @@ const CANDIDATE_KEYS: Readonly<Record<string, CandidateKeyAction>> = {
   Escape: "cancel",
 };
 
-/** Whether a name overlay of this size, in the top corner, would sit on a table. */
+/** Whether a name overlay of this size, in the top corner, would sit on a table or its chairs. */
 function coversTable(
   size: { readonly width: number; readonly height: number },
   tables: readonly Table[],
   scale: number
 ): boolean {
-  return tables.some(({ shapeMetadata: meta }) => {
+  return tables.some(({ shapeMetadata: meta, capacity }) => {
     const defaults = SHAPE_DEFAULTS[meta?.shape ?? "rectangle"];
     const { left, top, right, bottom } = tableBounds({
       x: meta?.x ?? 100,
@@ -181,11 +183,12 @@ function coversTable(
       height: meta?.height ?? defaults.height,
       rotation: meta?.rotation ?? 0,
     });
+    const chairs = SEAT_GAP + seatSize(capacity).height;
     return (
-      left * scale < NAME_OVERLAY_INSET + size.width &&
-      right * scale > NAME_OVERLAY_INSET &&
-      top * scale < NAME_OVERLAY_INSET + size.height &&
-      bottom * scale > NAME_OVERLAY_INSET
+      (left - chairs) * scale < NAME_OVERLAY_INSET + size.width &&
+      (right + chairs) * scale > NAME_OVERLAY_INSET &&
+      (top - chairs) * scale < NAME_OVERLAY_INSET + size.height &&
+      (bottom + chairs) * scale > NAME_OVERLAY_INSET
     );
   });
 }
@@ -489,7 +492,9 @@ export function FloorPlanCanvas({
             ref={nameOverlayRef}
             className={styles.nameOverlay}
             style={
-              coversTable(nameOverlaySize, tables, scale) ? { visibility: "hidden" } : undefined
+              coversTable(nameOverlaySize, tables, scale)
+                ? { opacity: 0, pointerEvents: "none" }
+                : undefined
             }
           >
             {floorPlan.name}

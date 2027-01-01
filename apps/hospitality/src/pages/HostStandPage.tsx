@@ -670,6 +670,8 @@ export function HostStandPage() {
   const tablesKnown = plans.data !== undefined && tables.data !== undefined;
   const loading = queries.some((q) => q.isLoading && q.data === undefined);
 
+  // On a phone the switch sits beside the list button; the header has it only when there is no list.
+  const showsTableList = onPhone && Boolean(plan) && planTables.length > 0;
   const header = (
     <PageHeader
       title={t("hostStand.title")}
@@ -680,7 +682,7 @@ export function HostStandPage() {
           <Text variant="label" color="primary" data-testid="host-stand-clock">
             {fmt.formatInstant(now, { hour: "numeric", minute: "2-digit" })}
           </Text>
-          {!onPhone && <KeepAwake {...keepAwake} />}
+          {!showsTableList && !(onPhone && loading) && <KeepAwake {...keepAwake} />}
           <Button variant="primary" onClick={() => navigate("/timeline?walkin=true")}>
             {t("timeline.page.walkIn")}
           </Button>
@@ -740,7 +742,7 @@ export function HostStandPage() {
                   formatTableLabel={tableLabel}
                   onSelect={handleSelectSuggestion}
                 />
-                {onPhone && (
+                {showsTableList && (
                   <HostStandTableList
                     tables={planTables}
                     statuses={displayStatuses}

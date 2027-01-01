@@ -378,6 +378,16 @@ describe("HostStandPage", () => {
       vi.unstubAllGlobals();
     });
 
+    it("keeps the keep-awake switch in the header when there is no table list", () => {
+      vi.stubGlobal("navigator", { ...navigator, wakeLock: { request: vi.fn() } });
+      viewport.set("phone");
+      h.tables.mockReturnValue(ok([]));
+      renderPage();
+      expect(screen.queryByRole("button", { name: "Tables as a list" })).toBeNull();
+      expect(screen.getByRole("switch", { name: "Keep screen awake" })).toBeVisible();
+      vi.unstubAllGlobals();
+    });
+
     it("is not offered where the plan is large enough to tap", () => {
       renderPage();
       expect(screen.queryByRole("button", { name: "Tables as a list" })).toBeNull();
