@@ -68,7 +68,7 @@ const hubSurface = (row: 1 | 2 | 3 | 4 | 5, resource: ResourceId): Surface => ({
 const SURFACES: readonly Surface[] = [
   hubSurface(1, "regularHours"),
   hubSurface(2, "seasonalHours"),
-  hubSurface(3, "specialDate"),
+  hubSurface(3, "dateException"),
   hubSurface(4, "closure"),
   hubSurface(5, "bookingRules"),
   {

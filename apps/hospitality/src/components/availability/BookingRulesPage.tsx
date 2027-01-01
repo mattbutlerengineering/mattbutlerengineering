@@ -17,6 +17,7 @@ import { createBookingRulesChatAdapter } from "./booking-rules-chat-adapter.js";
 import {
   invalidBookingRules,
   toBookingRulesForm,
+  UNSET_BOOKING_LENGTH,
   UNSET_LARGEST_PARTY,
   bookingRulesPatch,
   type BookingRulesField,
@@ -34,7 +35,7 @@ export interface BookingRulesPageProps {
 
 /**
  * Availability → Booking rules: how far ahead guests can book, the least notice they must give,
- * and the largest party that can book online. Onboarding asked once; this is where a Manager
+ * the largest party that can book online and how long a booking lasts. Onboarding asked once; this is where a Manager
  * changes them afterwards. An empty field means "not set" and says what then applies.
  *
  * A save offers Undo for 10 seconds (`useBookingRulesUndo`); nothing here reaches History.
@@ -81,7 +82,7 @@ export function BookingRulesPage({ onClose }: BookingRulesPageProps) {
     if (!selectedVenueId || invalid.length > 0 || savingRef.current) return false;
     savingRef.current = true;
     setFailure(null);
-    // The three values this save replaces, which Undo puts back.
+    // The values this save replaces, which Undo puts back.
     const previous = toBookingRulesForm(selectedVenue?.settings);
     try {
       await update.mutateAsync({
@@ -179,6 +180,12 @@ export function BookingRulesPage({ onClose }: BookingRulesPageProps) {
               t("availability.bookingRules.largestParty"),
               t("availability.bookingRules.partyDefault", { count: UNSET_LARGEST_PARTY }),
               t("availability.bookingRules.largestPartyHint")
+            )}
+            {field(
+              "bookingLength",
+              t("availability.bookingRules.bookingLength"),
+              String(UNSET_BOOKING_LENGTH),
+              t("availability.bookingRules.bookingLengthHint")
             )}
             {field(
               "pacingCovers",

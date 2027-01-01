@@ -33,11 +33,6 @@ html:has([data-guest-surface]) #root {
   overflow: visible;
 }
 
-/* Guests read on phones: the smallest step (~11px) comes up to the 12px floor on their pages. */
-html:has([data-guest-surface]) {
-  --rialto-text-xs: 0.75rem;
-}
-
 body {
   font-family: var(
     --rialto-font-sans,

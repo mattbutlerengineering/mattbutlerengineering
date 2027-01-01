@@ -2,8 +2,15 @@
 
 .root {
   position: relative;
-  padding: var(--rialto-space-sm);
-  border-block-end: 1px solid var(--rialto-border);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  block-size: var(--hospitality-chrome-row, auto);
+  flex-shrink: 0;
+  padding-block: var(--rialto-space-xs);
+  padding-inline: var(--rialto-space-sm);
+  border-block-end: 1px solid var(--rialto-border-subtle);
 }
 
 /* ── Trigger button ──────────────────────────── */
@@ -70,7 +77,7 @@
   inset-block-start: calc(100% - var(--rialto-space-xs));
   z-index: var(--rialto-z-dropdown);
   background: var(--rialto-surface-elevated);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   box-shadow: var(--rialto-shadow-md);
   overflow: hidden;
@@ -107,12 +114,13 @@
 }
 
 .optionSelected {
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
   font-weight: var(--rialto-weight-medium);
 }
 
 .checkmark {
   flex-shrink: 0;
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- a check mark, not text */
   color: var(--rialto-accent);
 }
 
@@ -120,7 +128,7 @@
 
 .divider {
   height: 1px;
-  background: var(--rialto-border);
+  background: var(--rialto-border-subtle);
   margin-block: var(--rialto-space-2xs);
 }
 

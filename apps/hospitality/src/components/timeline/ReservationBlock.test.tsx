@@ -33,10 +33,17 @@ function makeReservation(overrides: Partial<Reservation> = {}): Reservation {
 const defaultStyle = { left: 100, width: 200 };
 
 describe("ReservationBlock", () => {
-  it("renders guest name and party size", () => {
+  it("renders guest name and labelled party size", () => {
     render(<ReservationBlock reservation={makeReservation()} style={defaultStyle} />);
     expect(screen.getByText("Jane Doe")).toBeDefined();
-    expect(screen.getByText(/4/)).toBeDefined();
+    expect(screen.getByText(/4 guests · /)).toBeDefined();
+  });
+
+  it("uses singular guest wording for a party of one", () => {
+    render(
+      <ReservationBlock reservation={makeReservation({ partySize: 1 })} style={defaultStyle} />
+    );
+    expect(screen.getByText(/1 guest · /)).toBeDefined();
   });
 
   it("tags an override booking and speaks its reason", () => {
@@ -71,6 +78,7 @@ describe("ReservationBlock", () => {
     ["PENDING", "Pending"],
     ["NO_SHOW", "No Show"],
     ["CANCELLED", "Cancelled"],
+    ["COMPLETED", "Completed"],
   ] as const)("shows a visible %s word so status is not colour-only", (status, word) => {
     render(<ReservationBlock reservation={makeReservation({ status })} style={defaultStyle} />);
     const cue = screen.getByTestId("reservation-block-status-word");
@@ -78,11 +86,11 @@ describe("ReservationBlock", () => {
     // WCAG 2.5.3: the accessible name opens with what is on screen.
     // ...and says the status once: the visible word, not a trailing repeat.
     expect(screen.getByRole("button").getAttribute("aria-label")).toMatch(
-      new RegExp(`^Jane Doe ${word} 4 · \\d{1,2}:\\d{2} [AP]M, party of 4$`)
+      new RegExp(`^Jane Doe ${word} 4 guests · \\d{1,2}:\\d{2} [AP]M$`)
     );
   });
 
-  it.each(["CONFIRMED", "COMPLETED"] as const)("shows no status word for %s", (status) => {
+  it.each(["CONFIRMED"] as const)("shows no status word for %s", (status) => {
     render(<ReservationBlock reservation={makeReservation({ status })} style={defaultStyle} />);
     expect(screen.queryByTestId("reservation-block-status-word")).toBeNull();
   });
@@ -210,7 +218,7 @@ describe("ReservationBlock", () => {
     const button = screen.getByRole("button");
     const label = button.getAttribute("aria-label") ?? "";
     expect(label).toContain("Jane Doe");
-    expect(label).toContain("party of 4");
+    expect(label).toContain("4 guests");
     expect(label).toContain("confirmed");
   });
 
@@ -340,7 +348,7 @@ describe("ReservationBlock", () => {
         </main>
       );
       expect(screen.getByRole("button")).toHaveAccessibleName(
-        /^Jane Doe 4 · \d{1,2}:\d{2} [AP]M, party of 4, confirmed$/
+        /^Jane Doe 4 guests · \d{1,2}:\d{2} [AP]M, confirmed$/
       );
     });
 
@@ -351,7 +359,7 @@ describe("ReservationBlock", () => {
           style={defaultStyle}
         />
       );
-      expect(screen.getByRole("button").textContent).toMatch(/Pending 4 · /);
+      expect(screen.getByRole("button").textContent).toMatch(/Pending 4 guests · /);
     });
 
     it("keeps the visit ordinal, RSVP chip and Override tag in on-screen order", () => {
@@ -369,7 +377,7 @@ describe("ReservationBlock", () => {
         </main>
       );
       expect(screen.getByRole("button")).toHaveAccessibleName(
-        /^Jane Doe 4 · \d{1,2}:\d{2} [AP]M · 3rd visit 3 of 4 in Override, party of 4, confirmed, .*Override: Regulars, kitchen agreed$/
+        /^Jane Doe 4 guests · \d{1,2}:\d{2} [AP]M · 3rd visit 3 of 4 in Override, confirmed, .*Override: Regulars, kitchen agreed$/
       );
     });
   });

@@ -96,11 +96,8 @@ function AddGuestDialog({
   onSubmit,
 }: AddGuestDialogProps) {
   const { t } = useTranslation();
-  const { fields, setField, isPending, error, fieldErrors, reset, handleSubmit } = useFormState(
-    ADD_GUEST_INITIAL,
-    onSubmit,
-    AddGuestFormSchema
-  );
+  const { fields, setField, isPending, error, fieldErrors, isDirty, reset, handleSubmit } =
+    useFormState(ADD_GUEST_INITIAL, onSubmit, AddGuestFormSchema);
 
   const handleClose = () => {
     if (isPending) return;
@@ -112,6 +109,7 @@ function AddGuestDialog({
     <Dialog
       open={open}
       onClose={handleClose}
+      hasUnsavedChanges={isDirty && !isPending}
       title={t("guests.addDialog.title")}
       footer={
         <Stack direction="row" gap="sm" justify="end">
@@ -122,8 +120,10 @@ function AddGuestDialog({
             variant="primary"
             onClick={handleSubmit}
             disabled={isPending || fields.name.trim().length === 0}
+            isLoading={isPending}
+            loadingText={t("guests.addDialog.adding")}
           >
-            {isPending ? t("guests.addDialog.adding") : t("guests.addDialog.submit")}
+            {t("guests.addDialog.submit")}
           </Button>
         </Stack>
       }

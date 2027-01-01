@@ -3,7 +3,7 @@ import type { TFunction } from "i18next";
 import type { Reservation, Table } from "@mbe/types";
 import { RESERVATION_STATUS_KEYS } from "./status-keys.js";
 import { UNLESS_COVERED, useFocusAfter } from "../../hooks/useFocusAfter.js";
-import { describeApiError, type ApiErrorDescription } from "../../lib/describe-api-error.js";
+import { describeBookingError, type ApiErrorDescription } from "../../lib/describe-api-error.js";
 import { SEATED_EARLY_WINDOW_MS } from "../../utils/seated.js";
 import { isSeatableStatus } from "../../utils/seating.js";
 
@@ -122,7 +122,7 @@ export function useSeatFlights(currentId: string | null): SeatFlights {
     try {
       await send();
     } catch (err) {
-      if (currentRef.current === id) setFailed({ id, description: describeApiError(err) });
+      if (currentRef.current === id) setFailed({ id, description: describeBookingError(err) });
     } finally {
       inFlightRef.current = inFlightRef.current.filter((other) => other !== id);
       setSeatingIds(inFlightRef.current);

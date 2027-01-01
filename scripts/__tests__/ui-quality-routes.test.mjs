@@ -57,7 +57,7 @@ describe("hospitality adapter", () => {
     expect(byRoute["night"].auth).toBe("auth0");
   });
 
-  it("reads the children of `availability`: the hub at its index, booking rules and History over it, today's page at `calendar`, regular hours", () => {
+  it("reads the children of `availability`: the hub at its index, booking rules beside it, today's page at `calendar`, regular hours", () => {
     expect(byRoute["availability"].kind).toBe("page");
     expect(byRoute["availability"].source_files).toEqual([
       "apps/hospitality/src/pages/AvailabilityHubPage.tsx",
@@ -69,12 +69,8 @@ describe("hospitality adapter", () => {
       "apps/hospitality/src/components/availability/BookingRulesRoute.tsx",
       "apps/hospitality/src/main.tsx",
     ]);
-    // History is a page of its own (#9944 S5b), not a drawer over the hub.
-    expect(byRoute["availability/history"].kind).toBe("page");
-    expect(byRoute["availability/history"].source_files).toEqual([
-      "apps/hospitality/src/components/availability/AvailabilityHistoryRoute.tsx",
-      "apps/hospitality/src/main.tsx",
-    ]);
+    // History is a filter of Activity now, so its address only redirects (#15351).
+    expect(byRoute["availability/history"].kind).toBe("redirect");
     expect(byRoute["availability/calendar"].kind).toBe("page");
     expect(byRoute["availability/calendar"].source_files).toEqual([
       "apps/hospitality/src/pages/AvailabilityPage.tsx",
@@ -125,7 +121,7 @@ describe("hospitality adapter", () => {
     expect(byRoute["*"].kind).toBe("not-found");
     expect(byRoute["timeline"].kind).toBe("page");
     // 44 after adding group command center (#13700), public feedback/:token (#13684), book/:venueSlug/checkout (#13694), and activity (#13898).
-    expect(rows.filter((r) => r.kind === "page")).toHaveLength(44);
+    expect(rows.filter((r) => r.kind === "page")).toHaveLength(39);
     // /setup/hours moved to the Availability page (#7513); the old path stays as a <Navigate>.
     expect(byRoute["setup/hours"].kind).toBe("redirect");
     // /setup moved to the Availability map (#8864), then the hub (#10032); it stays a redirect.

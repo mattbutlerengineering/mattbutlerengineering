@@ -14,6 +14,20 @@ describe("openWindowsOf", () => {
     expect(openWindowsOf([DINNER, LUNCH], [])).toEqual([{ from: 660, to: 1380 }]);
   });
 
+  it("leaves the time between two services closed when asked to split", () => {
+    expect(openWindowsOf([DINNER, LUNCH], [], { splitBetweenServices: true })).toEqual([
+      { from: 660, to: 900 },
+      { from: 1020, to: 1380 },
+    ]);
+  });
+
+  it("joins services that overlap or touch when asked to split", () => {
+    const services = [service("a", 660, 900), service("b", 840, 1020), service("c", 1020, 1200)];
+    expect(openWindowsOf(services, [], { splitBetweenServices: true })).toEqual([
+      { from: 660, to: 1200 },
+    ]);
+  });
+
   it("takes a venue closure out", () => {
     const early = { targetKind: "venue" as const, from: 1200, to: 1440 };
     expect(openWindowsOf([DINNER], [early])).toEqual([{ from: 1020, to: 1200 }]);

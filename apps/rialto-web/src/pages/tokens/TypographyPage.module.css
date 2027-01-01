@@ -12,7 +12,7 @@
   flex-direction: column;
   gap: var(--rialto-space-xs);
   padding-block: var(--rialto-space-md);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   min-width: 0;
 }
 

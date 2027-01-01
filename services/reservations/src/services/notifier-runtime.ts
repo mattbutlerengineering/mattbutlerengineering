@@ -1,6 +1,12 @@
 import { serviceLog } from "./service-log.js";
 
-import type { JobScheduler, JobType, JobPayloadMap, ScheduleOptions } from "../jobs/index.js";
+import type {
+  CancelOptions,
+  JobScheduler,
+  JobType,
+  JobPayloadMap,
+  ScheduleOptions,
+} from "../jobs/index.js";
 import type { SmsPort } from "../notifications/index.js";
 import { createSmsSender } from "./sms-sender.js";
 
@@ -12,7 +18,10 @@ import { createSmsSender } from "./sms-sender.js";
  * re-declaring a narrower, untyped `{ schedule(jobType: string, payload: unknown) }`
  * and casting back to the typed shape at the call site.
  */
-export type NotifierScheduler = Pick<JobScheduler, "schedule" | "cancel" | "requeue">;
+export type NotifierScheduler = Pick<
+  JobScheduler,
+  "schedule" | "cancel" | "requeue" | "replaceIfPresent"
+>;
 
 /**
  * Thrown by the runtime scheduler when no job queue is configured (production
@@ -116,8 +125,16 @@ export function createNotifierRuntime(): NotifierRuntime {
     ): Promise<string> {
       return (await connect()).schedule(jobType, payload, delayMs, jobId, ...options);
     },
-    async cancel(jobId: string): Promise<boolean> {
-      return (await connect()).cancel(jobId);
+    async cancel(jobId: string, ...options: [CancelOptions?]): Promise<boolean> {
+      return (await connect()).cancel(jobId, ...options);
+    },
+    async replaceIfPresent<T extends JobType>(
+      jobType: T,
+      payload: JobPayloadMap[T],
+      delayMs: number,
+      jobId: string
+    ): Promise<boolean> {
+      return (await connect()).replaceIfPresent(jobType, payload, delayMs, jobId);
     },
     async requeue<T extends JobType>(jobType: T, payload: JobPayloadMap[T], jobId: string) {
       return (await connect()).requeue(jobType, payload, jobId);

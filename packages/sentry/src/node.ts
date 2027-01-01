@@ -3,7 +3,7 @@ import fp from "fastify-plugin";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { pathOnly, redactSignal } from "./redact.js";
 import { resolveConfig } from "./config.js";
-import { exemptHeartbeatFromDedupe } from "./heartbeat-dedupe.js";
+import { exemptHeartbeatFromDedupe, HEARTBEAT_REQUEST_ID_PREFIX } from "./heartbeat-dedupe.js";
 
 /**
  * Minimal user shape expected by Sentry context.
@@ -50,6 +50,12 @@ interface SentryReplyMeta {
 export function initSentry(options: InitOptions): void {
   const config = resolveConfig(process.env.SENTRY_DSN);
   if (!config.enabled) {
+    return;
+  }
+
+  // A local dev server must not report: matches the browser guard in
+  // react.ts (#15440), which this entry point lacked.
+  if (config.environment === "development") {
     return;
   }
 
@@ -130,6 +136,37 @@ function setSentryContext(scope: Sentry.Scope, request: FastifyRequest): void {
   if (user?.id) {
     scope.setUser({ id: user.id, email: user.email });
   }
+}
+
+/**
+ * Captures a status-only event. `captureMessage` attaches a synthetic stack of
+ * the onResponse hook, so without a fingerprint Sentry groups every status and
+ * route into one issue (#15438). The route pattern keeps ids out of the key.
+ */
+function captureHttpStatus(
+  request: FastifyRequest,
+  status: number,
+  level: "error" | "warning"
+): void {
+  // The daily heartbeat gets its own issue, and triage recognizes it by the
+  // marker in the title (scripts/sentry-triage-heartbeat.mjs).
+  const heartbeat = String(request.id).startsWith(HEARTBEAT_REQUEST_ID_PREFIX)
+    ? [HEARTBEAT_REQUEST_ID_PREFIX]
+    : [];
+  const message = `HTTP ${status}: ${request.method} ${pathOnly(request.url)}`;
+
+  Sentry.withScope((scope) => {
+    setSentryContext(scope, request);
+    scope.setLevel(level);
+    scope.setFingerprint([
+      "http-response",
+      String(status),
+      request.method,
+      request.routeOptions?.url ?? "unmatched",
+      ...heartbeat,
+    ]);
+    Sentry.captureMessage([message, ...heartbeat.map((marker) => `(${marker})`)].join(" "));
+  });
 }
 
 /**
@@ -226,18 +263,10 @@ export const sentryFastifyPlugin = fp(
 
       if (status >= 500 && !(reply as unknown as SentryReplyMeta).__sentryErrorCaptured) {
         // Only capture 5xx if not already captured by the error handler
-        Sentry.withScope((scope) => {
-          setSentryContext(scope, request);
-          scope.setLevel("error");
-          Sentry.captureMessage(`HTTP ${status}: ${request.method} ${path}`);
-        });
+        captureHttpStatus(request, status, "error");
       } else if (status >= 400 && status < 500 && NOTABLE_4XX.has(status)) {
         // Only capture notable 4xx — skip expected client errors (400, 401, 403, 404)
-        Sentry.withScope((scope) => {
-          setSentryContext(scope, request);
-          scope.setLevel("warning");
-          Sentry.captureMessage(`HTTP ${status}: ${request.method} ${path}`);
-        });
+        captureHttpStatus(request, status, "warning");
       }
     });
   },

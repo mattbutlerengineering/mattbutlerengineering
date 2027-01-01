@@ -14,7 +14,10 @@
     inset 0 0 1px var(--rialto-border-strong),
     0 0 6px currentColor;
 
-  transition: all var(--rialto-duration-fast) var(--rialto-ease-precision);
+  transition:
+    background-color var(--rialto-duration-fast) var(--rialto-ease-precision),
+    color var(--rialto-duration-fast) var(--rialto-ease-precision),
+    box-shadow var(--rialto-duration-fast) var(--rialto-ease-precision);
   color: transparent; /* Default: no glow */
 }
 
@@ -58,6 +61,7 @@
 
 .accent {
   background: var(--rialto-accent);
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- the lamp glow, not text */
   color: var(--rialto-accent);
 }
 
@@ -77,7 +81,7 @@
 /* ── Breathing Animation ─────────────────────── */
 @media (prefers-reduced-motion: no-preference) {
   .pulse:not(.off) {
-    animation: rialto-led-breathe 3.4s ease-in-out infinite;
+    animation: rialto-led-breathe calc(var(--rialto-duration-ambient) / 2) ease-in-out infinite;
   }
 }
 

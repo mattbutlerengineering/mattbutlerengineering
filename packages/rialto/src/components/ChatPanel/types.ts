@@ -233,39 +233,3 @@ export interface SentState {
   proposal: "pending" | "unconfirmed" | null;
   saved: boolean;
 }
-
-/** What a teammate/manager receives when staff hand a conversation off. Never holds transcript text. */
-export interface HandoffRequest {
-  reason: string;
-  /** AI summary, written by the host. */
-  summary: string;
-  suggestedNextStep: string;
-  /** Chosen recipient id when a recipient list was offered (#12606). */
-  recipientId?: string;
-  /** Chosen recipient display label (#12606). */
-  recipientLabel?: string;
-  /** Optional shift note entered by staff before confirming (#12606). */
-  note?: string;
-  /** Pending actions attached to the handoff (#12606). */
-  pendingActions?: readonly string[];
-}
-
-/** A selectable teammate or shift queue for handoff (#12606). */
-export interface HandoffRecipient {
-  id: string;
-  label: string;
-}
-
-/** The handoff the host offers: what the manager gets, plus how to name and reach them. */
-export interface HandoffDraft extends HandoffRequest {
-  /** Who is waited on, e.g. "Sam". Defaults to "a manager". */
-  manager?: string;
-  /** Same-origin relative path or https URL to the transcript; anything else shows no link. */
-  transcriptHref?: string;
-  /** Optional teammate / shift queue choices (#12606). */
-  recipients?: readonly HandoffRecipient[];
-  /** Preselected recipient id when `recipients` is provided (#12606). */
-  defaultRecipientId?: string;
-  /** Shows an editable shift note field before confirming (#12606). */
-  editableNote?: boolean;
-}

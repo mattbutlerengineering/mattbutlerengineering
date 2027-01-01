@@ -47,10 +47,9 @@
   position: relative;
   padding-block: var(--neon-pad-b);
   padding-inline: var(--neon-pad-i);
-  border: 1px solid var(--rialto-border);
+  /* Flat on purpose: a border and a pressed shadow make the plate read as a button. */
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface-recessed);
-  box-shadow: var(--rialto-shadow-pressed);
 }
 
 /* Backboard wash — light spilling from a lit tube onto its plate. */

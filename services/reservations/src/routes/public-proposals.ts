@@ -40,6 +40,7 @@ export const publicProposalRoutes: FastifyPluginAsync = async (fastify) => {
           pricePerHeadCents: v.pricePerHeadCents,
           minimumSpendCents: v.minimumSpendCents,
           depositCents: v.depositCents,
+          cancellation: v.cancellation,
           arrangement: { tableIds: v.arrangement.tableIds },
           floorPlan: v.floorPlan
             ? { id: v.floorPlan.id, name: v.floorPlan.name, layoutJson: v.floorPlan.layoutJson }

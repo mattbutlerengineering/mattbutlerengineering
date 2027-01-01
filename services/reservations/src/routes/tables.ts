@@ -4,6 +4,7 @@ import { requireAuth, requireVenueAccess } from "@mbe/auth/fastify";
 import { registerEndpoint } from "@mbe/service-bootstrap";
 import { parsePaginationQuery } from "@mbe/database";
 import { TableTransitionError, TableConcurrentUpdateError } from "../services/table.js";
+import { stepBackOffer, stepTableBack } from "../services/table-step-back.js";
 import type { StaffRefusalCode } from "../services/booking-refusal.js";
 import { staffActor } from "../services/reservation-events.js";
 import { bodyVenueId, inNamedVenueContext, queryVenueId } from "./named-venue.js";
@@ -224,7 +225,18 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
     preValidation: requireAuth,
     handler: venueScoped(tableVenue, async (request) => {
       try {
-        const { status, reservationId } = request.body;
+        const { status, reservationId, stepBack: isStepBack } = request.body;
+        if (isStepBack) {
+          const putBack = await stepTableBack(
+            request.params.id,
+            status,
+            request.user?.id,
+            request.actedVia
+          );
+          if (!putBack) throw tableNotFound();
+          fastify.reservationEvents.emitTableUpdated(putBack);
+          return { data: putBack };
+        }
         const table = await tableService.updateStatus(
           request.params.id,
           status,
@@ -242,7 +254,8 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
                 staffActor(request.user?.id, request.actedVia)
               )
             : null;
-        return { data: table, ...(undo && { undo }) };
+        const stepBack = undo ? null : await stepBackOffer(request.params.id);
+        return { data: table, ...(undo && { undo }), ...(stepBack && { stepBack }) };
       } catch (err) {
         if (err instanceof TableTransitionError || err instanceof TableConcurrentUpdateError) {
           const code: StaffRefusalCode = "table-changed";

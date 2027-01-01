@@ -1,3 +1,4 @@
+import { langfuseBaseUrl } from "../lib/langfuse-base-url.js";
 import type { GenStreamEvent } from "./gen-runner.js";
 
 /**
@@ -36,10 +37,7 @@ export function createTurnScorer(): TurnScorer {
       const publicKey = process.env.LANGFUSE_PUBLIC_KEY;
       const secretKey = process.env.LANGFUSE_SECRET_KEY;
       if (!publicKey || !secretKey || !traceId || names.size === 0) return;
-      const base = (process.env.LANGFUSE_BASEURL ?? "https://cloud.langfuse.com").replace(
-        /\/$/,
-        ""
-      );
+      const base = langfuseBaseUrl();
       const authorization = `Basic ${Buffer.from(`${publicKey}:${secretKey}`).toString("base64")}`;
       await Promise.all(
         [...names].map(async (name) => {

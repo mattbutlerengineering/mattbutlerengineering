@@ -170,7 +170,12 @@ export function App() {
   // `navSky`. `display: contents` keeps the nav sticky against the layout.
   const nav = (
     <div className={styles.navSky} data-nav-sky data-theme={navSky ?? undefined}>
-      <AppNav host={currentHostConfig()} theme={resolved} onThemeToggle={handleThemeToggle} />
+      <AppNav
+        host={currentHostConfig()}
+        signedIn={gate.phase === "ready"}
+        theme={resolved}
+        onThemeToggle={handleThemeToggle}
+      />
     </div>
   );
 
@@ -205,7 +210,8 @@ export function App() {
       <Suspense fallback={null}>
         <ThemeServerSync />
       </Suspense>
-      {nav}
+      {/* Setup has no side nav, so it keeps the bar. Everywhere else the side nav has it (ADR-101). */}
+      {pathname.startsWith("/onboarding") && nav}
       <Suspense fallback={<LoadingPage />}>
         <Outlet />
       </Suspense>

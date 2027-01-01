@@ -10,11 +10,11 @@ WORKDIR /app
 # Standalone turbo, pinned to root devDependencies.turbo. The checksums are the
 # release's published SHA256SUMS values; bump all three together.
 # Plain wget + sha256sum (not `ADD --checksum`) keeps this portable across builders.
-ARG TURBO_VERSION=2.11.17
+ARG TURBO_VERSION=2.11.18
 RUN set -eu; \
     case "$(uname -m)" in \
-      x86_64) arch=x86_64; sum=d2697a6ef5786ed504a062d88f50f64c3b53e700b4fe11319ce10d30fc682899 ;; \
-      aarch64) arch=aarch64; sum=606b5ae64c2ea41c1eec18135a773693ee111c3d428ed94532936a5eb31bd5a5 ;; \
+      x86_64) arch=x86_64; sum=71c2c18efd7bfff0aba313ad0a906e2e743406268e0874f405e455ca6523a281 ;; \
+      aarch64) arch=aarch64; sum=31dfda2f1992fa2bc3e848516748b88727d3d032affcf5fadd71e51475b85380 ;; \
       *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
     esac; \
     wget -q -O /tmp/turbo.tar.gz "https://github.com/vercel/turborepo/releases/download/v${TURBO_VERSION}/turbo-${TURBO_VERSION}-${arch}-unknown-linux-musl.tar.gz"; \

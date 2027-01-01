@@ -11,7 +11,7 @@
   cursor: pointer;
   transition: box-shadow var(--rialto-duration-standard) ease;
   border-top: none;
-  border-right: none;
+  border-inline-end: none;
   border-bottom: none;
   /* The on-surface text token, never a status tint (#10036): tinted text on its own tinted
      background read 2.1-4.2:1. The status signal lives in the border and the background. */
@@ -82,15 +82,15 @@
   letter-spacing: var(--rialto-tracking-wide);
 }
 
-/* Status-specific colors */
+/* Status tones: the same as STATUS_BADGE_VARIANT, pinned by status-tone.test.ts (ADR-092). */
 .statusPending {
   background: var(--rialto-warning-muted);
   border-inline-start-color: var(--rialto-warning);
 }
 
 .statusConfirmed {
-  background: color-mix(in srgb, var(--rialto-accent) 15%, transparent);
-  border-inline-start-color: var(--rialto-accent);
+  background: var(--rialto-success-muted);
+  border-inline-start-color: var(--rialto-success);
 }
 
 .statusCancelled {
@@ -100,8 +100,8 @@
 }
 
 .statusCompleted {
-  background: var(--rialto-success-muted);
-  border-inline-start-color: var(--rialto-success);
+  background: var(--rialto-surface-recessed);
+  border-inline-start-color: var(--rialto-border-strong);
 }
 
 .statusNoShow {

@@ -24,6 +24,7 @@ import { useRefreshAvailability } from "../../hooks/useRefreshAvailability.js";
 import { useVenueFormat, type VenueFormat } from "../../hooks/useVenueFormat.js";
 import { WEEK_STARTS_ON } from "./calendar-dates.js";
 import { settleFocusAfterSave } from "./CloseDialog.js";
+import { useUnsavedChanges } from "../../hooks/useUnsavedChanges.js";
 import styles from "./CloseDialog.module.css";
 import { onlinePausesOn } from "./close-draft.js";
 import { DiscardChangesDialog } from "./DiscardChangesDialog.js";
@@ -236,11 +237,14 @@ export function PauseOnlineDialog(props: PauseOnlineDialogProps) {
     else attempts.finish();
   };
 
+  const hasUnsavedChanges = useUnsavedChanges(draft);
+
   return (
     <>
       <Dialog
         open
         onClose={leave}
+        hasUnsavedChanges={hasUnsavedChanges && !pending && !savedEarlier}
         title={t("availabilityHub.pause.title")}
         footer={
           <div className={styles.footer}>
@@ -251,7 +255,7 @@ export function PauseOnlineDialog(props: PauseOnlineDialogProps) {
             ) : (
               <>
                 <Button variant="secondary" disabled={pending} onClick={leave}>
-                  {t("availability.close.cancel")}
+                  {t("availabilityHub.pause.cancel")}
                 </Button>
                 <Button
                   variant="primary"

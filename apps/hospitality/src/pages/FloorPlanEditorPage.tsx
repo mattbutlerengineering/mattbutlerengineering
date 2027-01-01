@@ -437,12 +437,10 @@ function LiveFloorPlanEditorPage() {
               variant="primary"
               onClick={handleSave}
               disabled={!hasChanges || isSaving || layoutMutation.isPending}
+              isLoading={isSaving}
+              loadingText={t("floorPlan.editor.saving")}
             >
-              {isSaving
-                ? t("floorPlan.editor.saving")
-                : hasChanges
-                  ? t("floorPlan.editor.saveChanges")
-                  : t("floorPlan.editor.saved")}
+              {hasChanges ? t("floorPlan.editor.saveChanges") : t("floorPlan.editor.saved")}
             </Button>
           </div>
         }

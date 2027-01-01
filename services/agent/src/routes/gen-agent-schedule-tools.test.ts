@@ -259,7 +259,15 @@ describe("schedule chat tools (ADR-041 V2)", () => {
         to: "2026-11-30",
       });
 
-      expect(api.availability.createClosureV2).toHaveBeenCalledTimes(1);
+      expect(api.availability.createClosureV2).toHaveBeenCalledWith(
+        "v1",
+        expect.objectContaining({
+          target: expect.objectContaining({
+            block: expect.objectContaining({ startsOn: "2026-10-29", repeatWeekdays: [4] }),
+          }),
+        }),
+        expect.any(String)
+      );
     });
 
     it("rejects an unknown service and an unknown weekday", async () => {

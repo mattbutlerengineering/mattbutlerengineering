@@ -15,7 +15,8 @@ const abs = (rel) => resolve(ROOT, rel);
 
 const TS_GLOB = "**/*.{ts,tsx}";
 const MJS_GLOB = "**/*.mjs";
-const OTHER_GLOB = Object.keys(config).find((k) => k !== TS_GLOB && k !== MJS_GLOB);
+const CSS_GLOB = "**/*.css";
+const OTHER_GLOB = Object.keys(config).find((k) => ![TS_GLOB, MJS_GLOB, CSS_GLOB].includes(k));
 
 /** The commands lint-staged would run for one staged path. */
 const commandsFor = (glob, files) => config[glob](files.map(abs));
@@ -174,5 +175,22 @@ describe("lint-staged routes staged .mjs through ESLint (scripts/ lint gate)", (
     // ESLint 10's `ignores` array does not apply to explicitly-passed paths,
     // so generated files must be filtered before the command is built.
     expect(commandsFor(MJS_GLOB, ["services/users/src/generated/helper.mjs"])).toEqual([]);
+  });
+});
+
+describe("lint-staged holds staged stylesheets to stylelint.config.js (ADR-090)", () => {
+  it("lints a source stylesheet, then formats it", () => {
+    const text = joined(CSS_GLOB, ["apps/marketing/src/global.css"]);
+    expect(text).toContain("stylelint --allow-empty-input");
+    expect(text.indexOf("stylelint")).toBeLessThan(text.indexOf("prettier"));
+  });
+
+  it("only formats a stylesheet outside a package's src", () => {
+    const commands = commandsFor(CSS_GLOB, ["apps/marketing/e2e/noise-floor-perturbation.css"]);
+    expect(commands.map((command) => command.split(" ")[0])).toEqual(["prettier"]);
+  });
+
+  it("leaves css to that glob alone, so two writers never race", () => {
+    expect(OTHER_GLOB).not.toMatch(/[{,]css[,}]/);
   });
 });

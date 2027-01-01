@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect, useId, useMemo, useRef } from "react"
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, Input, Select, Stack, Text } from "@mattbutlerengineering/rialto";
-import { suggestTables, turnMinutesAtV2 } from "@mbe/availability";
+import { suggestTables } from "@mbe/availability";
 import { isValidGuestPhone, partyFitsTable } from "@mbe/types";
 import type {
   CreateReservationRequest,
@@ -13,7 +13,7 @@ import type {
   SeatingPreference,
   Table,
 } from "@mbe/types";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { describeBookingError } from "../../lib/describe-api-error.js";
 import { isValidGuestEmail } from "../booking-widget/guest-email.js";
 import { useStatusMessage } from "../../hooks/useStatusMessage.js";
 import { LiveStatus } from "../LiveStatus.js";
@@ -27,6 +27,7 @@ import { isOtherPartySizeInvalid, parseOtherPartySize } from "../../utils/party-
 import { useStaffBookingCheck } from "../../hooks/useStaffBookingCheck.js";
 import { useOpenTimes } from "../../hooks/useOpenTimes.js";
 import { useStaffTonight } from "../../hooks/useStaffTonight.js";
+import { stayMinutesAt } from "../../utils/stay-minutes.js";
 import { closedTableIdsAt } from "../../utils/tonight-blocks.js";
 import { useOptionalVenue } from "../../contexts/venue-context-object.js";
 import { useApiClient } from "../../hooks/useApiClient.js";
@@ -41,6 +42,7 @@ import { OpenTimesStrip } from "./OpenTimesStrip.js";
 import { StaffCheckNotice } from "./StaffCheckNotice.js";
 import { TableSuggestionList } from "../seating/TableSuggestionList.js";
 import { toSuggestBookings } from "../seating/suggestion-reason.js";
+import { useUnsavedChanges } from "../../hooks/useUnsavedChanges.js";
 import styles from "./NewReservationDialog.module.css";
 
 interface NewReservationDialogProps {
@@ -72,9 +74,6 @@ interface GuestLink {
   snapshot: PrefillSnapshot;
 }
 
-/** How long a party stays until the venue's own turn times have loaded. */
-const DEFAULT_DURATION_MINUTES = 90;
-
 const NO_BLOCKED: ReadonlySet<string> = new Set();
 
 function findBestTable(tables: Table[], partySize: number): string {
@@ -100,7 +99,12 @@ export function NewReservationDialog({
   const [chatGuestCache] = useState(() => new Map<string, Guest>());
   const [partySize, setPartySize] = useState(2);
   const [otherPartySize, setOtherPartySize] = useState("");
-  const [tableId, setTableId] = useState<string>(() => findBestTable(tables, 2));
+  // `byHost` tells a pick from the dialog's own choice.
+  const [{ id: tableId, byHost: tablePicked }, setChosenTable] = useState(() => ({
+    id: findBestTable(tables, 2),
+    byHost: false,
+  }));
+  const setTableId = useCallback((id: string) => setChosenTable({ id, byHost: true }), []);
   const [occasion, setOccasion] = useState<Occasion>("none");
   const [seatingPreference, setSeatingPreference] = useState<SeatingPreference>("no_preference");
   const [isLoading, setIsLoading] = useState(false);
@@ -162,23 +166,18 @@ export function NewReservationDialog({
   // `date` is the service day, so an after-midnight time sits on the next calendar date.
   // It lasts as long as an online booking would: the turn times of its service (#14816).
   const { bookingWindow, stayMinutes } = useMemo(() => {
-    const unknown = { bookingWindow: null, stayMinutes: DEFAULT_DURATION_MINUTES };
+    const rules = { config: tonight.config, settings: venueSettings, timeZone };
+    const unknown = { bookingWindow: null, stayMinutes: stayMinutesAt(rules, openedAt, partySize) };
     if (!date || !startTime) return unknown;
     const start = serviceDayStartInstant(tonight.config, timeZone, date, startTime);
     if (Number.isNaN(start.getTime())) return unknown;
-    const stayMinutes = tonight.config
-      ? turnMinutesAtV2(
-          { timezone: timeZone, config: tonight.config, settings: venueSettings },
-          start,
-          partySize
-        )
-      : DEFAULT_DURATION_MINUTES;
+    const stayMinutes = stayMinutesAt(rules, start, partySize);
     const end = new Date(start.getTime() + stayMinutes * 60_000);
     return {
       bookingWindow: { start: start.toISOString(), end: end.toISOString() },
       stayMinutes,
     };
-  }, [date, startTime, timeZone, tonight.config, venueSettings, partySize]);
+  }, [date, startTime, timeZone, tonight.config, venueSettings, partySize, openedAt]);
 
   const handlePick = (guest: Guest) => {
     setValue("guestName", guest.name);
@@ -294,7 +293,7 @@ export function NewReservationDialog({
   const handlePartySizeChange = useCallback(
     (size: number) => {
       setPartySize(size);
-      setTableId(findBestTable(tables, size));
+      setChosenTable({ id: findBestTable(tables, size), byHost: false });
     },
     [tables]
   );
@@ -390,7 +389,7 @@ export function NewReservationDialog({
         ...(needsOverride ? { override: { reason: trimmedReason } } : {}),
       });
     } catch (err) {
-      setError(describeApiError(err).detail);
+      setError(describeBookingError(err).detail);
       setIsLoading(false);
     } finally {
       submittingRef.current = false;
@@ -425,10 +424,26 @@ export function NewReservationDialog({
     </Button>
   );
 
+  const hasUnsavedChanges = useUnsavedChanges({
+    guestName,
+    guestEmailValue,
+    guestPhoneValue,
+    startTime,
+    table: tablePicked ? tableId : undefined,
+    // The date moves by itself once the service day is known.
+    date: dirtyFields.date ? date : undefined,
+    partySize,
+    otherPartySize,
+    occasion,
+    seatingPreference,
+    overrideReason,
+  });
+
   return (
     <Dialog
       open
       onClose={dismiss}
+      hasUnsavedChanges={hasUnsavedChanges && !isLoading}
       title={t("newReservation.title")}
       footer={
         <>

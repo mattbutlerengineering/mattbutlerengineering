@@ -79,6 +79,22 @@ export function effectiveDepositPolicy({
 }
 
 /**
+ * The config restated with what the opened intent actually authorizes. Whether
+ * the base deposit applies depends on the guest record, so only the server knows
+ * the amount (#15456). Unchanged until an intent exists, or when they agree.
+ */
+export function withChargedAmount(
+  config: EffectiveDepositPolicy | null,
+  partySize: number,
+  chargedCents: number | null | undefined
+): EffectiveDepositPolicy | null {
+  if (!config || chargedCents == null || chargedCents === quoteDeposit(config, partySize)) {
+    return config;
+  }
+  return { ...config, depositType: "flat", amountCents: chargedCents };
+}
+
+/**
  * Provisional deposit-required guess used before the server's verdict is
  * known — e.g. right after the venue's deposit config is fetched, pre-confirm,
  * or after choosing a table with an upgrade fee. Delegates to

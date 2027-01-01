@@ -13,12 +13,13 @@ import { AuthConfigError } from "./components/AuthConfigError";
 import { GuestSurface } from "./components/GuestSurface";
 import { LoadingPage } from "./pages/LoadingPage";
 import { RouteErrorPage } from "./components/error-page/RouteErrorPage.js";
-import { RequireAdmin } from "./components/RequireAdmin";
 import { validateAuthConfig } from "./constants/auth";
 import { currentHostConfig, legacyPathRedirect } from "./lib/host-brand.js";
 import { I18nextProvider } from "react-i18next";
 import { localeRuntime, LocaleBridge } from "./i18n/runtime.js";
 import { ToastLocaleOverride } from "./components/booking-widget/ToastLocaleOverride.js";
+import { WalkRedirect } from "./components/availability/WalkRedirect.js";
+import { settingsPath } from "./components/settings/settings-sections.js";
 import { availabilityPath } from "./components/availability/availability-address.js";
 import { FloorPlansRedirect } from "./components/availability/FloorPlansRedirect.js";
 import { SetupRedirect } from "./components/availability/SetupRedirect.js";
@@ -87,10 +88,6 @@ const BookingRulesRoute = lazyPage(
   () => import("./components/availability/BookingRulesRoute.js"),
   "BookingRulesRoute"
 );
-const AvailabilityHistoryRoute = lazyPage(
-  () => import("./components/availability/AvailabilityHistoryRoute.js"),
-  "AvailabilityHistoryRoute"
-);
 const AvailabilitySchedulesPage = lazyPage(
   () => import("./pages/AvailabilitySchedulesPage.js"),
   "AvailabilitySchedulesPage"
@@ -104,22 +101,17 @@ const AvailabilityBlocksPage = lazyPage(
   "AvailabilityBlocksPage"
 );
 const AvailabilityPage = lazyPage(() => import("./pages/AvailabilityPage.js"), "AvailabilityPage");
+// Lazy: it reads the venue, which the public landing's first load must not carry (#9976).
+const HistoryRedirect = lazyPage(
+  () => import("./components/availability/HistoryRedirect.js"),
+  "HistoryRedirect"
+);
 const AvailabilityExplainPage = lazyPage(
   () => import("./pages/AvailabilityExplainPage.js"),
   "AvailabilityExplainPage"
 );
-const AvailabilityWalkPage = lazyPage(
-  () => import("./pages/AvailabilityWalkPage.js"),
-  "AvailabilityWalkPage"
-);
-const AvailabilityGuidePage = lazyPage(
-  () => import("./pages/AvailabilityGuidePage.js"),
-  "AvailabilityGuidePage"
-);
-const TerminologyPage = lazyPage(() => import("./pages/TerminologyPage.js"), "TerminologyPage");
-const ProfilePage = lazyPage(() => import("./pages/ProfilePage.js"), "ProfilePage");
+const HelpPage = lazyPage(() => import("./pages/HelpPage.js"), "HelpPage");
 const SettingsPage = lazyPage(() => import("./pages/SettingsPage.js"), "SettingsPage");
-const AdminPage = lazyPage(() => import("./pages/AdminPage.js"), "AdminPage");
 const VenueOnboardingPage = lazyPage(
   () => import("./pages/VenueOnboardingPage.js"),
   "VenueOnboardingPage"
@@ -488,11 +480,7 @@ const createRouter = createBrowserRouter(
                 },
                 {
                   path: "history",
-                  element: (
-                    <Suspense fallback={<LoadingPage />}>
-                      <AvailabilityHistoryRoute />
-                    </Suspense>
-                  ),
+                  element: <HistoryRedirect />,
                 },
                 {
                   path: "calendar",
@@ -599,13 +587,9 @@ const createRouter = createBrowserRouter(
                   ),
                 },
                 {
-                  // Read by a Host too: the walk is read-only (ADR-043).
+                  // The walk opens inside Explain now (#15351): old links keep their request.
                   path: "explain/walk",
-                  element: (
-                    <Suspense fallback={<LoadingPage />}>
-                      <AvailabilityWalkPage />
-                    </Suspense>
-                  ),
+                  element: <WalkRedirect />,
                 },
                 {
                   // The retired Availability map (#10032): old links land on the hub.
@@ -615,22 +599,22 @@ const createRouter = createBrowserRouter(
               ],
             },
             {
-              // How availability works: a staff guide, outside the Availability layout.
-              path: "help/availability",
+              // How availability works, and what the dashboard's words mean (#10034, #10031).
+              path: "help",
               element: (
                 <Suspense fallback={<LoadingPage />}>
-                  <AvailabilityGuidePage />
+                  <HelpPage />
                 </Suspense>
               ),
             },
             {
-              // What the dashboard's words mean, built from the glossary modules (#10031).
+              // The two pages Help replaced (#15351): each old address opens its part.
+              path: "help/availability",
+              element: <Navigate to="/help#availability" replace />,
+            },
+            {
               path: "terminology",
-              element: (
-                <Suspense fallback={<LoadingPage />}>
-                  <TerminologyPage />
-                </Suspense>
-              ),
+              element: <Navigate to="/help#terminology" replace />,
             },
             {
               path: "menus",
@@ -665,12 +649,9 @@ const createRouter = createBrowserRouter(
               ),
             },
             {
+              // The retired Profile page (#15351): name, picture and chime are in Settings.
               path: "profile",
-              element: (
-                <Suspense fallback={<LoadingPage />}>
-                  <ProfilePage />
-                </Suspense>
-              ),
+              element: <Navigate to={settingsPath("you")} replace />,
             },
             {
               path: "settings",
@@ -678,16 +659,6 @@ const createRouter = createBrowserRouter(
                 <Suspense fallback={<LoadingPage />}>
                   <SettingsPage />
                 </Suspense>
-              ),
-            },
-            {
-              path: "admin",
-              element: (
-                <RequireAdmin>
-                  <Suspense fallback={<LoadingPage />}>
-                    <AdminPage />
-                  </Suspense>
-                </RequireAdmin>
               ),
             },
             {

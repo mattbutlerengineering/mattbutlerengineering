@@ -170,6 +170,7 @@ function reminderJobId(jobType: string, reservationId: string): string {
 let activeRecording: {
   effects: RecordedEffects;
   scheduledJobs: EffectsRecorder["scheduledJobs"];
+  movedCancelled: Set<string>;
 } | null = null;
 
 function active(): NonNullable<typeof activeRecording> {
@@ -206,23 +207,41 @@ const singletonNotificationPort: NotificationDispatcher = new Proxy({} as Notifi
 
 const singletonScheduler: JobsPort = {
   async schedule(jobType, payload, delayMs, jobId) {
-    const { effects, scheduledJobs } = active();
+    const { effects, scheduledJobs, movedCancelled } = active();
     const id = jobId ?? `${jobType}:${scheduledJobs.size}`;
+    movedCancelled.delete(id);
     effects.jobs.push({ op: "schedule", jobType, jobId: id, delayMs });
     scheduledJobs.set(id, { jobType, delayMs, payload });
     return id;
   },
-  async cancel(jobId: string) {
-    const { effects, scheduledJobs } = active();
+  async cancel(jobId: string, options) {
+    const { effects, scheduledJobs, movedCancelled } = active();
     effects.jobs.push({ op: "cancel", jobId });
-    return scheduledJobs.delete(jobId);
+    const removed = scheduledJobs.delete(jobId);
+    if (options?.forMove) {
+      if (removed) movedCancelled.add(jobId);
+    } else {
+      movedCancelled.delete(jobId);
+    }
+    return removed;
+  },
+  async replaceIfPresent(jobType, payload, delayMs, jobId) {
+    const { effects, scheduledJobs, movedCancelled } = active();
+    effects.jobs.push({ op: "cancel", jobId });
+    const wasPending = scheduledJobs.delete(jobId);
+    const wasMoved = movedCancelled.delete(jobId);
+    if (!wasPending && !wasMoved) return false;
+    effects.jobs.push({ op: "schedule", jobType, jobId, delayMs });
+    scheduledJobs.set(jobId, { jobType, delayMs, payload });
+    return true;
   },
 };
 
 export function createEffectsRecorder(): EffectsRecorder {
   const effects: RecordedEffects = { events: [], messages: [], jobs: [], depositOps: [] };
   const scheduledJobs: EffectsRecorder["scheduledJobs"] = new Map();
-  activeRecording = { effects, scheduledJobs };
+  const movedCancelled = new Set<string>();
+  activeRecording = { effects, scheduledJobs, movedCancelled };
 
   const depositRecorder: DepositRecorder = {
     ops: effects.depositOps,

@@ -5,7 +5,7 @@
   top: 0;
   z-index: var(--rialto-z-sticky);
   background: var(--rialto-surface);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
 }
 
 .inner {
@@ -32,4 +32,15 @@
   outline: none;
   box-shadow: var(--rialto-shadow-focus);
   border-radius: var(--rialto-radius-sharp);
+}
+
+/* ADR-055: 44px either way. The bar's own padding takes up the added width. */
+@media (pointer: coarse), (max-width: 1024px) {
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
 }

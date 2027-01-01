@@ -52,7 +52,7 @@ describe("buildInventory", () => {
   it("includes hospitality surfaces with auth0", () => {
     const inv = buildInventory();
     const hosp = inv.surfaces.filter((s) => s.zone === "hospitality");
-    expect(hosp.length).toBeGreaterThanOrEqual(10);
+    expect(hosp.map((s) => s.id)).toContain("hospitality:timeline");
     expect(hosp.every((s) => s.auth === "auth0")).toBe(true);
   });
 

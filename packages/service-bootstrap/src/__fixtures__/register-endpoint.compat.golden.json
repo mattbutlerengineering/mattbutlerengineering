@@ -19,7 +19,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "04454edf3ebe440243cb149be40517d968028f8336dbe57cc05c31784231e9e9",
-    "responseSha256": "f31f8927ca296edab72c58b62cc26afc9ca842131dae67097a739872378901f4"
+    "responseSha256": "4223f9fe381f666fdf5f3b0b95f8859f4624dac31cb0dd7dc936d82152d024c8"
   },
   "guestsEndpoints.list": {
     "method": "GET",
@@ -919,7 +919,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "c7f867ef97a694f95ae8da47136ed5b32e42b92b095183f3ea012ec6be7d70af"
+    "responseSha256": "6433c57a149f7e8086b91879037108d46e2f2562131ec6c128fac6566fd55187"
   },
   "venueTeamEndpoints.setHostEmergencyClose": {
     "method": "PATCH",
@@ -1508,12 +1508,12 @@
     "url": "/api/v1/tables/:id/status",
     "request": {
       "params": ["id"],
-      "body": ["reservationId", "status"]
+      "body": ["reservationId", "status", "stepBack"]
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "3c00885bb00314be00c4764a88a47687bbd1eacce325df3780640e4ccbebe11d",
-    "responseSha256": "4cfaf0fdf6b66510c16ce1a50d2306c973585ded5800b5c995a1ea2a352ed978"
+    "requestSha256": "b310303bda53553ab0d0a68f5347957b828cab05c7e9b63675a3eebd798898f6",
+    "responseSha256": "2e7ac00b6db4b92eb68f1a1f7b98fa990f8d1b299145b2b965f913377a6cf118"
   },
   "tableEndpoints.delete": {
     "method": "DELETE",
@@ -2080,6 +2080,18 @@
     "requestSha256": "d822fe9753d9c1eae1a116c151fa9f92d868ee895c13d4bb53b009fecee383b1",
     "responseSha256": "15ea25f09f1feaf91eb7fdcdf796557125df2708d06f472a913c0353aecadd3a"
   },
+  "bookingStepEndpoints.count": {
+    "method": "POST",
+    "url": "/public/v1/venues/:slug/booking-steps",
+    "request": {
+      "params": ["slug"],
+      "body": ["step"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "3765560dfea45d3d989bd1484f47e0613eafeb8e5941a56ef9526becc1b9b9d9",
+    "responseSha256": "dcc4219c455d40db3917eaa831f82975166df55b967d728a1e0612d334fadc89"
+  },
   "bookingChannelEndpoints.daily": {
     "method": "GET",
     "url": "/api/v1/reservations/metrics/daily",
@@ -2089,7 +2101,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "0e31d64a4bdc15b1149d9a5e817a1fd4dc58ab46109e14c13509acf39fbe60b5",
-    "responseSha256": "da00fe19caa422378006d841a9664fc9fcad9c0d4010408e642b412da4523526"
+    "responseSha256": "5d5c0c1046608781399f3090eb1feff1a693878d5ba97d0c4b8eb65978501525"
   },
   "jobQueueHealthEndpoints.get": {
     "method": "GET",

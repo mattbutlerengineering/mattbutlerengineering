@@ -12,7 +12,7 @@
   align-items: flex-start;
   gap: var(--rialto-space-md);
   padding: var(--rialto-space-md) var(--rialto-space-lg);
-  border-bottom: 1px solid var(--rialto-border);
+  border-bottom: 1px solid var(--rialto-border-subtle);
   flex-shrink: 0;
 }
 
@@ -55,7 +55,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  margin-block-start: 2px;
+  margin-block-start: calc(var(--rialto-space-2xs) / 2);
   color: var(--rialto-plum);
 }
 
@@ -197,7 +197,7 @@
 
 .streamingText {
   position: relative;
-  padding-block-end: calc(var(--rialto-space-xs) + 4px);
+  padding-block-end: calc(var(--rialto-space-xs) + var(--rialto-space-2xs));
 }
 
 .streamingText::after {
@@ -258,7 +258,7 @@
 }
 
 .markdown strong {
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
 }
 
 .markdown code {
@@ -444,7 +444,7 @@
 .confirmLabel {
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-sm);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
 }
 
@@ -459,7 +459,7 @@
 
 .confirmDetail {
   background: var(--rialto-surface-recessed);
-  padding: 2px var(--rialto-space-xs);
+  padding: calc(var(--rialto-space-2xs) / 2) var(--rialto-space-xs);
   border-radius: var(--rialto-radius-sharp);
 }
 
@@ -476,7 +476,7 @@
   padding: var(--rialto-space-xs) var(--rialto-space-md);
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-sm);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   cursor: pointer;
 }
 
@@ -578,7 +578,7 @@
   padding: var(--rialto-space-xs) var(--rialto-space-md);
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-sm);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   cursor: pointer;
   transition: opacity var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
@@ -694,7 +694,7 @@
 
 .elementCard {
   background: var(--rialto-surface-elevated);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
   font-size: var(--rialto-text-sm);
@@ -767,6 +767,7 @@
 .markdown[data-collapsed="true"] {
   max-block-size: 16rem;
   overflow: hidden;
+  /* stylelint-disable-next-line color-named -- mask stop: only its alpha counts, it is never painted */
   mask-image: linear-gradient(to bottom, black calc(100% - 3rem), transparent);
 }
 
@@ -776,7 +777,7 @@
   padding: 0 var(--rialto-space-xs);
   background: none;
   border: 0;
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
   font: inherit;
   font-size: var(--rialto-text-sm);
   text-decoration: underline;
@@ -836,7 +837,7 @@
   border: 0;
   background: transparent;
   padding: 0;
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
   font: inherit;
   cursor: pointer;
   text-decoration: underline;
@@ -893,7 +894,7 @@
   inset-block-end: var(--rialto-space-sm);
   inset-inline-start: 50%;
   transform: translateX(-50%);
-  z-index: 2;
+  z-index: calc(var(--rialto-z-local) + 1);
   display: inline-flex;
   align-items: center;
   gap: var(--rialto-space-2xs);

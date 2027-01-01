@@ -61,6 +61,7 @@ const PRODUCTION_ROUTES = [
   "/availability/explain",
   "/availability/explain/walk",
   "/availability/map",
+  "/help",
   "/help/availability",
   "/terminology",
   "/menus",
@@ -69,7 +70,6 @@ const PRODUCTION_ROUTES = [
   "/chat",
   "/profile",
   "/settings",
-  "/admin",
   "/setup",
   "/setup/hours",
 ];
@@ -195,7 +195,6 @@ describe("edge router hospitality status", () => {
       "/hospitality/reservations/manage",
       "/hospitality/reservations/manage?token=abc",
       "/hospitality/callback",
-      "/hospitality/admin",
       "/hospitality/availability/floor-plans",
       "/hospitality/i/invite-token",
       "/hospitality/feedback/feedback-token",

@@ -23,7 +23,7 @@ All visual values must come from Rialto CSS custom properties. Never hardcode co
 | Token                     | Value     | When to Use                             |
 | ------------------------- | --------- | --------------------------------------- |
 | `--rialto-text-primary`   | `#1a1918` | Headings, body text, primary labels     |
-| `--rialto-text-secondary` | `#6b6660` | Descriptions, helper text               |
+| `--rialto-text-secondary` | `#57524d` | Descriptions, helper text               |
 | `--rialto-text-tertiary`  | `#9e9890` | Placeholders, disabled text, timestamps |
 | `--rialto-text-on-accent` | `#fdfcfa` | Text on gold/accent-filled backgrounds  |
 

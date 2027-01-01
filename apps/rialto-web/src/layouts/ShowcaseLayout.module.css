@@ -31,8 +31,8 @@
   cursor: pointer;
   box-shadow: var(--rialto-shadow-md);
   transition:
-    color 0.15s var(--rialto-ease-precision),
-    background-color 0.15s var(--rialto-ease-precision);
+    color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    background-color var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .mobileSidebarToggle:hover {

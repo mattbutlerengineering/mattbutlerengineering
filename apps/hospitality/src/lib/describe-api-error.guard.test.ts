@@ -45,6 +45,11 @@ const ALLOWLIST: readonly AllowlistEntry[] = [
       "auth voice — renders describeAuthError's copy; the raw message only feeds its details block",
   },
   {
+    label: "pages/ProposalAccept.tsx",
+    matches: exact("pages/ProposalAccept.tsx"),
+    reason: "Stripe's own user-facing message: already a sentence, in Stripe's voice",
+  },
+  {
     label: "components/booking-widget/PaymentStep.tsx",
     matches: exact("components/booking-widget/PaymentStep.tsx"),
     reason: "Stripe's own user-facing message: already a sentence, in Stripe's voice",

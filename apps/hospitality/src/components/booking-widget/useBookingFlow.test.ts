@@ -2294,6 +2294,58 @@ describe("useBookingFlow", () => {
       expect(fakeApi.holds.confirmForVenue).toHaveBeenCalledTimes(2);
     });
 
+    it("drops the paid amount when the guest starts another booking (#15456)", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.venues.getPublicConfig.mockResolvedValue({
+        name: "Test Venue",
+        slug: DEFAULT_SLUG,
+        ianaTimezone: "UTC",
+        currencyCode: "USD",
+        operatingHours: null,
+        settings: {},
+        deposit: {
+          enabled: true,
+          depositType: "flat",
+          amountCents: 2500,
+          freeCancellationHours: 24,
+          lateCancellationFeePercent: 50,
+          noShowFeePercent: 100,
+        },
+      });
+      const { result } = renderHook(() =>
+        useBookingFlow({
+          api: fakeApi as unknown as BookingWidgetApiClient,
+          venueSlug: DEFAULT_SLUG,
+          stripePublishableKey: "pk_test_123",
+        })
+      );
+      await waitFor(() => expect(result.current.data.depositRequired).toBe(true));
+
+      act(() => result.current.actions.setSelectedDate("2026-06-01"));
+      act(() => result.current.actions.goToTimeSlot());
+      await waitFor(() => expect(result.current.data.slotsLoading).toBe(false));
+      await act(() => result.current.actions.selectSlotAndHold(mockSlot));
+      await act(() =>
+        result.current.actions.confirmReservation({
+          name: "Jane Doe",
+          email: "jane@example.com",
+          phone: "",
+          notes: "",
+        })
+      );
+
+      act(() =>
+        result.current.actions.setPaymentIntentSecret(mockHold.id, "pi_secret", "payment", 4000)
+      );
+      fakeApi.holds.confirmForVenue.mockResolvedValue({ reservation: { id: "res_paid" } });
+      await act(() => result.current.actions.handleDepositSuccess("pi_paid"));
+      expect(result.current.data.chargedDepositCents).toBe(4000);
+
+      act(() => result.current.actions.goToTimeSlot());
+      expect(result.current.data.chargedDepositCents).toBeNull();
+      await waitFor(() => expect(result.current.data.slotsLoading).toBe(false));
+    });
+
     it("hoists paymentIntentSecret across Back -> Forward and clears it on Cancel (#12869)", async () => {
       const fakeApi = makeFakeApi();
       fakeApi.venues.getPublicConfig.mockResolvedValue({

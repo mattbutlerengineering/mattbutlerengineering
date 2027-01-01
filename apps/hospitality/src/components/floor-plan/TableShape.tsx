@@ -47,7 +47,7 @@ const COLOR_TOKENS: Record<ColorKey, string> = {
 const FALLBACK_COLORS: Record<"light" | "dark", Record<ColorKey, string>> = {
   light: {
     available: "#5e692e",
-    "reserved-soon": "#b0841e",
+    "reserved-soon": "#7a2e6a",
     seated: "#a94134",
     "needs-bussing": "#7d5e1d",
     inactive: "#a8a49d",
@@ -55,7 +55,7 @@ const FALLBACK_COLORS: Record<"light" | "dark", Record<ColorKey, string>> = {
   },
   dark: {
     available: "#9aaa4c",
-    "reserved-soon": "#d4a23a",
+    "reserved-soon": "#d58ac4",
     seated: "#e2695a",
     "needs-bussing": "#d4a030",
     inactive: "#4a4643",

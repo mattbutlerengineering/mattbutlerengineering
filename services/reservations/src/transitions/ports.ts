@@ -45,7 +45,8 @@ export interface MessagingPort {
 // ─── Jobs ────────────────────────────────────────────────────────────────────
 
 /** `cancel(jobId)` resolves `true` when a job was removed, `false` otherwise. */
-export type JobsPort = Pick<JobScheduler, "schedule" | "cancel">;
+export type JobsPort = Pick<JobScheduler, "schedule" | "cancel"> &
+  Partial<Pick<JobScheduler, "replaceIfPresent">>;
 
 export type ReminderJobType = typeof JOB_TYPES.BOOKING_REMINDER | typeof JOB_TYPES.DAY_OF_REMINDER;
 
@@ -66,7 +67,12 @@ export type JobOp =
       delayMs: number;
       payload: PostVisitFeedbackPayload;
     }
-  | { op: "cancel"; jobId: string }
+  | {
+      op: "cancel";
+      jobId: string;
+      /** Only moves record a restorable marker, scoped to the booking's venue. */
+      moveVenueId?: string;
+    }
   | {
       op: "replace-if-present";
       jobType: ReminderJobType;

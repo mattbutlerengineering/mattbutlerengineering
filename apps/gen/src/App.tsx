@@ -1,21 +1,12 @@
 import { Outlet, Navigate } from "react-router";
 import { useAuth, useAuthGate, signinReturnTo } from "@mbe/auth/react";
 import { Stack, Text, Button } from "@mattbutlerengineering/rialto";
+import { LoadingScreen } from "./components/LoadingScreen.js";
 import { LoginLanding } from "./components/LoginLanding.js";
 import { SiteChrome } from "./components/SiteChrome.js";
 import { mainContentProps } from "./main-content.js";
 import { useIsNotFoundRoute } from "./not-found-route.js";
 import styles from "./App.module.css";
-
-function LoadingScreen() {
-  return (
-    <div className={styles.loginContainer}>
-      <Text variant="body" color="secondary">
-        Loading...
-      </Text>
-    </div>
-  );
-}
 
 function SessionExpiredScreen() {
   const { signIn } = useAuth();

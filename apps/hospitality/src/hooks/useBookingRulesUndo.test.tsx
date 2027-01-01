@@ -17,6 +17,7 @@ const PREVIOUS: BookingRulesForm = {
   daysAhead: "30",
   noticeHours: "",
   largestParty: "12",
+  bookingLength: "",
   pacingCovers: "",
   pacingMinutes: "",
 };
@@ -85,6 +86,7 @@ describe("useBookingRulesUndo", () => {
           maxAdvanceBooking: 30,
           minAdvanceBooking: null,
           maxPartySize: 12,
+          defaultReservationDuration: null,
         },
       },
     });
@@ -114,6 +116,7 @@ describe("useBookingRulesUndo", () => {
       maxAdvanceBooking: 30,
       minAdvanceBooking: null,
       maxPartySize: 12,
+      defaultReservationDuration: null,
     });
   });
 

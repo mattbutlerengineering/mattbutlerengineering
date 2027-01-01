@@ -11,7 +11,6 @@ import {
   useTheme,
 } from "@mattbutlerengineering/rialto";
 
-import { unregisterStaleServiceWorkers } from "@mattbutlerengineering/rialto";
 import { registerServiceWorker } from "./utils/register-service-worker";
 import { initSentry, handleErrorBoundary, reportHandledError } from "@mbe/sentry/react";
 import { QueryProvider } from "./providers/QueryProvider.js";
@@ -80,8 +79,6 @@ export function mountApp(element: HTMLElement): () => void {
 
 // Inside the shell (ADR-084) the shell calls `mountApp`; a standalone page mounts itself.
 if (!window.__mbeHost) {
-  // Unregister stale service workers (e.g. from previous misconfigured builds)
-  unregisterStaleServiceWorkers();
   void registerServiceWorker();
   mountApp(document.getElementById("root")!);
 }

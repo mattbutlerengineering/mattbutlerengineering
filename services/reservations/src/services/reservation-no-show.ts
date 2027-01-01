@@ -13,6 +13,7 @@ import {
   DepositWrittenOffUncollectableError,
 } from "./deposit.js";
 import { venueService } from "./venue.js";
+import { acceptedTermsForReservation, withAcceptedTerms } from "./accepted-event-terms.js";
 import { evaluateCancellationFee } from "./cancellation-policy.js";
 import { PARTY_WAS_SEATED_DETAIL, partyCame } from "./party-came.js";
 import { transitionReservation, ReservationTransitionError } from "./reservation-state-machine.js";
@@ -144,9 +145,10 @@ async function resolveNoShowDepositAction(
   deposit: Deposit,
   reservation: Reservation
 ): Promise<NoShowDepositAction> {
-  const venuePolicy = reservation.venueId
-    ? await venueService.getPolicyById(reservation.venueId)
-    : null;
+  const venuePolicy = withAcceptedTerms(
+    reservation.venueId ? await venueService.getPolicyById(reservation.venueId) : null,
+    await acceptedTermsForReservation(reservation)
+  );
 
   const policy =
     venuePolicy?.freeCancellationHours != null

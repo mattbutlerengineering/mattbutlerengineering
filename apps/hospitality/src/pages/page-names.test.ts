@@ -11,7 +11,6 @@ import frCA from "../i18n/catalogs/fr-CA.json" with { type: "json" };
 /**
  * ADR-088: a destination has one name. The sidebar or rail item, the breadcrumb and the page
  * title read the same in every catalog, and a record route names its record in the crumb.
- * `KNOWN_MISMATCHES` is debt: entries only shrink.
  */
 type Names = { readonly nav?: string; readonly crumb?: string; readonly title: string };
 
@@ -36,18 +35,11 @@ const PAGES: Readonly<Record<string, Names>> = {
   menus: top("menus", "menus", "menus.title"),
   "booking-widget": top("bookingWidget", "bookingWidget", "widgetDemo.title"),
   chat: top("chat", "chat", "chat.title"),
-  profile: top("profile", "profile", "profile.title"),
   settings: top("settings", "settings", "settings.title"),
-  terminology: top("terminology", "terminology", "terminology.title"),
-  admin: top("users", "admin", "admin.title"),
-  // The trail's last crumb on the hub is Overview, not the route's own label (DashboardLayout).
-  availability: same(
-    "nav.items.availability",
-    "availabilityHub.rail.overview",
-    "availability.title"
-  ),
+  help: top("help", "help", "help.title"),
+  // Inside Availability, its own rail lists the hub as Overview.
+  availability: top("availability", "availability", "availability.title"),
   "booking-rules": rail("availabilityHub.routes.bookingRules", "availability.bookingRules.title"),
-  history: rail("availabilityHub.routes.history", "availability.history.title"),
   calendar: rail("availabilityHub.routes.calendar", "availabilityHub.routes.calendar"),
   schedules: rail("availabilityV2.routes.schedules", "availabilityV2.routes.schedules"),
   exceptions: rail("availabilityV2.routes.exceptions", "availabilityV2.routes.exceptions"),
@@ -58,25 +50,7 @@ const PAGES: Readonly<Record<string, Names>> = {
     "availabilityHub.routes.explain",
     "availabilityExplain.title"
   ),
-  "explain/walk": {
-    crumb: "availabilityHub.routes.explainWalk",
-    title: "availabilityWalk.title",
-  },
-  "help/availability": same(
-    "availabilityHub.guide.title",
-    "layout.routes.availability",
-    "availabilityHub.guide.title"
-  ),
 };
-
-const KNOWN_MISMATCHES = [
-  "admin",
-  "availability",
-  "explain/walk",
-  "floor-plans",
-  "group",
-  "help/availability",
-];
 
 /** Routes that only redirect, so they show no page. */
 const REDIRECTS = new Set([
@@ -87,7 +61,12 @@ const REDIRECTS = new Set([
   "seasonal/:scheduleId",
   "special-dates",
   "closures",
+  "history",
+  "explain/walk",
   "map",
+  "profile",
+  "terminology",
+  "help/availability",
   "setup",
   "setup/hours",
   "*",
@@ -109,21 +88,16 @@ const PAGE_FILES: Readonly<Record<string, string>> = {
   menus: "MenusPage",
   "booking-widget": "BookingWidgetDemoPage",
   chat: "ChatPage",
-  profile: "ProfilePage",
   settings: "SettingsPage",
-  terminology: "TerminologyPage",
-  admin: "AdminPage",
+  help: "HelpPage",
   availability: "AvailabilityHubPage",
   "booking-rules": "../components/availability/BookingRulesPage",
-  history: "../components/availability/AvailabilityHistoryPage",
   calendar: "AvailabilityPage",
   schedules: "AvailabilitySchedulesPage",
   exceptions: "AvailabilityExceptionsPage",
   blocks: "AvailabilityBlocksPage",
   "floor-plans": "FloorPlansPage",
   explain: "AvailabilityExplainPage",
-  "explain/walk": "AvailabilityWalkPage",
-  "help/availability": "AvailabilityGuidePage",
 };
 
 const RECORD_PAGES: Readonly<Record<string, string>> = {
@@ -177,25 +151,14 @@ describe("ADR-088 one name per destination", () => {
     const crumbs = ROUTE_LABEL_KEYS as Readonly<Record<string, string>>;
     const nav = buildNavSections(
       { status: "operational", completedSteps: [] } as never,
-      true,
       ((key: string) => key) as never,
       { events: { newCount: 0 } }
     ).flatMap((section) => section.items);
-    const layout = readFileSync(resolve(__dirname, "../components/DashboardLayout.tsx"), "utf8");
-    const hubCrumb = /segments\[0\] === "availability"\)\s*return t\("([\w.]+)"\)/.exec(
-      layout
-    )?.[1];
     for (const [path, names] of Object.entries(PAGES)) {
       if (names.crumb) {
         const segment = path.split("/")[0]!;
         const used = crumbs[`availability/${path}`] ?? crumbs[path] ?? crumbs.availability;
-        const key =
-          path === "help/availability"
-            ? crumbs.availability
-            : path === "availability"
-              ? hubCrumb
-              : used;
-        expect(key, segment).toBe(names.crumb);
+        expect(used, segment).toBe(names.crumb);
       }
       if (names.nav?.startsWith("nav.items.")) {
         const target = nav.find((item) => item.label === names.nav)?.action;
@@ -206,7 +169,7 @@ describe("ADR-088 one name per destination", () => {
     }
   });
 
-  it("names each destination the same way, apart from the known mismatches", () => {
+  it("names each destination the same way", () => {
     const mismatched = Object.entries(PAGES)
       .filter(([, { nav, crumb, title }]) =>
         CATALOGS.some((lookup) => {
@@ -215,7 +178,7 @@ describe("ADR-088 one name per destination", () => {
         })
       )
       .map(([path]) => path);
-    expect(mismatched.sort()).toEqual(KNOWN_MISMATCHES);
+    expect(mismatched).toEqual([]);
   });
 
   it("names the record in a record route's crumb", () => {

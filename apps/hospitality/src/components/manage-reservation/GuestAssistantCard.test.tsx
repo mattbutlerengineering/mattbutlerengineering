@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import { goAhead } from "../../test/answer-question.js";
 import { axe } from "vitest-axe";
 import { ApiClientError } from "@mbe/api-client";
 import type { GuestAgentTokenListItem, MintedGuestAgentToken } from "@mbe/types";
@@ -81,8 +82,12 @@ function futureDateString(daysFromNow: number): string {
   return `${year}-${month}-${day}`;
 }
 
-/** The form sits behind "Set up a connection" (mbe-ui-studio); open it before filling it in. */
-function openForm() {
+const row = () => screen.findByRole("button", { name: enUS.manageReservation.assistant.heading });
+
+/** A guest with no connection sees one closed row (#15402); the form sits behind it and a button. */
+async function openForm() {
+  fireEvent.click(await row());
+  await screen.findByText(enUS.manageReservation.assistant.list.empty);
   fireEvent.click(screen.getByRole("button", { name: enUS.manageReservation.assistant.open }));
 }
 
@@ -100,10 +105,34 @@ describe("GuestAssistantCard", () => {
     vi.restoreAllMocks();
   });
 
+  it("is one closed row for a guest who has connected nothing (#15402)", async () => {
+    listTokens.mockResolvedValue([revokedItem]);
+    render(
+      <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
+    );
+    await act(async () => undefined);
+    expect(await row()).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.queryByRole("button", { name: enUS.manageReservation.assistant.open })
+    ).toBeNull();
+  });
+
+  it("opens for a guest with a connection, and stays open once it is revoked (#15402)", async () => {
+    listTokens.mockResolvedValue([activeItem]);
+    render(
+      <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Revoke Claude Desktop" }));
+    goAhead("Revoke");
+    expect(await screen.findByText("Revoked Claude Desktop.")).toBeInTheDocument();
+    expect(await row()).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("folds the connection form behind one button until the guest asks for it", async () => {
     render(
       <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
     );
+    fireEvent.click(await row());
 
     const open = await screen.findByRole("button", {
       name: enUS.manageReservation.assistant.open,
@@ -127,7 +156,7 @@ describe("GuestAssistantCard", () => {
     expect(within(row).getByText(/Expired Jan 15, 2026/)).toBeInTheDocument();
   });
 
-  it("lists active and revoked connections with prefix, scopes, last-used, and 1-tap revoke only on active", async () => {
+  it("lists active and revoked connections with prefix, scopes, last-used, and revoke only on active", async () => {
     listTokens.mockResolvedValue([activeItem, revokedItem]);
 
     render(
@@ -161,9 +190,7 @@ describe("GuestAssistantCard", () => {
       <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
     );
 
-    await screen.findByText(enUS.manageReservation.assistant.list.empty);
-
-    openForm();
+    await openForm();
 
     fireEvent.change(screen.getByLabelText("Connection name"), {
       target: { value: "My ChatGPT" },
@@ -224,8 +251,7 @@ describe("GuestAssistantCard", () => {
       <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
     );
 
-    await screen.findByText(enUS.manageReservation.assistant.list.empty);
-    openForm();
+    await openForm();
     fireEvent.change(screen.getByLabelText("Connection name"), {
       target: { value: "My ChatGPT" },
     });
@@ -244,8 +270,7 @@ describe("GuestAssistantCard", () => {
       <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
     );
 
-    await screen.findByText(enUS.manageReservation.assistant.list.empty);
-    openForm();
+    await openForm();
     fireEvent.change(screen.getByLabelText("Connection name"), {
       target: { value: "My ChatGPT" },
     });
@@ -260,7 +285,7 @@ describe("GuestAssistantCard", () => {
     expect(document.activeElement).toBe(tokenInput);
   });
 
-  it("revokes an active token in 1 tap and marks it revoked", async () => {
+  it("revokes an active token once asked and marks it revoked", async () => {
     listTokens.mockResolvedValue([activeItem]);
 
     render(
@@ -269,6 +294,7 @@ describe("GuestAssistantCard", () => {
 
     const revokeBtn = await screen.findByRole("button", { name: "Revoke Claude Desktop" });
     fireEvent.click(revokeBtn);
+    goAhead("Revoke");
 
     await waitFor(() => expect(revokeToken).toHaveBeenCalledWith("manage-tok", "gat_1"));
     const row = screen.getByTestId("guest-assistant-item-gat_1");
@@ -294,6 +320,7 @@ describe("GuestAssistantCard", () => {
 
     const revokeBtn = await screen.findByRole("button", { name: "Revoke Claude Desktop" });
     fireEvent.click(revokeBtn);
+    goAhead("Revoke");
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(/Claude Desktop/);
@@ -346,6 +373,7 @@ describe("GuestAssistantCard", () => {
       <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
     );
 
+    fireEvent.click(await row());
     expect(
       await screen.findByText(enUS.manageReservation.assistant.errors.loadTitle)
     ).toBeInTheDocument();
@@ -361,8 +389,7 @@ describe("GuestAssistantCard", () => {
       <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
     );
 
-    await screen.findByText(enUS.manageReservation.assistant.list.empty);
-    openForm();
+    await openForm();
     fireEvent.change(screen.getByLabelText("Connection name"), {
       target: { value: "Sixth assistant" },
     });
@@ -377,8 +404,7 @@ describe("GuestAssistantCard", () => {
       <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
     );
 
-    await screen.findByText(enUS.manageReservation.assistant.list.empty);
-    openForm();
+    await openForm();
     fireEvent.click(screen.getByRole("button", { name: "Create connection" }));
 
     const alert = await screen.findByRole("alert");
@@ -403,9 +429,7 @@ describe("GuestAssistantCard", () => {
     const { unmount } = render(
       <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
     );
-    expect(
-      await screen.findByRole("heading", { name: "Conecta tu asistente de IA" })
-    ).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Conecta tu asistente de IA" }));
     fireEvent.click(screen.getByRole("button", { name: "Configurar una conexión" }));
     expect(screen.getByRole("button", { name: "Crear conexión" })).toBeInTheDocument();
     unmount();
@@ -414,9 +438,7 @@ describe("GuestAssistantCard", () => {
     render(
       <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
     );
-    expect(
-      await screen.findByRole("heading", { name: "Connectez votre assistant IA" })
-    ).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Connectez votre assistant IA" }));
     fireEvent.click(screen.getByRole("button", { name: "Configurer une connexion" }));
     expect(screen.getByRole("button", { name: "Créer la connexion" })).toBeInTheDocument();
   });

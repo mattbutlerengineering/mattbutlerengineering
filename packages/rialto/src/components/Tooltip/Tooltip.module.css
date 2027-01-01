@@ -7,7 +7,7 @@
   composes: glass from "../../styles/surfaces.module.css";
 
   position: absolute;
-  z-index: 50;
+  z-index: var(--rialto-z-popover);
   padding: var(--rialto-space-2xs) var(--rialto-space-xs);
   border-radius: var(--rialto-radius-default);
   font-family: var(--rialto-font-sans);

@@ -1,5 +1,67 @@
 # @mattbutlerengineering/rialto
 
+## 4.2.10
+
+### Patch Changes
+
+- [#15589](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15589) [`17a3c7d`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/17a3c7dc7ead5316aff573da2d07512ed1a6cfe5) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Button: `isLoading` now sets `aria-disabled` instead of native `disabled`, so a focused button keeps focus. It still ignores click and keyboard activation and does not submit its form. A focused `aria-disabled` Button also shows its focus ring.
+
+- [#15588](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15588) [`82d8f2b`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/82d8f2b386a5ce3ff44731b50db1831fa64bb4e6) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - A menu, list or popover opened while its dialog is still opening now lines up with its trigger.
+
+- [#15587](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15587) [`915b454`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/915b4540f4ce6b14b5d6fc57eee1576085e11b2b) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - NumberInput no longer keeps changing its value after two overlapping presses on its stepper buttons.
+
+- [#15562](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15562) [`4674ca3`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/4674ca3503b7210c1f8995191cf48f037d13dd8a) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - The typed date field reads an abbreviated month that starts only one month name, such as "5 Sep" in en-GB.
+
+- [#15577](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15577) [`8d47891`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/8d47891761a15c6e920d286f1f90c8f1a1705d86) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - The neon sign's plate is flat, so it no longer reads as a button, and headings share their words over their lines instead of leaving one alone.
+
+## 4.2.9
+
+### Patch Changes
+
+- [#15466](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15466) [`c68a91b`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/c68a91b4503bec5201681e6b57c7df1d0054212d) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - A breadcrumb section label (a parent with no link) is muted, so only the current page looks current ([#15463](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/15463)).
+
+- [#15357](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15357) [`638407c`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/638407c22835c5d87c00a77de057c4eccea82741) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ChatPanel: the message field takes the full width of a narrow panel, with the microphone and Send below it.
+
+- [#15219](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15219) [`6f28acd`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/6f28acd0ff82a417711f8f62a5ee025b1f0f06cd) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - The chat panel's agent scope and history controls are now buttons with visible words in the row under the header, instead of a bare shield and clock.
+
+- [#15219](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15219) [`6f28acd`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/6f28acd0ff82a417711f8f62a5ee025b1f0f06cd) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Opening the docked chat panel no longer makes the page and its side navigation jump sideways and slide back.
+
+- [#15366](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15366) [`212fc67`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/212fc67a3c81596107f8e7e7193649f1f5bea7cf) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ChatPanel: every toolbar button is 44px tall on touch screens, so Incognito and New chat line up with History ([#15335](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/15335)).
+
+- [#15210](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15210) [`5a1e05e`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/5a1e05e9b37cac43bb510b7768b61a63c6c97553) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ChatPanel's standalone toolbar (Incognito, New chat) no longer sits flush against the header divider; it now has space above it.
+
+- [#15076](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15076) [`a5fbfcf`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/a5fbfcfea259b123ac3c0011267ba8a7a1aa1f0c) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - DatePicker closes its calendar on Tab and Shift+Tab past the last or first control and moves focus on, without changing the selected date.
+
+- [#15450](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15450) [`9c5cbb9`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/9c5cbb9ef059d55fe505b13813a4409557ba75a8) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `DustMotes` no longer throws when a theme colour token is empty.
+
+- [#15231](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15231) [`9b74473`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/9b744739eef7a744f6e8329b7a3cd8e997226543) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Checkbox, RadioGroup, FileUpload and ImageUpload now announce their validation error text to screen readers (`role="alert"`), matching the announcement shape every other field component already uses. Previously the error text was visible but silent to assistive tech.
+
+- [#15260](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15260) [`54a8c9e`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/54a8c9e759d29637801da7e8f9409c6e78b4b121) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Pagination clamps an out-of-range page so the current page and status stay within 1 and the total.
+
+- [#15442](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15442) [`d462c23`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/d462c239e0a426a16e7f2e931aa800d605e19fc8) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Remove the "Hand off to manager" chat feature ([#15397](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/15397)). A refused chat action still links to the screen that does it.
+
+- [#15275](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15275) [`5e6b857`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/5e6b85714edaeb83d6ab395a36833b0f1e6ff8c7) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Keep the Collapsible trigger focus ring visible inside the clipped container, and give AvatarGroup a named group role with source order matching the visual stack.
+
+- [#15267](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15267) [`24b4d04`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/24b4d04ce4354311f78ddb2d273ea27d9e17c0cb) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - TextArea auto-resize now fits existing content when the prop turns on or a controlled value changes, and turning auto-resize off restores the default height without wiping a manual resize. InputGroup documents its wrapper props so the showcase Props table lists className and the group name attributes.
+
+- [#15111](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15111) [`3c175de`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/3c175de29ff77f86a14a443e520d5375bc2b5913) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - DropdownMenu keeps its arrow keys after a press on a label, divider or its padding. A Tabs panel that loses its last control becomes a tab stop. Development warnings now show in the browser.
+
+- [#15255](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15255) [`b9b1405`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/b9b14057ba40369bfd2d640e82212ee43a6d9144) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Document data-shape fields such as AccordionItem, CommandItem, and NavItem in the registry and manifest so showcase Type tables list the real fields.
+
+- [#15097](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15097) [`9e98e2b`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/9e98e2b8a6a5fe4f36c015d058665e6b80e57a82) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Tabs panels with no focusable content are a tab stop, DropdownMenu keeps focus when a disabled item is clicked, and Tree items expose level and position in set.
+
+- [#15372](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15372) [`dd3f774`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/dd3f774a85658c96fedce873ac2003d5d3b5a322) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Steps: when the row is wider than a phone, it scrolls to show the current step's whole label, without moving the page ([#15364](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/15364)).
+
+- [#15366](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15366) [`212fc67`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/212fc67a3c81596107f8e7e7193649f1f5bea7cf) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Steps: the compact size takes its number size from the type scale (11px, was 10px), so a page that raises its smallest text raises it here too ([#15335](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/15335)).
+
+- [#15119](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15119) [`4014f21`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/4014f218d9d221219c8b7ea07586f72fb627a76e) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - TapeChart reads rates in each currency's own minor unit, so yen and dinar rates are no longer shown at the wrong size.
+
+- [#14960](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14960) [`9757cca`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/9757cca2557b2ffcdbde882264fb382214b74893) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - TapeChart List view stacks guest name above status and price, and the day heading above the daily summary, when the chart is narrow.
+
+- [#15021](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15021) [`23aac8a`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/23aac8acbdda7aad10bfdd469040efb925f981ca) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - TextArea points aria-describedby at the character counter, including when the value is over the limit.
+
+- [#15034](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15034) [`074ed08`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/074ed083a9fe20cc10835043cc431b489731c4b9) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - TimePicker closes its list on Tab and Shift+Tab and moves focus on, without changing the selected time.
+
 ## 4.2.8
 
 ### Patch Changes

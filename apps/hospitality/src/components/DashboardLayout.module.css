@@ -28,6 +28,8 @@
   overflow: hidden;
   background: var(--rialto-surface);
   color: var(--rialto-text-primary);
+  /* ADR-091: the venue switcher and the breadcrumb bar end on one divider. */
+  --hospitality-chrome-row: 3rem;
 }
 
 /* ── Docked sidecar chat wrapper ────────────── */
@@ -53,6 +55,7 @@
   border: none;
   border-radius: var(--rialto-radius-default);
   background: transparent;
+  box-shadow: none;
   color: var(--rialto-text-secondary);
   cursor: pointer;
   transition:
@@ -112,16 +115,24 @@
 
 /* ── Mobile sidebar toggle (hidden on desktop) ── */
 
+.mobileSidebarToggleContent {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rialto-space-xs);
+  color: inherit;
+}
+
 .mobileSidebarToggle {
   display: none;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 2.75rem;
+  min-width: 2.75rem;
   height: 2.75rem;
   margin-block: calc(-1 * var(--rialto-space-xs));
   margin-inline-start: var(--rialto-space-sm);
-  padding: 0;
+  padding-block: 0;
+  padding-inline: var(--rialto-space-xs);
   border: none;
   border-radius: var(--rialto-radius-default);
   background: transparent;
@@ -169,7 +180,9 @@
   gap: var(--rialto-space-xs);
   padding: var(--rialto-space-sm) var(--rialto-space-md);
   border: none;
-  border-block-start: 1px solid var(--rialto-border);
+  border-radius: 0;
+  box-shadow: none;
+  border-block-start: 1px solid var(--rialto-border-subtle);
   background: var(--rialto-surface-elevated);
   color: var(--rialto-text-tertiary);
   cursor: pointer;
@@ -209,8 +222,11 @@
   margin-inline: calc(-1 * var(--rialto-space-lg));
   margin-block-start: calc(-1 * var(--rialto-space-lg));
   padding-inline: var(--rialto-space-lg);
-  padding-block: var(--rialto-space-sm);
-  border-block-end: 1px solid var(--rialto-border);
+  box-sizing: border-box;
+  /* A floor, not a height: on a phone the trail wraps and the bar grows with it. */
+  min-block-size: var(--hospitality-chrome-row);
+  padding-block: var(--rialto-space-xs);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   background: var(--rialto-surface);
   flex-shrink: 0;
 }
@@ -290,5 +306,23 @@
 @media (pointer: coarse) {
   .chatToggle {
     min-block-size: 2.75rem;
+  }
+}
+
+/* ADR-091: docked controls stay flat. Rialto's secondary Button raises on hover and press at
+   (0,2,0); the focus ring still wins because these skip a focused button. */
+.root .commandHint:hover:not(:focus-visible),
+.root .commandHint:active:not(:focus-visible),
+.root .chatToggle:hover:not(:focus-visible),
+.root .chatToggle:active:not(:focus-visible),
+.root .mobileSidebarToggle:hover:not(:focus-visible),
+.root .mobileSidebarToggle:active:not(:focus-visible) {
+  box-shadow: none;
+}
+
+/* The chat toggle grows to 44px under a finger, which a 3rem row cannot hold. */
+@media (pointer: coarse) {
+  .root {
+    --hospitality-chrome-row: 3.5rem;
   }
 }

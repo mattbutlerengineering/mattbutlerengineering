@@ -2,9 +2,8 @@ import type { ReservationStatus } from "@mbe/types";
 import { formatInstant } from "./format.js";
 
 /**
- * Maps a reservation status to the Rialto Badge variant prop.
- * Shared between ReservationsPage and any other consumer that renders
- * a Rialto <Badge> for reservation status.
+ * The one tone of each reservation status, as a Rialto Badge variant (ADR-092).
+ * Every badge reads this map, and the timeline grid's block colours are pinned to it.
  */
 export const STATUS_BADGE_VARIANT: Record<
   ReservationStatus,
@@ -12,21 +11,22 @@ export const STATUS_BADGE_VARIANT: Record<
 > = {
   PENDING: "warning",
   CONFIRMED: "success",
-  CANCELLED: "error",
+  CANCELLED: "neutral",
   COMPLETED: "neutral",
   NO_SHOW: "error",
 };
 
 /**
- * Formats an ISO datetime string to a localised HH:MM time display.
- * Used in reservation list rows (ReservationsPage) and detail views.
+ * Formats an ISO datetime string to a localised time display without zero-padded hours
+ * (e.g. "6:00 PM" in en-US), matching `formatTime` and `formatTimeIn` across other screens.
+ * Used in reservation list rows (ReservationsPage) and phone cards (ReservationCardList).
  */
 export function formatReservationTime(
   isoString: string,
   locale?: string,
   timeZone?: string
 ): string {
-  return formatInstant(isoString, { hour: "2-digit", minute: "2-digit" }, locale, timeZone);
+  return formatInstant(isoString, { hour: "numeric", minute: "2-digit" }, locale, timeZone);
 }
 
 /**

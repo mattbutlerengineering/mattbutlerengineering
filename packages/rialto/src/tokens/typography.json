@@ -36,9 +36,9 @@
     },
     "size": {
       "xs": {
-        "$value": "0.694rem",
+        "$value": "0.75rem",
         "$type": "dimension",
-        "$description": "~11px - Badges, fine print"
+        "$description": "12px, the floor (ADR-094) - Badges, fine print"
       },
       "sm": {
         "$value": "0.833rem",

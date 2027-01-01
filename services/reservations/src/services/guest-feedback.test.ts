@@ -96,7 +96,8 @@ const RES = {
   id: "res_1",
   venueId: "venue_a",
   date: new Date("2026-12-01T00:00:00.000Z"),
-  venue: { name: "Bistro", slug: "bistro" },
+  startTime: new Date("2026-12-01T20:00:00.000Z"),
+  venue: { name: "Bistro", slug: "bistro", ianaTimezone: "UTC" },
 };
 
 describe("guestFeedbackService", () => {
@@ -114,6 +115,19 @@ describe("guestFeedbackService", () => {
     ];
     expect(arg[0].where).toEqual({ id: "res_1", venueId: "venue_a" });
     expect(JSON.stringify(arg[0].select)).not.toMatch(/email|phone|notes|guest/i);
+  });
+
+  // The email dates the visit from startTime on the venue's clock, so the page must too (#15476).
+  it("getContext dates an after-midnight visit by the day the guest arrived", async () => {
+    const { client } = makeClient({
+      reservation: {
+        ...RES,
+        startTime: new Date("2026-12-02T08:30:00.000Z"),
+        venue: { name: "Bistro", slug: "bistro", ianaTimezone: "America/Los_Angeles" },
+      },
+    });
+    const ctx = await createGuestFeedbackService(client).getContext("venue_a", "res_1");
+    expect(ctx?.visitDate).toBe("2026-12-02");
   });
 
   it("getContext returns null for a reservation outside the venue", async () => {

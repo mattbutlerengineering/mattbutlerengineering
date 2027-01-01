@@ -30,5 +30,6 @@
   overflow: hidden;
   background: var(--rialto-surface-elevated);
   border-radius: var(--rialto-radius-soft);
+  border: 1px solid var(--rialto-border-subtle);
   box-shadow: var(--rialto-shadow-md);
 }

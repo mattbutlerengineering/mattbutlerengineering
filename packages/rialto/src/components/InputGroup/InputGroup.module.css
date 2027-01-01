@@ -142,14 +142,14 @@
 
 /* 4-tier seam stacking order: rest (0) < error (1) < hover (2) < focus/open (3) */
 .group > *:has([aria-invalid="true"]) {
-  z-index: 1;
+  z-index: var(--rialto-z-local);
 }
 
 .group > *:hover {
-  z-index: 2;
+  z-index: calc(var(--rialto-z-local) + 1);
 }
 
 .group > *:focus-within,
 .group > *:has([data-open="true"]) {
-  z-index: 3;
+  z-index: calc(var(--rialto-z-local) + 2);
 }

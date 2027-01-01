@@ -17,7 +17,10 @@ import {
 } from "../components/booking-widget/GuestDetailsForm.js";
 import { PaymentStep } from "../components/booking-widget/PaymentStep.js";
 import { confirmBody } from "../components/booking-widget/useBookingFlow.js";
-import { effectiveDepositPolicy } from "../components/booking-widget/effectiveDepositPolicy.js";
+import {
+  effectiveDepositPolicy,
+  withChargedAmount,
+} from "../components/booking-widget/effectiveDepositPolicy.js";
 import { arrivalDate } from "../utils/service-day.js";
 import { useDepositCancellationTerms } from "../components/booking-widget/formatDepositCancellationTerms.js";
 import { PageHeader } from "../components/PageHeader.js";
@@ -31,6 +34,10 @@ import { describeGuestApiError } from "../lib/describe-api-error.js";
 import { homeUrl, manageReservationUrl } from "../lib/host-brand.js";
 import {
   clearStoredCheckout,
+  markCheckoutConfirmed,
+  readCheckoutAmount,
+  storeCheckoutAmount,
+  wasCheckoutConfirmed,
   readCheckoutFragment,
   readStoredCheckout,
   storeCheckout,
@@ -77,6 +84,7 @@ function PublicBookingCheckoutContent({
     holdId: string;
     clientSecret: string;
     intentType: DepositIntentType;
+    amountCents: number;
   } | null>(null);
   // A hold stores no contact, so a venue that requires one has it collected here, before the card
   // is authorised: the confirm that follows payment is refused without it (#13792).
@@ -87,7 +95,10 @@ function PublicBookingCheckoutContent({
   const [confirmed, setConfirmed] = useState<{
     reservation: Reservation;
     manageToken?: string;
-    paymentIntentId: string;
+    /** Absent when the booking was finished after a reload. */
+    paymentIntentId?: string;
+    /** Set after a reload: what was authorised before it, or null when that is not known. */
+    resumedAmountCents?: number | null;
     hold: ReservationHold;
   } | null>(null);
   const confirmingRef = useRef<string | null>(null);
@@ -197,9 +208,19 @@ function PublicBookingCheckoutContent({
     };
   }, [venueConfig]);
 
+  // After a reload the server does not say the amount again while the deposit stands.
+  const resumedCents = confirmed
+    ? confirmed.resumedAmountCents
+    : hold && (readCheckoutAmount(hold.id) ?? undefined);
+  const chargedCents =
+    existingIntent && existingIntent.holdId === activeHold?.id
+      ? existingIntent.amountCents
+      : (resumedCents ?? null);
   const effectivePaymentConfig = useMemo(() => {
     if (!activeHold || !venue || !venueConfig) return null;
-    return effectiveDepositPolicy({
+    // The local quote can differ from what was authorised, so an unknown amount is not shown (#15467).
+    if (resumedCents === null) return null;
+    const quoted = effectiveDepositPolicy({
       depositConfig,
       venueSlug: venue.slug,
       stripePublishableKey,
@@ -208,7 +229,16 @@ function PublicBookingCheckoutContent({
       partySize: activeHold.partySize,
       currency: venueConfig.currencyCode,
     });
-  }, [depositConfig, activeHold, venue, venueConfig, stripePublishableKey]);
+    return withChargedAmount(quoted, activeHold.partySize, chargedCents);
+  }, [
+    depositConfig,
+    activeHold,
+    venue,
+    venueConfig,
+    stripePublishableKey,
+    chargedCents,
+    resumedCents,
+  ]);
 
   const cancellationPolicySummary = useDepositCancellationTerms(
     effectivePaymentConfig,
@@ -223,9 +253,11 @@ function PublicBookingCheckoutContent({
   const handleIntentCreated = (
     createdHoldId: string,
     clientSecret: string,
-    intentType: DepositIntentType
+    intentType: DepositIntentType,
+    amountCents: number
   ) => {
-    setExistingIntent({ holdId: createdHoldId, clientSecret, intentType });
+    setExistingIntent({ holdId: createdHoldId, clientSecret, intentType, amountCents });
+    storeCheckoutAmount(createdHoldId, amountCents);
   };
 
   const handleHoldExtended = (expiresAt: string) => {
@@ -253,6 +285,7 @@ function PublicBookingCheckoutContent({
             );
             if (!mountedRef.current) return;
             clearStoredCheckout(hold.id);
+            markCheckoutConfirmed(hold.id);
             setConfirmed({ reservation, manageToken, paymentIntentId, hold });
             return;
           } catch (err) {
@@ -281,6 +314,41 @@ function PublicBookingCheckoutContent({
     },
     [api, venue, hold, guestDetails, i18n.language, t]
   );
+
+  // The deposit request found a deposit, so the card may have been authorised before a reload.
+  // Confirm refuses with a 402 unless it was, and the payment step's message then stands (#15455).
+  // Any other refusal is handed back for the payment step to show (#15460).
+  const handleDepositExists = useCallback(async (): Promise<unknown> => {
+    if (!venue || !hold || confirmingRef.current === hold.id) return undefined;
+    confirmingRef.current = hold.id;
+    setFinalizing(true);
+    const body = guestDetails ? confirmBody(guestDetails, i18n.language) : {};
+    try {
+      const { reservation, manageToken } = await api.holds.confirmForVenue(
+        venue.slug,
+        hold.id,
+        body
+      );
+      if (!mountedRef.current) return undefined;
+      const resumedAmountCents = readCheckoutAmount(hold.id);
+      clearStoredCheckout(hold.id);
+      markCheckoutConfirmed(hold.id);
+      setConfirmed({ reservation, manageToken, hold, resumedAmountCents });
+      return undefined;
+    } catch (err) {
+      if (!mountedRef.current) return undefined;
+      if (err instanceof ApiClientError && err.statusCode === 402) return undefined;
+      if (err instanceof ApiClientError && err.statusCode === 410) {
+        clearStoredCheckout(hold.id);
+        setExpired(true);
+        return undefined;
+      }
+      return err;
+    } finally {
+      confirmingRef.current = null;
+      if (mountedRef.current) setFinalizing(false);
+    }
+  }, [api, venue, hold, guestDetails, i18n.language, setConfirmed, setExpired, setFinalizing]);
 
   const handleCancel = useCallback(() => {
     if (venue && hold) {
@@ -323,6 +391,13 @@ function PublicBookingCheckoutContent({
       </div>
     </main>
   );
+
+  if (venueSlug && holdId && !sessionId && !confirmed && wasCheckoutConfirmed(holdId)) {
+    return renderRecovery(
+      t("publicBooking.checkout.alreadyConfirmedHeading"),
+      t("publicBooking.checkout.alreadyConfirmedDescription")
+    );
+  }
 
   if (!venueSlug || !holdId || (!sessionId && !confirmed)) {
     return renderRecovery(
@@ -472,6 +547,7 @@ function PublicBookingCheckoutContent({
                   guestToken={guestToken ?? undefined}
                   stripePublishableKey={stripePublishableKey}
                   onSuccess={handleDepositSuccess}
+                  onDepositExists={handleDepositExists}
                   onHoldExtended={handleHoldExtended}
                   existingClientSecret={
                     existingIntent?.holdId === hold.id ? existingIntent.clientSecret : null

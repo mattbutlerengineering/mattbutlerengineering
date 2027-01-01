@@ -11,11 +11,13 @@ const form = (
   noticeHours = "",
   largestParty = "",
   pacingCovers = "",
-  pacingMinutes = ""
+  pacingMinutes = "",
+  bookingLength = ""
 ) => ({
   daysAhead,
   noticeHours,
   largestParty,
+  bookingLength,
   pacingCovers,
   pacingMinutes,
 });
@@ -55,6 +57,24 @@ describe("booking rules", () => {
 
   it("names every bad field at once, not only the first", () => {
     expect(invalidBookingRules(form("", "-3", "2.5"))).toEqual(["noticeHours", "largestParty"]);
+  });
+
+  describe("booking length (#15398)", () => {
+    const length = (minutes: string) => form("", "", "", "", "", minutes);
+
+    it("reads the stored length, writes it back, and clears it when emptied", () => {
+      expect(toBookingRulesForm({ defaultReservationDuration: 60 })).toEqual(length("60"));
+      expect(bookingRulesPatch(null, length("75"))).toMatchObject({
+        defaultReservationDuration: 75,
+      });
+      expect(bookingRulesPatch({ defaultReservationDuration: 60 }, length(""))).toMatchObject({
+        defaultReservationDuration: null,
+      });
+    });
+
+    it.each(["14", "481", "60.5"])("refuses %s minutes", (minutes) => {
+      expect(invalidBookingRules(length(minutes))).toEqual(["bookingLength"]);
+    });
   });
 
   describe("pacing", () => {
@@ -112,6 +132,7 @@ describe("booking rules", () => {
         maxAdvanceBooking: 30,
         minAdvanceBooking: null,
         maxPartySize: 8,
+        defaultReservationDuration: null,
       });
       expect(
         bookingRulesPatch({ pacingRules: [{ maxCoversPerSlot: 4 }] }, form("", "", "", "", ""))
@@ -120,6 +141,7 @@ describe("booking rules", () => {
         maxAdvanceBooking: null,
         minAdvanceBooking: null,
         maxPartySize: null,
+        defaultReservationDuration: null,
       });
     });
   });

@@ -111,7 +111,7 @@ describe("RemedyPolicyCard", () => {
 
     const button = await screen.findByRole("button", { name: /Saving/ });
     expect(button).toHaveAttribute("aria-busy", "true");
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
   });
 
   it("shows the server error when saving fails", async () => {

@@ -22,7 +22,7 @@
  *     ux.md), and any page-level sideways scroll. Swept at a phone width, where
  *     the longer es-MX / fr-CA strings bite first.
  *  4. A CLIPPED PLACEHOLDER — rule 3 walks text nodes, and a placeholder is not
- *     one. On the gated Reservations, Guests and Admin routes the search placeholder is measured
+ *     one. On the gated Reservations and Guests routes the search placeholder is measured
  *     against its input's content box, in en-US as well as the swept locales,
  *     at both viewports and across the widths between them (#10250).
  *
@@ -560,6 +560,9 @@ function gatedPath(route: string): string {
   return path.replace(/^\//, "");
 }
 
+/** What a route's address adds so more of it shows: one time walked through the gates (#10474). */
+const QUERY: Record<string, string> = { "availability/explain": "?time=19:00" };
+
 /** Designed redirect: an operational venue's index route lands on the timeline. */
 const LANDS_ON: Record<string, string> = { "/": "timeline" };
 
@@ -693,12 +696,6 @@ async function mockGatedRoutes(page: Page, route: string): Promise<void> {
       /\/api\/v1\/venues\/[^/?]+\/table-statuses$/,
       [{ tableId: "tbl_e2e_001", status: "available" }],
     ],
-    // `availability/history` (availability-hub C2.6). No entries: a stored summary is en-US by
-    // design (a record, not UI copy), so the empty state and the filters are what is swept.
-    [
-      /\/api\/v1\/venues\/[^/?]+\/availability\/changes(\?.*)?$/,
-      { items: [], total: 0, offset: 0 },
-    ],
     // ADR-041 V2 routes (`availability/schedules`, `availability/exceptions`, `availability/blocks`).
     [/\/api\/v1\/venues\/[^/?]+\/availability\/v2\/config$/, buildAvailabilityConfigV2Fixture()],
     // `night` (#9483): the end-of-service summary, so the figures and their labels are swept.
@@ -818,31 +815,18 @@ async function mockGatedRoutes(page: Page, route: string): Promise<void> {
       })
     );
   });
-  // `availability/explain/walk` (#10474) replays one request through the eight gates.
+  // `availability/explain` walks one of its times through the eight gates (#10474).
   await mockWalk(page, day);
   if (route === "availability/floor-plans/:id") {
     await page.route(/\/api\/v1\/floor-plans\/[^/?]+(\?.*)?$/, (r) => r.fulfill(ok(EDITOR_PLAN)));
   }
 }
 
-/** The staff locale, and (for `admin`) the permission RequireAdmin reads off the OIDC profile. */
-async function stageStaffSession(page: Page, locale: StaffLocale, route: string): Promise<void> {
-  await page.addInitScript(
-    ([key, tag, current]) => {
-      localStorage.setItem(key, tag);
-      if (current !== "admin") return;
-      for (const stored of Object.keys(localStorage)) {
-        if (!stored.startsWith("oidc.user:")) continue;
-        const user = JSON.parse(localStorage.getItem(stored) ?? "{}") as Record<string, unknown>;
-        const profile = {
-          ...(user["profile"] as object),
-          permissions: ["admin"],
-        };
-        localStorage.setItem(stored, JSON.stringify({ ...user, profile }));
-      }
-    },
-    [STAFF_STORAGE_KEY, locale, route] as const
-  );
+async function stageStaffLocale(page: Page, locale: StaffLocale): Promise<void> {
+  await page.addInitScript(([key, tag]) => localStorage.setItem(key, tag), [
+    STAFF_STORAGE_KEY,
+    locale,
+  ] as const);
 }
 
 interface PlaceholderFit {
@@ -896,16 +880,10 @@ const SEARCH_FIELDS = {
     placeholder: "reservations.search.placeholder",
   },
   guests: { label: "guests.search.label", placeholder: "guests.search.placeholder" },
-  admin: { label: "admin.search.label", placeholder: "admin.search.placeholder" },
 } as const;
 
-/**
- * Where each route's width scan starts. Admin's fr-CA placeholder (243.2px, plus 50px of icon,
- * padding and border) cannot fit the 254px a 320px viewport leaves its toolbar, and 352 to 359px
- * is still short; the phone width the issue names (375px) is where Admin starts. Staff dashboard
- * below that is not supported by this check (#10262).
- */
-const SCAN_FROM: Record<SearchRoute, number> = { reservations: 320, guests: 320, admin: 375 };
+/** Where the width scan starts. */
+const SCAN_FROM = 320;
 type SearchRoute = keyof typeof SEARCH_FIELDS;
 const SEARCH_ROUTES = Object.keys(SEARCH_FIELDS) as SearchRoute[];
 const hasSearchField = (route: string): route is SearchRoute => route in SEARCH_FIELDS;
@@ -930,8 +908,8 @@ const hasSearchField = (route: string): route is SearchRoute => route in SEARCH_
 const SEARCH_SCAN = { to: DESKTOP.width, step: 16 } as const;
 
 /**
- * The Reservations search placeholder has been clipped twice (#10241, #10244), and the Guests and
- * Admin ones once (#10262). Only the search inputs in SEARCH_FIELDS are checked: `placeholderFit`
+ * The Reservations search placeholder has been clipped twice (#10241, #10244), and the Guests
+ * one once (#10262). Only the search inputs in SEARCH_FIELDS are checked: `placeholderFit`
  * works on any input, but other routes' fields have not been surveyed.
  */
 async function expectSearchPlaceholderFits(
@@ -958,7 +936,7 @@ async function expectSearchPlaceholderFits(
   if (viewport.width !== DESKTOP.width) return;
 
   const { to, step } = SEARCH_SCAN;
-  const from = SCAN_FROM[route];
+  const from = SCAN_FROM;
   const clipped: string[] = [];
   const cutOff: string[] = [];
   const measureAt = async (width: number): Promise<PlaceholderFit> => {
@@ -1010,13 +988,13 @@ async function openGatedRoute(
   viewport: { width: number; height: number }
 ): Promise<void> {
   await mockGatedRoutes(page, route);
-  await stageStaffSession(page, locale, route);
+  await stageStaffLocale(page, locale);
   await page.setViewportSize(viewport);
   await page.emulateMedia({ reducedMotion: "reduce" });
   // No fixture load of the app root precedes this one (#12712); keep the list to this route's own.
   unmocked.splice(0);
   const path = gatedPath(route);
-  await page.goto(path);
+  await page.goto(`${path}${QUERY[route] ?? ""}`);
   await page.waitForLoadState("networkidle");
   const landing = LANDS_ON[route] ?? path;
   const requested = new URL(landing, test.info().project.use.baseURL).pathname;

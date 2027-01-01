@@ -61,6 +61,7 @@ test("guest connects, copies and revokes an AI assistant link", async ({ browser
   await page.goto(`reservations/manage?token=${MANAGE_TOKEN}`);
 
   const card = page.getByTestId("guest-assistant-card");
+  await card.getByRole("button", { name: "Connect your AI assistant" }).click();
   await expect(card.getByText("No AI assistants are connected yet.")).toBeVisible();
   await card.getByRole("button", { name: "Set up a connection" }).click();
   await card.getByLabel("Connection name").fill("Claude Desktop");
@@ -76,6 +77,10 @@ test("guest connects, copies and revokes an AI assistant link", async ({ browser
   await expect(card.getByLabel("Access token")).toHaveCount(0);
 
   await card.getByRole("button", { name: "Revoke Claude Desktop" }).click();
+  await page
+    .getByRole("alertdialog", { name: "Revoke Claude Desktop?" })
+    .getByRole("button", { name: "Revoke" })
+    .click();
   await expect(card.getByText("Revoked Claude Desktop.")).toBeVisible();
   await expect(card.getByRole("button", { name: "Revoke Claude Desktop" })).toHaveCount(0);
   expect(calls).toContain("POST");

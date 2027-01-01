@@ -336,8 +336,14 @@ export function TableDetailsForm({
       </div>
 
       <div className={styles.actions}>
-        <Button type="submit" className={styles.saveButton} disabled={!hasChanges || isSubmitting}>
-          {isSubmitting ? t("floorPlan.editor.saving") : t("floorPlan.editor.saveTable")}
+        <Button
+          type="submit"
+          className={styles.saveButton}
+          disabled={!hasChanges || isSubmitting}
+          isLoading={isSubmitting}
+          loadingText={t("floorPlan.editor.saving")}
+        >
+          {t("floorPlan.editor.saveTable")}
         </Button>
         <Button
           type="button"

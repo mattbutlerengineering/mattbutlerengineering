@@ -117,6 +117,24 @@ describe("BookingRulesPage with the chat on", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
+  it("fills the booking length and saves it (#15398)", async () => {
+    streamPatch({ bookingLength: "60" });
+    renderPage({ defaultReservationDuration: 90 });
+    const length = () => screen.getByRole("spinbutton", { name: /Booking length/ });
+    expect(length()).toHaveValue(90);
+    fireEvent.click(toggle());
+    await sendToChat("an hour per booking");
+    await waitFor(() => expect(length()).toHaveValue(60));
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(mutateAsync).toHaveBeenCalledWith({
+        venueId: "venue-1",
+        data: { settingsPatch: expect.objectContaining({ defaultReservationDuration: 60 }) },
+      })
+    );
+  });
+
   it("clears a rule when the patch sets an empty string", async () => {
     streamPatch({ daysAhead: "" });
     renderPage();

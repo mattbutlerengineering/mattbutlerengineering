@@ -28,11 +28,11 @@ export function isTimeZone(value: string): boolean {
   }
 }
 
-const numeral = (max: number) =>
+const numeral = (max: number, min = 1) =>
   z
     .string()
     .regex(/^\d+$/, "must be a whole number")
-    .refine((v) => Number(v) > 0 && Number(v) <= max, `must be between 1 and ${max}`);
+    .refine((v) => Number(v) >= min && Number(v) <= max, `must be between ${min} and ${max}`);
 
 /** `VenueServiceSchema.name` max; the quick-setup card refuses a longer service name. */
 const SERVICE_NAME_MAX = 40;
@@ -51,7 +51,7 @@ const STEP_FIELDS = {
     }),
   },
   settings: {
-    defaultReservationDuration: numeral(480),
+    defaultReservationDuration: numeral(480, 15),
     maxPartySize: numeral(500),
     advanceBookingDays: numeral(730),
   },

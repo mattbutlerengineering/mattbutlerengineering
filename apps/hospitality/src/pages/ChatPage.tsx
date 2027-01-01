@@ -28,8 +28,6 @@ import { useChatFeedback } from "../hooks/useChatFeedback.js";
 import { useChatUndo } from "../hooks/useChatUndo.js";
 import { chatResourceIcon } from "../resource-identity/chat-resource-icon.js";
 import { ResourceChip } from "../resource-identity/ResourceChip.js";
-import { useChatHandoffPanel } from "../hooks/useChatHandoff.js";
-import { OpenHandoffsBanner } from "../components/chat/OpenHandoffsBanner.js";
 import { LoadingPage } from "./LoadingPage.js";
 import styles from "./ChatPage.module.css";
 
@@ -56,7 +54,6 @@ export function ChatPage() {
   const chatStream = useRefreshingChatStream();
   const sendFeedback = useChatFeedback();
   const onUndo = useChatUndo();
-  const { handoffDraft, onHandoff } = useChatHandoffPanel();
 
   const getAccessToken = useCallback(() => accessToken, [accessToken]);
   const handleManageMemory = useCallback(() => navigate("/settings#chat-memory"), [navigate]);
@@ -82,7 +79,6 @@ export function ChatPage() {
     <div className={styles.container}>
       <PageHeader title={t("chat.title")} />
       <PageBody layout="fill">
-        <OpenHandoffsBanner />
         {/* The panel remounts when its key changes: wait, so nothing typed before is lost. */}
         {storageKey ? (
           <ChatPanel
@@ -115,8 +111,6 @@ export function ChatPage() {
             history={history}
             agentScope={agentScope}
             voiceInput
-            handoffDraft={handoffDraft}
-            onHandoff={onHandoff}
             incognito={incognito}
             onIncognitoChange={setIncognito}
             onManageMemory={handleManageMemory}

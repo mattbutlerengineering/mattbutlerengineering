@@ -480,8 +480,13 @@ export function GuestDetailsForm({
           placeholder={t("bookingWidget.details.requestsPlaceholder")}
         />
 
-        <Button variant="primary" type="submit" disabled={isLoading}>
-          {isLoading ? t("bookingWidget.details.confirming") : t("bookingWidget.details.complete")}
+        <Button
+          variant="primary"
+          type="submit"
+          isLoading={isLoading}
+          loadingText={t("bookingWidget.details.confirming")}
+        >
+          {t("bookingWidget.details.complete")}
         </Button>
       </form>
     </div>

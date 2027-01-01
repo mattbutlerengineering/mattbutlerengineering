@@ -11,6 +11,7 @@ const PLANS = [
 
 function rail(overrides: Partial<Parameters<typeof buildAvailabilityRail>[0]> = {}) {
   return buildAvailabilityRail({
+    venueId: "venue-1",
     config: fixtureConfigV2(),
     serviceDate: TODAY,
     floorPlans: PLANS,
@@ -48,7 +49,7 @@ describe("buildAvailabilityRail", () => {
     ]);
   });
 
-  it("lists each floor plan under Where guests sit", () => {
+  it("lists each floor plan under Floor plans", () => {
     const sit = rail().find((g) => g.id === "sit")!;
     expect(sit.nodes.map((n) => [n.label, n.to])).toEqual([
       [{ text: "Main floor" }, "/availability/floor-plans/fp-main"],
@@ -71,6 +72,19 @@ describe("buildAvailabilityRail", () => {
     );
   });
 
+  it("sends History to the availability changes in Activity", () => {
+    const nodes = rail({ isManager: false }).flatMap((g) => g.nodes);
+    expect(nodes.find((n) => n.id === "history")?.to).toBe(
+      "/activity?category=availability&preset=all&venue=venue-1"
+    );
+  });
+
+  it("marks the links that leave Availability with the page they open", () => {
+    const mark = (id: string) => find(all(rail()), id)?.resource;
+    expect(mark("history")).toBe("activity");
+    expect(mark("help")).toBe("help");
+  });
+
   it("links Explain this day after History, for a Host too", () => {
     const views = rail({ isManager: false }).find((g) => g.id === "views");
     expect(views?.nodes.map((n) => n.id)).toEqual(["calendar", "history", "explain", "help"]);
@@ -80,14 +94,9 @@ describe("buildAvailabilityRail", () => {
     });
   });
 
-  it("keeps Explain selected on the gate walkthrough inside it", () => {
-    const groups = rail();
-    expect(selectedRailId(groups, { pathname: "/availability/explain", search: "" })).toBe(
-      "explain"
-    );
-    expect(
-      selectedRailId(groups, { pathname: "/availability/explain/walk", search: "?time=19:00" })
-    ).toBe("explain");
+  it("keeps Explain selected while a request is walked in it", () => {
+    const at = { pathname: "/availability/explain", search: "?time=19:00&channel=online" };
+    expect(selectedRailId(rail(), at)).toBe("explain");
   });
 
   it("links the How availability works guide last in the views group", () => {
@@ -95,7 +104,7 @@ describe("buildAvailabilityRail", () => {
     expect(views?.nodes.map((n) => n.id)).toEqual(["calendar", "history", "explain", "help"]);
     expect(find(all(rail()), "help")).toMatchObject({
       label: { key: "availabilityHub.guide.title" },
-      to: "/help/availability",
+      to: "/help#availability",
     });
   });
 });
@@ -120,8 +129,8 @@ describe("selectedRailId", () => {
   });
 
   it("matches a trailing slash and any case, as the router does", () => {
-    expect(selectedRailId(groups, { pathname: "/Availability/History/", search: "" })).toBe(
-      "history"
+    expect(selectedRailId(groups, { pathname: "/Availability/Blocks/", search: "" })).toBe(
+      "blocks"
     );
   });
 

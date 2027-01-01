@@ -16,8 +16,7 @@
  * fixed clock never shows), so `/` and `timeline` baseline a populated grid.
  *
  * Every row asserts it landed on the route it asked for before the shot — a
- * guard redirect would otherwise baseline the page it redirected to. `admin`
- * is captured with the `admin` permission on the stored session (review M5).
+ * guard redirect would otherwise baseline the page it redirected to.
  *
  * A baseline of an error state records the error as correct, so three things
  * are pinned here rather than trusted (Verify's e2e-selector-drift-reviewer
@@ -26,7 +25,7 @@
  *    recorded and fails the row, so a new endpoint cannot bake an error card
  *    into a baseline;
  *  - the stored session's `expires_at` (and the `iat`/`exp` claims
- *    ProfilePage counts down from) is re-based on FIXED_NOW. A token
+ *    the session timer reads) is re-based on FIXED_NOW. A token
  *    minted today sits months past the fixed instant, and `useAccessToken`
  *    schedules its refresh as a `setTimeout` of that distance — past the
  *    2^31-1 ms ceiling, which fires at once and paints "Your session couldn't
@@ -81,10 +80,10 @@ const VIEWPORTS = [
 /**
  * Captures a route gets on top of VIEWPORTS (#10235). The sidebar's Account section sits below
  * the fold of the sidebar's own `overflow-y: auto` container, which a fullPage capture cannot
- * reach at 720px; `profile` at 1100px tall shows it.
+ * reach at 720px; `settings` at 1100px tall shows it.
  */
 const EXTRA_VIEWPORTS: Record<string, readonly { width: number; height: number }[]> = {
-  profile: [{ width: 1280, height: 1100 }],
+  settings: [{ width: 1280, height: 1100 }],
 };
 
 /**
@@ -192,8 +191,6 @@ const VISUAL_ROUTES: ReadonlyArray<readonly [RegExp, unknown]> = [
   ],
   [/\/api\/v1\/floor-plans\/fp_e2e_001$/, FLOOR_PLAN_DETAIL],
   [/\/api\/v1\/venues\/[^/?]+\/table-statuses$/, [{ tableId: "tbl_e2e_001", status: "available" }]],
-  // availability/history (C2.6) reads the change log; an empty log is its first-run state.
-  [/\/api\/v1\/venues\/[^/?]+\/availability\/changes\?/, { total: 0, offset: 0, items: [] }],
   // night (#9483): the end-of-service summary, so the baseline shows figures, not an error.
   [
     /\/api\/v1\/reservations\/metrics\/end-of-service\?/,
@@ -457,7 +454,11 @@ function specialDatesConfigFixture() {
 }
 
 /** A route whose populated state needs a query string the ledger path lacks. */
-const QUERY: Record<string, string> = { "reservations/manage": "?token=vr-manage-token" };
+const QUERY: Record<string, string> = {
+  "reservations/manage": "?token=vr-manage-token",
+  // One time walked through the gates (#10474), in place.
+  "availability/explain": "?time=19:00",
+};
 
 const test = base.extend<{ unmockedApi: string[]; mockedPage: Page }>({
   // eslint-disable-next-line no-empty-pattern -- Playwright's fixture signature
@@ -594,17 +595,6 @@ for (const { route } of pages) {
             ? r.fulfill({ status: 200, json: { data: specialDates } })
             : r.fallback()
         );
-      }
-      if (route === "admin") {
-        // RequireAdmin reads the `admin` permission off the OIDC profile.
-        await page.addInitScript(() => {
-          for (const key of Object.keys(localStorage)) {
-            if (!key.startsWith("oidc.user:")) continue;
-            const user = JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string, unknown>;
-            const profile = { ...(user.profile as object), permissions: ["admin"] };
-            localStorage.setItem(key, JSON.stringify({ ...user, profile }));
-          }
-        });
       }
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ reducedMotion: "reduce" });

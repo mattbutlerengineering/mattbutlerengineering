@@ -45,7 +45,7 @@
   gap: var(--rialto-space-xl);
   padding: var(--rialto-space-xl);
   background: var(--rialto-surface-elevated);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   min-inline-size: 0;
 }
@@ -57,7 +57,7 @@
 .statDivider {
   width: 1px;
   height: 48px;
-  background: var(--rialto-border);
+  background: var(--rialto-border-subtle);
   flex-shrink: 0;
 }
 
@@ -72,16 +72,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: var(--rialto-space-md);
-}
-
-.categoryCard {
-  transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
-}
-
-.categoryCard:hover {
-  transform: translateY(-2px);
 }
 
 .categoryCard:focus-visible {
@@ -112,7 +102,7 @@
   background: var(--rialto-surface-recessed);
   border-radius: var(--rialto-radius-round);
   font-size: var(--rialto-text-xs);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-secondary);
 }
 
@@ -135,23 +125,23 @@
 }
 
 .gettingStartedCard {
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   padding: var(--rialto-space-xl);
 }
 
 .code {
   font-family: var(--rialto-font-mono, monospace);
-  font-size: 0.9em;
+  font-size: var(--rialto-text-sm);
   background: var(--rialto-surface-recessed);
-  padding: 0.1em 0.4em;
+  padding: 1px var(--rialto-space-2xs);
   border-radius: var(--rialto-radius-sharp);
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
 }
 
 .codeBlock {
   background: var(--rialto-surface-recessed);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   overflow: auto;
 }
@@ -206,7 +196,12 @@
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
+  /* Below the page title, which steps down here too (ADR-105). */
+  .page h2 {
+    font-size: var(--rialto-text-xl);
+  }
+
   .stats {
     flex-direction: column;
     gap: var(--rialto-space-md);

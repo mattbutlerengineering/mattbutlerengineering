@@ -41,8 +41,7 @@
   color: var(--rialto-text-primary);
 }
 
-.todayButton,
-.walkInButton {
+.todayButton {
   margin-inline-start: var(--rialto-space-xs);
 }
 
@@ -50,11 +49,6 @@
 .todayButton,
 .walkInButton {
   flex-shrink: 0;
-}
-
-/* Reads as the disabled Walk-in button's description (ux.md Screen 2). */
-.walkInCaption {
-  margin-inline-start: var(--rialto-space-xs);
 }
 
 /* NF INCLUSIVE: 44 px targets on tablets and any coarse pointer (ux.md Screen 2). */
@@ -72,7 +66,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--rialto-space-lg);
+  gap: var(--rialto-space-md);
   font-size: var(--rialto-text-sm);
 }
 
@@ -90,7 +84,7 @@
 
 .liveDotConnected {
   background: var(--rialto-success);
-  animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  animation: pulse var(--rialto-duration-cinematic) var(--rialto-ease-smooth) infinite;
 }
 
 .liveDotOffline {
@@ -169,7 +163,7 @@
 /* Detail sidebar */
 .sidebar {
   width: 20rem;
-  border-inline-start: 1px solid var(--rialto-border);
+  border-inline-start: 1px solid var(--rialto-border-subtle);
   background: var(--rialto-surface);
   padding: var(--rialto-space-md);
   overflow: auto;

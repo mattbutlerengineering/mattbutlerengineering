@@ -16,6 +16,7 @@ import { describe, it, expect } from "vitest";
 import { resolutionFingerprint } from "../lib/depcruise-cache-key.cjs";
 
 // Loaded by computed path: a static import would leave the @mbe/scripts package (turbo boundaries).
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 const depCruiserConfig = createRequire(import.meta.url)(
   join(import.meta.dirname, "..", "..", ".dependency-cruiser.cjs")
 );

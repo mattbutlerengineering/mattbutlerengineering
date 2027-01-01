@@ -333,11 +333,6 @@ describe("App", () => {
     expect(gate.container.querySelector("[data-guest-surface]")).toBeNull();
   });
 
-  it("raises the smallest text to 12px on guest pages (#15335)", () => {
-    const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "index.css"), "utf8");
-    expect(css).toMatch(/html:has\(\[data-guest-surface\]\) \{\s*--rialto-text-xs: 0\.75rem;/);
-  });
-
   it.each([
     ["PublicBookingPage", "menuLink"],
     ["PublicMenu", "bookLink"],
@@ -392,13 +387,23 @@ describe("App", () => {
   });
 
   it("hands the global nav its link labels from the active locale's catalog", () => {
-    renderAt({ phase: "ready" });
+    renderAt({ phase: "signed-out", afterSignOut: false });
     expect(JSON.parse(screen.getByTestId("global-nav").dataset["labels"] ?? "{}")).toEqual({
       marketing: "Home",
       hospitality: "Hospitality",
       rialto: "Design System",
       gen: "Gen Playground",
     });
+  });
+
+  it("shows no site bar over the signed-in app, whose side nav has the way back (ADR-101)", () => {
+    const { container } = renderAt({ phase: "ready" }, DEEP_LINK);
+    expect(container.querySelector("[data-nav-sky]")).toBeNull();
+  });
+
+  it("keeps the bar during setup, which has no side nav", () => {
+    const { container } = renderAt({ phase: "ready" }, "/onboarding");
+    expect(container.querySelector("[data-nav-sky]")).not.toBeNull();
   });
 
   it("renders Outlet in a flex column layout when ready", () => {

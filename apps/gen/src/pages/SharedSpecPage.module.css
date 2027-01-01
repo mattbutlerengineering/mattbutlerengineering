@@ -12,7 +12,7 @@
   align-items: center;
   justify-content: space-between;
   padding: var(--rialto-space-sm) var(--rialto-space-lg);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   background-color: var(--rialto-surface-elevated);
 }
 
@@ -22,7 +22,7 @@
 
 .logoText {
   font-family: var(--rialto-font-display);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   letter-spacing: var(--rialto-tracking-tight);
 }
 
@@ -38,7 +38,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--rialto-space-lg);
-  animation: fadeSlideIn 0.4s var(--rialto-ease-smooth) both;
+  animation: fadeSlideIn var(--rialto-duration-scene) var(--rialto-ease-smooth) both;
 }
 
 @keyframes fadeSlideIn {
@@ -146,7 +146,7 @@
 
 .previewCard {
   position: relative;
-  z-index: 1;
+  z-index: var(--rialto-z-local);
   padding: var(--rialto-space-lg);
   inline-size: 100%;
 }
@@ -158,9 +158,9 @@
 }
 
 .footerLink {
-  color: var(--rialto-accent);
-  text-decoration: none;
-  transition: opacity 0.15s var(--rialto-ease-precision);
+  color: var(--rialto-text-primary);
+  text-decoration: underline;
+  transition: opacity var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .footerLink:hover {
@@ -168,7 +168,7 @@
 }
 
 /* ── Responsive ── */
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .container {
     padding: var(--rialto-space-md) var(--rialto-space-sm);
   }

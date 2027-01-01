@@ -1,7 +1,7 @@
 import type { Appearance } from "@stripe/stripe-js";
 
 const FALLBACK_TEXT_PRIMARY = "#1a1918";
-const FALLBACK_TEXT_SECONDARY = "#6b6660";
+const FALLBACK_TEXT_SECONDARY = "#57524d";
 const FALLBACK_TEXT_PLACEHOLDER = "#6c6868";
 const FALLBACK_SURFACE = "#f8f6f3";
 const FALLBACK_BORDER = "#918d87";

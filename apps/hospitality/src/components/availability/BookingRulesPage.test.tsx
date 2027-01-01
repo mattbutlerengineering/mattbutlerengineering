@@ -109,6 +109,7 @@ describe("BookingRulesPage", () => {
           maxAdvanceBooking: null,
           minAdvanceBooking: 2,
           maxPartySize: 10,
+          defaultReservationDuration: null,
           pacingRules: null,
         },
       },
@@ -122,6 +123,7 @@ describe("BookingRulesPage", () => {
       maxAdvanceBooking: 60,
       minAdvanceBooking: null,
       maxPartySize: 10,
+      defaultReservationDuration: null,
       pacingRules: null,
     });
   });
@@ -159,6 +161,7 @@ describe("BookingRulesPage", () => {
       maxAdvanceBooking: null,
       minAdvanceBooking: null,
       maxPartySize: 10,
+      defaultReservationDuration: null,
       pacingRules: null,
     });
   });

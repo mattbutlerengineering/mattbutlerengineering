@@ -351,10 +351,13 @@ export function EventRequestForm({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
-            <Button variant="primary" type="submit" disabled={phase === "sending"}>
-              {phase === "sending"
-                ? t("bookingWidget.eventRequest.submitting")
-                : t("bookingWidget.eventRequest.submit")}
+            <Button
+              variant="primary"
+              type="submit"
+              isLoading={phase === "sending"}
+              loadingText={t("bookingWidget.eventRequest.submitting")}
+            >
+              {t("bookingWidget.eventRequest.submit")}
             </Button>
           </form>
         </>

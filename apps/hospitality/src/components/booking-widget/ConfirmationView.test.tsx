@@ -607,7 +607,7 @@ describe("ConfirmationView", () => {
         />
       );
       expect(screen.getByText("Add to Calendar")).toBeDefined();
-      expect(screen.getByText("Download .ics")).toBeDefined();
+      expect(screen.getByText("Apple or other calendar")).toBeDefined();
       expect(screen.getByText("Google Calendar")).toBeDefined();
       expect(screen.getByText("Outlook")).toBeDefined();
     });
@@ -663,7 +663,7 @@ describe("ConfirmationView", () => {
       expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
     });
 
-    it("'Download .ics' builds a blob client-side and triggers a real file download", () => {
+    it("'Apple or other calendar' builds a blob client-side and triggers a real file download", () => {
       vi.useFakeTimers();
       const createObjectURL = vi.fn().mockReturnValue("blob:mock-url");
       const revokeObjectURL = vi.fn();
@@ -678,7 +678,7 @@ describe("ConfirmationView", () => {
           venueConfig={makeVenueConfig()}
         />
       );
-      fireEvent.click(screen.getByText("Download .ics"));
+      fireEvent.click(screen.getByText("Apple or other calendar"));
 
       expect(createObjectURL).toHaveBeenCalledTimes(1);
       const blobArg = createObjectURL.mock.calls[0]?.[0];

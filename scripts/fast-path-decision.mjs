@@ -241,6 +241,7 @@ const gh = (args) => execFileSync("gh", args, { encoding: "utf-8" });
 /** Import the built classifier; any failure yields `null` (fail closed). */
 async function loadDistClassifier() {
   try {
+    // @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
     const mod = await import(pathToFileURL(DIST_ENTRY).href);
     const { qualifiesForLowRiskFastPath, reviewersForDiff } = mod;
     return [qualifiesForLowRiskFastPath, reviewersForDiff].every((fn) => typeof fn === "function")

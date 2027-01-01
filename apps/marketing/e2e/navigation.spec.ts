@@ -439,7 +439,7 @@ test.describe("scroll position on navigation", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/shipped");
     await expect(page.getByRole("heading", { name: "Shipped by the factory" })).toBeVisible();
-
+    await layoutSettled(page);
     const offset = await scrollTo(page, 700);
     expect(offset).toBeGreaterThan(650);
     const href = await uniqueStoryHrefInView(page);
@@ -482,6 +482,7 @@ test.describe("scroll position on navigation", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/shipped");
     await expect(page.getByRole("heading", { name: "Shipped by the factory" })).toBeVisible();
+    await layoutSettled(page);
     const offset = await scrollTo(page, 700);
     expect(offset).toBeGreaterThan(650);
 

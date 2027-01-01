@@ -279,7 +279,7 @@ function page(url = "/availability/calendar?tab=calendar") {
               <Route path="availability" element={<AvailabilityLayout />}>
                 <Route path="calendar" element={<AvailabilityPage />} />
                 <Route path="hours" element={<div>Regular hours page</div>} />
-                <Route path="special-dates" element={<div>Special dates page</div>} />
+                <Route path="special-dates" element={<div>Date exceptions page</div>} />
                 <Route path="schedules" element={<div>Schedules page</div>} />
                 <Route path="seasonal/new" element={<div>New seasonal hours page</div>} />
               </Route>
@@ -612,7 +612,7 @@ describe("AvailabilityPage", () => {
       );
     });
 
-    it("sends an old ?tab=special address to Special dates", async () => {
+    it("sends an old ?tab=special address to Date exceptions", async () => {
       renderPage("/availability/calendar?tab=special");
       await waitFor(() =>
         expect(screen.getByTestId("location")).toHaveTextContent(/^\/availability\/special-dates/)
@@ -1380,7 +1380,7 @@ describe("AvailabilityPage Services filter (#7981)", () => {
 });
 
 describe("AvailabilityPage layers", () => {
-  // The Special dates row also reads "Online booking paused" (#8687); the banner is the alert holding it.
+  // The Date exceptions row also reads "Online booking paused" (#8687); the banner is the alert holding it.
   const pausedBanner = () => {
     const alert = screen
       .getAllByRole("alert")
@@ -1604,7 +1604,7 @@ describe("the Availability route table", () => {
           children: [
             { index: true, element: <AvailabilityHubPage /> },
             { path: "calendar", element: <AvailabilityPage /> },
-            { path: "special-dates", element: <div>Special dates page</div> },
+            { path: "special-dates", element: <div>Date exceptions page</div> },
             { path: "seasonal/new", element: <div>New seasonal hours page</div> },
           ],
         },
@@ -1623,7 +1623,7 @@ describe("the Availability route table", () => {
   }
   const address = (router: ReturnType<typeof renderRoutes>) =>
     `${router.state.location.pathname}${router.state.location.search}`;
-  it("sends calendar?tab=special to Special dates, the tab being retired", async () => {
+  it("sends calendar?tab=special to Date exceptions, the tab being retired", async () => {
     const router = renderRoutes("/availability/calendar?tab=special");
     await waitFor(() => expect(address(router)).toBe("/availability/special-dates"));
   });
@@ -1631,7 +1631,7 @@ describe("the Availability route table", () => {
   it("sends the old ?tab=special there with a replace, so Back leaves Availability", async () => {
     const router = renderRoutes("/availability?tab=special");
     await waitFor(() => expect(address(router)).toBe("/availability/special-dates"));
-    expect(screen.getByText("Special dates page")).toBeInTheDocument();
+    expect(screen.getByText("Date exceptions page")).toBeInTheDocument();
     expect(router.state.historyAction).toBe("REPLACE");
     await act(() => router.navigate(-1));
     expect(address(router)).toBe("/setup");
@@ -1653,7 +1653,7 @@ describe("the Availability route table", () => {
     expect(address(router)).toBe("/availability?close=section:sec-bar");
     expect(router.state.historyAction).toBe("REPLACE");
     // Cancel leaves the hub and Back leaves Availability.
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Don't close" }));
     await waitFor(() => expect(address(router)).toBe("/availability"));
     await act(() => router.navigate(-1));
     expect(address(router)).toBe("/setup");

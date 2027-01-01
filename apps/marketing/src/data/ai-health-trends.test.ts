@@ -103,15 +103,21 @@ describe("normalizeHealthTrends", () => {
     const trends = normalizeHealthTrends({ acmmLevel: { points: [] } });
     expect(trends.acmmLevel.label).toBe("ACMM maturity level");
     expect(trends.queueEfficiency.label).toBe("Queue efficiency composite");
-    expect(trends.mutationScore.label).toBe("Mutation score (pilot scope, %)");
   });
 
-  it("reads the mutation-score series, and an older payload without it degrades to empty", () => {
-    const withScore = normalizeHealthTrends({
-      mutationScore: { points: [{ date: "2026-11-16", value: 99.07, note: null }] },
+  it("reads one mutation-score series per service, and degrades to none without them", () => {
+    const { mutationScore } = normalizeHealthTrends({
+      mutationScore: {
+        services: [
+          { label: "reservations", points: [{ date: "2026-11-23", value: null, note: null }] },
+          { label: "users", points: [{ date: "2026-11-16", value: 99.07, note: null }] },
+        ],
+      },
     });
-    expect(withScore.mutationScore.latest).toEqual({ date: "2026-11-16", value: 99.07 });
-    expect(normalizeHealthTrends({}).mutationScore.points).toEqual([]);
+    expect(mutationScore.map((series) => series.label)).toEqual(["reservations", "users"]);
+    expect(mutationScore[1]?.latest).toEqual({ date: "2026-11-16", value: 99.07 });
+    expect(normalizeHealthTrends({}).mutationScore).toEqual([]);
+    expect(normalizeHealthTrends({ mutationScore: { points: [] } }).mutationScore).toEqual([]);
   });
 
   it("counts every calendar day in the displayed span, including dates with no row", () => {

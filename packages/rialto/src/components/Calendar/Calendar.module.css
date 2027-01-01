@@ -22,7 +22,7 @@
   flex: 1;
   text-align: center;
   font-size: var(--rialto-text-sm);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
 }
 
@@ -69,21 +69,21 @@
 .monthGrid {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: calc(var(--rialto-space-2xs) / 2);
   overflow: hidden;
 }
 
 .rowGroup {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: calc(var(--rialto-space-2xs) / 2);
 }
 
 .weekdays,
 .week {
   display: grid;
   grid-template-columns: repeat(7, 34px);
-  gap: 2px;
+  gap: calc(var(--rialto-space-2xs) / 2);
 }
 
 .weekday {
@@ -92,7 +92,7 @@
   justify-content: center;
   block-size: 28px;
   font-size: var(--rialto-text-xs);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-tertiary);
   text-transform: uppercase;
   letter-spacing: var(--rialto-tracking-tight);
@@ -143,7 +143,7 @@
   background: var(--rialto-accent);
   border-color: var(--rialto-accent);
   color: var(--rialto-text-on-accent);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
 }
 
 .dayDisabled,

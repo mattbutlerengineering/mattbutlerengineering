@@ -19,20 +19,20 @@ const TABLE_STATUS_LABELS: Readonly<
 > = {
   "en-US": {
     AVAILABLE: "available",
-    OCCUPIED: "occupied",
-    DIRTY: "dirty",
+    OCCUPIED: "seated",
+    DIRTY: "needs bussing",
     READY: "ready",
   },
   "es-MX": {
     AVAILABLE: "disponible",
     OCCUPIED: "ocupada",
-    DIRTY: "sucia",
+    DIRTY: "por limpiar",
     READY: "lista",
   },
   "fr-CA": {
     AVAILABLE: "disponible",
     OCCUPIED: "occupée",
-    DIRTY: "sale",
+    DIRTY: "à desservir",
     READY: "prête",
   },
 };

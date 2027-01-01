@@ -27,6 +27,22 @@ describe("AppNav", () => {
     expect(screen.queryByRole("link", { name: "eat-sheet" })).toBeNull();
   });
 
+  it("shows staff the wordmark alone once they are signed in (#15402)", () => {
+    render(
+      <AppNav
+        host={hostConfig("mattbutlerengineering.com")}
+        signedIn
+        theme="light"
+        onThemeToggle={vi.fn()}
+      />
+    );
+    expect(screen.getByRole("link", { name: "MBE" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Design System" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Engineering" })).toBeNull();
+    // The phone sidebar has the page's only menu button.
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+  });
+
   it("gives the GlobalNav the site's Engineering menu on mattbutlerengineering.com (#9151)", () => {
     render(
       <AppNav

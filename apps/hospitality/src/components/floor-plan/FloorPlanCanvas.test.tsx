@@ -440,6 +440,29 @@ describe("FloorPlanCanvas", () => {
       expect(screen.getByText("Main Dining")).toBeDefined();
     });
 
+    it("hides the name overlay while it would sit on a table", () => {
+      // jsdom has no layout: the label is 110 by 50 at 8,8; the plan is drawn 1:1.
+      const size = (name: "offsetWidth" | "offsetHeight", value: number) =>
+        vi.spyOn(HTMLElement.prototype, name, "get").mockReturnValue(value);
+      size("offsetWidth", 110);
+      size("offsetHeight", 50);
+      const at = (x: number, y: number) =>
+        makeTable("t1", "Table 1", {
+          shapeMetadata: { x, y, width: 80, height: 60, shape: "rectangle" },
+        });
+      const { rerender } = render(<FloorPlanCanvas {...defaultProps} tables={[at(300, 300)]} />);
+      expect(screen.getByText("Main Dining")).toBeVisible();
+      rerender(<FloorPlanCanvas {...defaultProps} tables={[at(100, 80)]} />);
+      expect(screen.getByText("Main Dining")).not.toBeVisible();
+      rerender(<FloorPlanCanvas {...defaultProps} tables={[at(300, 300)]} />);
+      expect(screen.getByText("Main Dining")).toBeVisible();
+      // The tabletop starts at y 70, below the label, but the chairs above it reach y 50.
+      rerender(<FloorPlanCanvas {...defaultProps} tables={[at(100, 100)]} />);
+      expect(screen.getByText("Main Dining")).not.toBeVisible();
+      // Out of sight only: a screen reader still hears which plan this is.
+      expect(screen.getByText("Main Dining")).not.toHaveStyle({ visibility: "hidden" });
+    });
+
     it("does not show (Active) label when floor plan is not active", () => {
       const inactivePlan = { ...FLOOR_PLAN, isActive: false };
       render(<FloorPlanCanvas {...defaultProps} floorPlan={inactivePlan} />);

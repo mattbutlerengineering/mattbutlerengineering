@@ -35,11 +35,12 @@ const STATUS_CLASS: Record<ReservationStatus, string> = {
   NO_SHOW: styles.statusNoShow ?? "",
 };
 
-/** Statuses that get a visible word; confirmed and completed are the quiet defaults. */
+/** Statuses that get a visible word; confirmed is the quiet default (ADR-092). */
 const STATUS_WORD_STATUSES: ReadonlySet<ReservationStatus> = new Set([
   "PENDING",
   "NO_SHOW",
   "CANCELLED",
+  "COMPLETED",
 ]);
 
 /** Placeholder so the label hook runs unconditionally; its output is used only with a real badge. */
@@ -66,12 +67,13 @@ function ReservationBlockComponent({
 
   const startTime = fmt.formatTime(reservation.startTime);
   const guestName = reservation.guestName || t("timeline.guest");
+  const partyLabel = t("timeline.guests", { count: reservation.partySize });
   const visitNumber = thisVisitNumber(reservation.guest, reservation.status);
   const visitText = visitNumber !== null ? visitLabel(visitNumber, t, fmt.locale) : null;
   const title = [
     t("timeline.block.title", {
       guest: guestName,
-      party: t("timeline.guests", { count: reservation.partySize }),
+      party: partyLabel,
       time: startTime,
       count: clockHourOfInstant(reservation.startTime, fmt),
     }),
@@ -82,7 +84,7 @@ function ReservationBlockComponent({
   const lateLabel = useGuestSignalBadgeLabel(guestSignalBadge ?? NO_BADGE);
   const overrideReason = reservation.overrideReason?.trim() || null;
   // WCAG 2.5.3: the name opens with the on-screen words, in on-screen order, so a voice command
-  // that says what it sees ("Jane Doe 4 · 7:30 PM") matches; extra spoken context follows.
+  // that says what it sees ("Jane Doe 4 guests · 7:30 PM") matches; extra spoken context follows.
   const rsvpText = reservation.inviteRsvp
     ? t("inviteRsvpChip.text", {
         in: reservation.inviteRsvp.in,
@@ -96,7 +98,7 @@ function ReservationBlockComponent({
   const visibleRun = [
     guestName,
     statusWord,
-    `${reservation.partySize} · ${startTime}${visitText !== null ? ` · ${visitText}` : ""}`,
+    `${partyLabel} · ${startTime}${visitText !== null ? ` · ${visitText}` : ""}`,
     rsvpText,
     overrideReason ? t("timeline.block.overrideTag") : null,
   ]
@@ -104,7 +106,6 @@ function ReservationBlockComponent({
     .join(" ");
   const spokenLabel = [
     visibleRun,
-    t("timeline.partyOf", { count: reservation.partySize }),
     // A status shown as a visible word is already spoken in the visible run.
     statusWord === null
       ? t(RESERVATION_STATUS_KEYS[reservation.status]).toLocaleLowerCase(fmt.locale)
@@ -158,7 +159,7 @@ function ReservationBlockComponent({
                     the visible gap, so the status word carries no margin. */}{" "}
               </>
             )}
-            {reservation.partySize} · {startTime}
+            {partyLabel} · {startTime}
             {visitText !== null && ` · ${visitText}`}
           </div>{" "}
           <InviteRsvpChip rsvp={reservation.inviteRsvp} className={styles.inviteRsvp} />{" "}

@@ -9,7 +9,7 @@
   max-inline-size: 100%;
   min-inline-size: 0;
   border-radius: var(--rialto-radius-soft);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
 }
 
 /* ── Table ───────────────────────────────────── */
@@ -34,11 +34,11 @@
   font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-tertiary);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--rialto-tracking-wide);
   text-transform: uppercase;
   text-align: start;
   white-space: nowrap;
-  border-bottom: 1px solid var(--rialto-border);
+  border-bottom: 1px solid var(--rialto-border-subtle);
   user-select: none;
 }
 
@@ -48,16 +48,15 @@
   transition: color var(--rialto-duration-fast) var(--rialto-ease-precision);
 }
 
-.sortable:hover {
-  color: var(--rialto-text-secondary);
-}
-
 .sortActive {
   color: var(--rialto-text-primary);
 }
 
-.sortActive:hover {
-  color: var(--rialto-text-secondary);
+@media (hover: hover) and (pointer: fine) {
+  .sortable:hover,
+  .sortActive:hover {
+    color: var(--rialto-text-secondary);
+  }
 }
 
 /* ── Sort button ─────────────────────────────── */
@@ -108,7 +107,7 @@
   padding: var(--rialto-space-sm) var(--rialto-space-md);
   color: var(--rialto-text-primary);
   text-align: start;
-  border-bottom: 1px solid var(--rialto-border);
+  border-bottom: 1px solid var(--rialto-border-subtle);
 }
 
 /* Beats the start alignment above so the checkbox stays centered in its column. */
@@ -135,16 +134,23 @@
   transition: background var(--rialto-duration-fast) var(--rialto-ease-precision);
 }
 
-.tr:hover {
-  background: rgb(196 146 42 / 0.06);
+@media (hover: hover) and (pointer: fine) {
+  .tr:hover {
+    /* stylelint-disable-next-line function-disallowed-list -- fixed gold glow: the accent token changes with the theme */
+    background: rgb(196 146 42 / 0.06);
+  }
 }
 
 .tr[aria-selected="true"] {
+  /* stylelint-disable-next-line function-disallowed-list -- fixed gold glow: the accent token changes with the theme */
   background: rgb(196 146 42 / 0.1);
 }
 
-.tr[aria-selected="true"]:hover {
-  background: rgb(196 146 42 / 0.14);
+@media (hover: hover) and (pointer: fine) {
+  .tr[aria-selected="true"]:hover {
+    /* stylelint-disable-next-line function-disallowed-list -- fixed gold glow: the accent token changes with the theme */
+    background: rgb(196 146 42 / 0.14);
+  }
 }
 
 /* ── Striped rows ────────────────────────────── */
@@ -152,8 +158,11 @@
   background: var(--rialto-surface-recessed);
 }
 
-.striped .tr:nth-child(even):hover {
-  background: rgb(196 146 42 / 0.08);
+@media (hover: hover) and (pointer: fine) {
+  .striped .tr:nth-child(even):hover {
+    /* stylelint-disable-next-line function-disallowed-list -- fixed gold glow: the accent token changes with the theme */
+    background: rgb(196 146 42 / 0.08);
+  }
 }
 
 /* ── Density ─────────────────────────────────── */

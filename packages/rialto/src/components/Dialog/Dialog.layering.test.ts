@@ -39,4 +39,14 @@ describe("overlay layering", () => {
     expect(zIndex("Select", "dropdown")).toBeGreaterThan(palette);
     expect(zIndex("Toast", "container")).toBeGreaterThan(zIndex("Select", "dropdown"));
   });
+
+  it("keeps a Card still while it holds an open Dialog, so its lift can't trap the overlay", () => {
+    const css = fs.readFileSync(path.join(COMPONENTS, "Card", "Card.module.css"), "utf-8");
+    const lift = css.indexOf("translateY(-3px)");
+    const still = css.search(
+      /\.card:has\(\[data-rialto-dialog-overlay\]\),\s*\.flat:has\(\[data-rialto-dialog-overlay\]\)\s*\{[^}]*transform: none !important;[^}]*transition: none;/
+    );
+    // `!important` because a tilt card carries its transform inline.
+    expect(still).toBeGreaterThan(lift);
+  });
 });

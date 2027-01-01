@@ -680,16 +680,15 @@ describe("holdService", () => {
           fn({
             $executeRawUnsafe: vi.fn().mockResolvedValue(0),
             $executeRaw: vi.fn().mockResolvedValue(0),
-            $queryRaw: vi.fn().mockResolvedValue([
-              {
-                isActive: true,
-                minSeats: 4,
-                maxSeats: 6,
-                capacity: 6,
-                minCovers: 1,
-                maxCovers: 6,
-              },
-            ]),
+            // combinationStillTakes re-reads every member table in one batched query
+            // (mbe-auditor perf audit), then the combination row.
+            $queryRaw: vi
+              .fn()
+              .mockResolvedValueOnce([
+                { id: "table-1", isActive: true },
+                { id: "table-2", isActive: true },
+              ])
+              .mockResolvedValueOnce([{ isActive: true, minSeats: 4, maxSeats: 6 }]),
             reservation: { findFirst: vi.fn().mockResolvedValue(null) },
             reservationHold: {
               findFirst: vi.fn().mockResolvedValue(null),

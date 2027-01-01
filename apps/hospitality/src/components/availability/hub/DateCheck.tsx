@@ -27,19 +27,14 @@ export function DateCheck({ date, onDateChange, answer, today }: DateCheckProps)
   const format = useVenueFormat();
   return (
     <section className={styles.check}>
-      <div className={styles.checkField}>
-        <DatePicker
-          label={t("availabilityHub.dateCheck.label")}
-          value={date}
-          onChange={onDateChange}
-          editable
-          defaultMonth={today}
-          locale={format.locale}
-        />
-        <Link to={availabilityPath({ view: "calendar" })} className={styles.link}>
-          {t("availabilityHub.hub.openCalendar")}
-        </Link>
-      </div>
+      <DatePicker
+        label={t("availabilityHub.dateCheck.label")}
+        value={date}
+        onChange={onDateChange}
+        editable
+        defaultMonth={today}
+        locale={format.locale}
+      />
       {/* Always mounted, so a screen reader hears the sentence when it arrives. */}
       <div className={styles.answer} aria-live="polite" data-testid="hub-date-answer">
         {/* No link to the date itself until the calendar can open on one (D5.3). */}
@@ -49,6 +44,9 @@ export function DateCheck({ date, onDateChange, answer, today }: DateCheckProps)
           </Text>
         )}
       </div>
+      <Link to={availabilityPath({ view: "calendar" })} className={styles.link}>
+        {t("availabilityHub.hub.openCalendar")}
+      </Link>
     </section>
   );
 }

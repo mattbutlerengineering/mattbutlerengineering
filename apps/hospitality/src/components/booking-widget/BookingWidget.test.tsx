@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { goAhead } from "../../test/answer-question.js";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BookingWidget } from "./BookingWidget.js";
 import { ApiClientError } from "@mbe/api-client";
@@ -62,6 +63,22 @@ type MockTextAreaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement> & {
 };
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  ConfirmDialog: ({
+    open,
+    title,
+    confirmLabel,
+    onConfirm,
+  }: {
+    open: boolean;
+    title: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+  }) =>
+    open ? (
+      <div role="alertdialog" aria-label={title}>
+        <button onClick={onConfirm}>{confirmLabel}</button>
+      </div>
+    ) : null,
   PaperLoader: (props: { "aria-label": string }) => (
     <div role="img" aria-label={props["aria-label"]} />
   ),
@@ -306,14 +323,22 @@ describe("BookingWidget", () => {
   // venueSlug is mandatory for booking since #4487 — the hold lifecycle runs
   // through /public/v1/venues/:slug/holds, the only hold route an anonymous
   // widget may call.
-  const renderWidget = () => {
+  const renderWidget = (props: Partial<React.ComponentProps<typeof BookingWidget>> = {}) => {
     const client = new QueryClient();
-    return render(<BookingWidget venueId="v1" venueSlug="the-oak-table" />, {
+    return render(<BookingWidget venueId="v1" venueSlug="the-oak-table" {...props} />, {
       wrapper: ({ children }) => (
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       ),
     });
   };
+
+  it("tells the page which step the guest is on, from the first one (ADR-103)", async () => {
+    const onStepReached = vi.fn();
+    await act(async () => {
+      renderWidget({ onStepReached });
+    });
+    expect(onStepReached.mock.calls).toEqual([["date-party"]]);
+  });
 
   it("bounds the date picker by the venue's maxAdvanceBooking", async () => {
     mockApi.venues.getPublicConfig.mockResolvedValue({
@@ -1004,7 +1029,7 @@ describe("BookingWidget", () => {
 
     await waitFor(() => expect(screen.getByText("Reservation Confirmed!")).toBeDefined());
     expect(screen.getByText("Add to Calendar")).toBeDefined();
-    expect(screen.getByText("Download .ics")).toBeDefined();
+    expect(screen.getByText("Apple or other calendar")).toBeDefined();
     expect(screen.getByText("Google Calendar")).toBeDefined();
     expect(screen.getByText("Outlook")).toBeDefined();
   });
@@ -1753,6 +1778,7 @@ describe("BookingWidget", () => {
 
       // Failing to leave surfaces an error alert instead of swallowing the rejection
       fireEvent.click(screen.getByRole("button", { name: "Leave waitlist" }));
+      goAhead("Leave waitlist");
       const alert = await screen.findByTestId("alert");
       expect(alert).toHaveTextContent(/Could not leave waitlist/i);
 
@@ -1783,7 +1809,7 @@ describe("BookingWidget", () => {
   });
 
   describe("paid table upgrades with configured-but-disabled venue deposit (#12876)", () => {
-    it("shows only the $15.00 table upgrade fee (not $40.00) when venue deposit is disabled", async () => {
+    async function reachPaymentWithUpgradedTable() {
       mockApi.venues.getPublicConfig.mockResolvedValue({
         name: "The Oak Table",
         slug: "the-oak-table",
@@ -1861,11 +1887,57 @@ describe("BookingWidget", () => {
       fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ada Guest" } });
       fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ada@example.com" } });
       fireEvent.click(screen.getByRole("button", { name: "Complete Reservation" }));
+      await screen.findByTestId("stripe-elements");
+    }
+
+    it("shows only the $15.00 table upgrade fee (not $40.00) when venue deposit is disabled", async () => {
+      mockApi.publicVenue.depositIntent.mockResolvedValue({
+        clientSecret: "pi_secret_upgrade",
+        intentType: "payment",
+        depositId: "dep-upgrade",
+        amountCents: 1500,
+        currency: "usd",
+      });
+      await reachPaymentWithUpgradedTable();
 
       // PaymentStep must display $15.00 (upgrade fee only), NEVER $40.00 ($25 disabled base + $15 upgrade)
-      await screen.findByTestId("stripe-elements");
       expect(screen.getByRole("button", { name: /\$15\.00/ })).toBeInTheDocument();
       expect(screen.queryByText(/\$40\.00/)).toBeNull();
+    });
+
+    it("shows the intent's amount when the server adds the base deposit to the fee (#15456)", async () => {
+      const { useStripe, useElements } = await import("@stripe/react-stripe-js");
+      vi.mocked(useStripe).mockReturnValue({
+        confirmPayment: vi.fn().mockResolvedValue({ paymentIntent: { id: "pi_risky" } }),
+      } as unknown as ReturnType<typeof useStripe>);
+      vi.mocked(useElements).mockReturnValue({} as unknown as ReturnType<typeof useElements>);
+      // A guest the venue rates risky pays the $25 base on top of the $15 fee.
+      mockApi.publicVenue.depositIntent.mockResolvedValue({
+        clientSecret: "pi_secret_risky",
+        intentType: "payment",
+        depositId: "dep-risky",
+        amountCents: 4000,
+        currency: "usd",
+      });
+      mockApi.holds.confirmForVenue.mockResolvedValue({
+        reservation: {
+          id: "res-risky",
+          venueId: "v1",
+          date: FUTURE_DATE,
+          startTime: `${FUTURE_DATE}T19:00:00.000Z`,
+          endTime: `${FUTURE_DATE}T20:30:00.000Z`,
+          partySize: 2,
+          status: "CONFIRMED",
+          guestName: "Ada Guest",
+        },
+        manageToken: null,
+      });
+      await reachPaymentWithUpgradedTable();
+
+      fireEvent.click(await screen.findByRole("button", { name: "Authorize $40.00" }));
+
+      await waitFor(() => expect(screen.getByText("Reservation Confirmed!")).toBeDefined());
+      expect(screen.getByText(/your card secures a deposit of/i).textContent).toContain("$40.00");
     });
   });
 

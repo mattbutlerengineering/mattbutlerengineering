@@ -46,16 +46,30 @@ function team(
   hostEmergencyClose = false,
   viewerCanChangeOwners = false
 ): VenueTeam {
+  const showNames = viewerRole === "manager";
   return {
     members: [
-      { userSub: "auth0|olive", role: "manager", isViewer: false, isOwner: true },
+      {
+        userSub: "auth0|olive",
+        displayName: showNames ? "Olive Chen" : null,
+        role: "manager",
+        isViewer: false,
+        isOwner: true,
+      },
       {
         userSub: "auth0|maria",
+        displayName: showNames ? "Maria Lopez" : null,
         role: "manager",
         isViewer: viewerRole === "manager",
         isOwner: false,
       },
-      { userSub: "auth0|sam", role: "host", isViewer: viewerRole === "host", isOwner: false },
+      {
+        userSub: "auth0|sam",
+        displayName: showNames ? "Sam Rivera" : null,
+        role: "host",
+        isViewer: viewerRole === "host",
+        isOwner: false,
+      },
     ],
     hostEmergencyClose,
     viewerRole,
@@ -100,45 +114,89 @@ describe("TeamRolesCard", () => {
     expect(nesting, "React reported invalid DOM nesting").toEqual([]);
   });
 
-  it("shows each member's role and marks the viewer", () => {
+  it("shows each member's display name, role, and marks the viewer", () => {
     renderCard();
 
-    expect(screen.getByRole("combobox", { name: "Role for auth0|maria" })).toHaveTextContent(
+    expect(screen.getByText("Olive Chen")).toBeInTheDocument();
+    expect(screen.getByText("Maria Lopez")).toBeInTheDocument();
+    expect(screen.getByText("Sam Rivera")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Role for Maria Lopez" })).toHaveTextContent(
       "Manager"
     );
-    expect(screen.getByRole("combobox", { name: "Role for auth0|sam" })).toHaveTextContent("Host");
+    expect(screen.getByRole("combobox", { name: "Role for Sam Rivera" })).toHaveTextContent("Host");
     expect(screen.getByText("You")).toBeInTheDocument();
+  });
+
+  it("falls back to userSub when displayName is missing, blank, or an email", () => {
+    teamQuery.value = {
+      data: {
+        members: [
+          {
+            userSub: "auth0|missing",
+            displayName: null,
+            role: "manager",
+            isViewer: true,
+            isOwner: true,
+          },
+          {
+            userSub: "auth0|blank",
+            displayName: "   ",
+            role: "host",
+            isViewer: false,
+            isOwner: false,
+          },
+          {
+            userSub: "auth0|email",
+            displayName: "sam@example.com",
+            role: "host",
+            isViewer: false,
+            isOwner: false,
+          },
+        ],
+        hostEmergencyClose: false,
+        viewerRole: "manager",
+        viewerCanChangeOwners: true,
+      },
+      isLoading: false,
+      error: null,
+    };
+    renderCard();
+
+    expect(screen.getByRole("combobox", { name: "Role for auth0|missing" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Role for auth0|blank" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Role for auth0|email" })).toBeInTheDocument();
+    expect(screen.queryByText("sam@example.com")).toBeNull();
   });
 
   it("keeps the team on screen when a later refresh fails (#14862)", () => {
     teamQuery.value = { data: team("manager"), isLoading: false, error: new Error("offline") };
     renderCard();
 
-    expect(screen.getByRole("combobox", { name: "Role for auth0|maria" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Role for Maria Lopez" })).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't refresh");
   });
 
   it("shows an owner's role as read-only text to a manager who is not an owner", () => {
     renderCard();
 
-    expect(screen.queryByRole("combobox", { name: "Role for auth0|olive" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Role for Olive Chen" })).toBeNull();
     expect(screen.getByTestId("team-role-auth0|olive")).toHaveTextContent("Manager");
-    expect(screen.getByRole("combobox", { name: "Role for auth0|maria" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Role for Maria Lopez" })).toBeInTheDocument();
   });
 
   it("lets an owner or admin change an owner's role", () => {
     teamQuery.value = { data: team("manager", false, true), isLoading: false, error: null };
     renderCard();
 
-    expect(screen.getByRole("combobox", { name: "Role for auth0|olive" })).toHaveTextContent(
+    expect(screen.getByRole("combobox", { name: "Role for Olive Chen" })).toHaveTextContent(
       "Manager"
     );
   });
 
-  it("lets a Manager make a Host a Manager", async () => {
+  it("lets a Manager make a Host a Manager using userSub", async () => {
     renderCard();
 
-    fireEvent.click(screen.getByRole("combobox", { name: "Role for auth0|sam" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Role for Sam Rivera" }));
     fireEvent.click(screen.getByRole("option", { name: "Manager" }));
 
     await waitFor(() => {
@@ -174,7 +232,7 @@ describe("TeamRolesCard", () => {
     );
     renderCard();
 
-    fireEvent.click(screen.getByRole("combobox", { name: "Role for auth0|maria" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Role for Maria Lopez" }));
     fireEvent.click(screen.getByRole("option", { name: "Host" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -193,6 +251,10 @@ describe("TeamRolesCard", () => {
     expect(
       screen.getByText("Hosts can close the whole venue for tonight in an emergency.")
     ).toBeInTheDocument();
+    expect(screen.getByText("auth0|olive")).toBeInTheDocument();
+    expect(screen.getByText("auth0|maria")).toBeInTheDocument();
+    expect(screen.getByText("auth0|sam")).toBeInTheDocument();
+    expect(screen.queryByText("Olive Chen")).toBeNull();
     expect(screen.getAllByText("Manager")).toHaveLength(2);
     expect(screen.getAllByText("Host")).toHaveLength(1);
   });

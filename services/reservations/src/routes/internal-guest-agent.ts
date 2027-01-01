@@ -29,6 +29,10 @@ import {
   unsentRefundFee,
   keptDepositFee,
 } from "../services/cancellation-policy.js";
+import {
+  acceptedTermsForReservation,
+  withAcceptedTerms,
+} from "../services/accepted-event-terms.js";
 import { partyCame } from "../services/party-came.js";
 import {
   DuplicateGuestAgentConfirmNonceError,
@@ -1080,11 +1084,13 @@ export function registerInternalGuestAgentRoutes(
           );
         }
 
-        const [deposit, policy, came] = await Promise.all([
+        const [deposit, venuePolicy, acceptedTerms, came] = await Promise.all([
           depositService.getByReservationId(reservation.id),
           venueService.getPolicyById(venueId),
+          acceptedTermsForReservation(reservation),
           partyCame(reservation),
         ]);
+        const policy = withAcceptedTerms(venuePolicy, acceptedTerms);
         const fee = quoteCancellation(deposit, policy, came, new Date(reservation.startTime));
 
         await recordAuditSafe(venueId, token.id, "modify_or_cancel_reservation", 200);

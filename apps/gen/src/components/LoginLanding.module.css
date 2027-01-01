@@ -27,7 +27,7 @@
   gap: var(--rialto-space-md);
   width: 100%;
   padding: var(--rialto-space-xl);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   background: var(--rialto-surface-recessed);
 }
@@ -53,26 +53,27 @@
   gap: var(--rialto-space-2xs);
   padding: var(--rialto-space-md);
   text-align: center;
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface-elevated);
   /* Decorative, not a status loop — WCAG 2.2.2 requires it to pause rather
      than run forever. 3 cycles reads as "demonstrating the flow" without
      turning into ambient background motion. */
-  animation: stagePulse 5s var(--rialto-ease-smooth, ease-in-out) 3;
+  animation: stagePulse calc(var(--rialto-duration-ambient) * 0.625)
+    var(--rialto-ease-smooth, ease-in-out) 3;
 }
 
 .stage:nth-child(1) {
   animation-delay: 0s;
 }
 .stage:nth-child(2) {
-  animation-delay: 1s;
+  animation-delay: calc(var(--rialto-duration-ambient) / 8);
 }
 .stage:nth-child(3) {
-  animation-delay: 2s;
+  animation-delay: calc(var(--rialto-duration-ambient) / 4);
 }
 .stage:nth-child(4) {
-  animation-delay: 3s;
+  animation-delay: calc(var(--rialto-duration-ambient) * 0.375);
 }
 
 /* Decorative connector between stages (removed from the a11y tree via pseudo). */
@@ -80,7 +81,7 @@
   content: "→";
   position: absolute;
   top: 50%;
-  right: calc(var(--rialto-space-md) * -1);
+  inset-inline-end: calc(var(--rialto-space-md) * -1);
   transform: translate(50%, -50%);
   color: var(--rialto-text-tertiary);
   line-height: 1;
@@ -100,7 +101,7 @@
   0%,
   35%,
   100% {
-    border-color: var(--rialto-border);
+    border-color: var(--rialto-border-subtle);
     box-shadow: none;
     transform: translateY(0);
   }
@@ -119,7 +120,7 @@
 }
 
 /* Stack the flow vertically on narrow viewports; drop the horizontal arrows. */
-@media (max-width: 40rem) {
+@media (max-width: 639px) {
   .stage:not(:last-child)::after {
     content: none;
   }

@@ -5,9 +5,7 @@ import { MemoryRouter } from "react-router";
 import { localeRuntime } from "./runtime.js";
 import esMX from "./catalogs/es-MX.json";
 import frCA from "./catalogs/fr-CA.json";
-import { ProfilePage } from "../pages/ProfilePage.js";
 import { SettingsPage } from "../pages/SettingsPage.js";
-import { AdminPage } from "../pages/AdminPage.js";
 import { BookingWidgetDemoPage } from "../pages/BookingWidgetDemoPage.js";
 import { NotFoundPage } from "../pages/NotFoundPage.js";
 import { evaluateCancellationQuote } from "../hooks/useCancellationQuote.js";
@@ -33,21 +31,12 @@ vi.mock("@mbe/auth/react", () => ({
     sessionExpired: false,
     signOut: vi.fn(),
   }),
-  useSessionTiming: () => ({ expiresAt: undefined, issuedAt: undefined }),
 }));
 const CURRENT_USER = { data: USER, isLoading: false, error: null, refetch: vi.fn() };
-const USERS = {
-  data: [USER],
-  pagination: { total: 1, totalPages: 1 },
-  isLoading: false,
-  error: null,
-  refetch: vi.fn(),
-};
 vi.mock("../hooks/useUsers.js", () => ({
   useCurrentUser: () => CURRENT_USER,
   useUpdateCurrentUser: () => ({ mutateAsync: vi.fn() }),
   useUpdatePreferences: () => ({ mutateAsync: vi.fn() }),
-  useUsers: () => USERS,
 }));
 vi.mock("../hooks/use-theme", () => ({ useTheme: () => ({ theme: "system", setTheme: vi.fn() }) }));
 vi.mock("../components/LanguageRegionCard.js", () => ({ LanguageRegionCard: () => null }));
@@ -123,12 +112,9 @@ interface Expected {
   readonly tag: "es-MX" | "fr-CA";
   readonly catalog: unknown;
   readonly profileEdit: string;
-  readonly profileAgo: string;
   readonly settingsTitle: string;
   readonly settingsAppearance: string;
   readonly settingsAccessTokens: string;
-  readonly adminUsers: string;
-  readonly adminShown: string;
   readonly widgetTitle: string;
   readonly widgetFeature: string;
   readonly notFoundBack: string;
@@ -141,12 +127,9 @@ const CASES: readonly Expected[] = [
     tag: "es-MX",
     catalog: esMX,
     profileEdit: "Editar perfil",
-    profileAgo: "hace 5 min",
     settingsTitle: "Configuración",
     settingsAppearance: "Apariencia",
     settingsAccessTokens: "Conecta un asistente de IA",
-    adminUsers: "Usuarios totales",
-    adminShown: "1 usuario mostrado",
     widgetTitle: "Widget de reservas",
     widgetFeature: "Código para integrar",
     notFoundBack: "Volver al servicio de esta noche",
@@ -157,12 +140,9 @@ const CASES: readonly Expected[] = [
     tag: "fr-CA",
     catalog: frCA,
     profileEdit: "Modifier le profil",
-    profileAgo: "il y a 5 min",
     settingsTitle: "Paramètres",
     settingsAppearance: "Apparence",
     settingsAccessTokens: "Connecter un assistant IA",
-    adminUsers: "Total des utilisateurs",
-    adminShown: "1 utilisateur affiché",
     widgetTitle: "Widget de réservation",
     widgetFeature: "Code d'intégration",
     notFoundBack: "Retour au service de ce soir",
@@ -172,13 +152,6 @@ const CASES: readonly Expected[] = [
 ];
 
 describe.each(CASES)("staff pages in $tag", (c) => {
-  it("translates the profile page", async () => {
-    await useLocale(c.tag, c.catalog);
-    render(<ProfilePage />, { wrapper: ToastProvider });
-    expect(screen.getByRole("button", { name: c.profileEdit })).toBeInTheDocument();
-    expect(screen.getAllByText(c.profileAgo).length).toBeGreaterThan(0);
-  });
-
   it("translates the settings page", async () => {
     await useLocale(c.tag, c.catalog);
     render(
@@ -190,14 +163,8 @@ describe.each(CASES)("staff pages in $tag", (c) => {
     );
     expect(screen.getByRole("heading", { name: c.settingsTitle })).toBeInTheDocument();
     expect(screen.getByText(c.settingsAppearance)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: c.profileEdit })).toBeInTheDocument();
     expect(screen.getByText(c.settingsAccessTokens)).toBeInTheDocument();
-  });
-
-  it("translates the admin page", async () => {
-    await useLocale(c.tag, c.catalog);
-    render(<AdminPage />);
-    expect(screen.getByText(c.adminUsers)).toBeInTheDocument();
-    expect(screen.getByText(c.adminShown)).toBeInTheDocument();
   });
 
   it("translates the booking widget demo page", async () => {

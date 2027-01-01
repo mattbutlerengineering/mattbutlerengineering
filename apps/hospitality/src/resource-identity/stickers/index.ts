@@ -6,14 +6,12 @@ import {
   ChatSticker,
   DashboardSticker,
   EventsSticker,
+  HelpSticker,
   HostSticker,
   MenusSticker,
   NightSticker,
-  ProfileSticker,
   SettingsSticker,
-  TerminologySticker,
   TimelineSticker,
-  UsersSticker,
 } from "./concepts.js";
 import { GuestSticker, ReservationSticker, WalkInSticker } from "./guest.js";
 import { RegularHoursSticker, SeasonalHoursSticker, SpecialHoursSticker } from "./hours.js";
@@ -39,7 +37,7 @@ export const STICKERS: Readonly<Record<StickerId, () => ReactElement>> = {
   regularHours: RegularHoursSticker,
   seasonalHours: SeasonalHoursSticker,
   specialHours: SpecialHoursSticker,
-  specialDate: SpecialDateSticker,
+  dateException: SpecialDateSticker,
   closure: ClosureSticker,
   bookingRules: BookingRulesSticker,
   guest: GuestSticker,
@@ -59,9 +57,7 @@ export const STICKERS: Readonly<Record<StickerId, () => ReactElement>> = {
   menus: MenusSticker,
   events: EventsSticker,
   chat: ChatSticker,
-  profile: ProfileSticker,
   settings: SettingsSticker,
-  terminology: TerminologySticker,
-  users: UsersSticker,
+  help: HelpSticker,
   activity: ActivitySticker,
 };

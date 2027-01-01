@@ -51,18 +51,24 @@ export const RESPONSIVE_PROBE = () => {
   const interactive = all.filter((el) =>
     el.matches("button, a[href], [role=button], input:not([type=hidden]), select, [role=tab]")
   );
+  // A checkbox or switch hides its 1x1 input; the label around it is what a finger hits.
+  const target = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    const owner = r.width <= 1 && el instanceof HTMLInputElement ? el.labels?.[0] : undefined;
+    return owner?.getBoundingClientRect() ?? r;
+  };
   const small = vw <= 1024;
   const tapTargets = small
     ? interactive
         .filter((el) => {
-          const r = el.getBoundingClientRect();
+          const r = target(el);
           // Text links and buttons may be narrow; only icon-only controls need 44px across.
           const hasText = (el.textContent ?? "").trim() !== "";
           return r.height < 44 || (!hasText && r.width < 44);
         })
         .slice(0, 12)
         .map((el) => {
-          const r = el.getBoundingClientRect();
+          const r = target(el);
           return `${label(el)} ${Math.round(r.width)}x${Math.round(r.height)}`;
         })
     : [];
@@ -102,7 +108,9 @@ export const RESPONSIVE_PROBE = () => {
       );
   }
 
+  // ADR-094: a key cap is a picture of a key, so it may be smaller than the 12px floor.
   const smallText = all
+    .filter((el) => el.closest("kbd") === null)
     .filter((el) => el.children.length === 0 && (el.textContent ?? "").trim() !== "")
     .filter((el) => parseFloat(getComputedStyle(el).fontSize) < 12)
     .slice(0, 10)

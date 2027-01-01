@@ -34,7 +34,6 @@ import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { useChatFeedback } from "../hooks/useChatFeedback.js";
 import { useChatUndo } from "../hooks/useChatUndo.js";
-import { useChatHandoffPanel } from "../hooks/useChatHandoff.js";
 import { useChatLaunchListener, type ChatLaunchRequest } from "../hooks/useChatLaunch.js";
 import { FloorPlanProposalProvider, useFloorPlanProposal } from "../hooks/useFloorPlanProposal.js";
 import { getSessionLapseCopy } from "../constants/session-lapse-copy.js";
@@ -65,18 +64,21 @@ import { BrokenPage } from "./error-page/BrokenPage.js";
 import { DashboardSidebar } from "./DashboardSidebar.js";
 import { CommandPalette } from "./CommandPalette.js";
 import { FeedbackControl } from "./FeedbackControl.js";
-import { LocalePicker } from "./LocalePicker/index.js";
+import { currentHostConfig } from "../lib/host-brand.js";
+import { InstallLinks } from "./InstallLinks.js";
+import { LayoutErrorScreen } from "./LayoutErrorScreen.js";
+import { SiteRow } from "./SiteRow.js";
 import { SignedInUser } from "./SignedInUser.js";
 import { SystemHealthBadge } from "./SystemHealthBadge.js";
-import { availabilityPath, readExplainAddress } from "./availability/availability-address.js";
+import { availabilityPath } from "./availability/availability-address.js";
 import { OnlinePausedPill } from "./availability/OnlinePausedPill.js";
-import { OpenHandoffsIndicator } from "./chat/OpenHandoffsBanner.js";
 import { ChatScopePopover } from "./chat/ChatScopePopover.js";
 import { hospitalityToolSkeleton } from "./chat/chatToolSkeleton.js";
 import { PreServiceNudgesIndicator } from "./PreServiceNudges.js";
 import { RecordCrumbContext, type RecordCrumb } from "./availability/record-crumb.js";
 import { SubnavSlotContext, type SubnavSlot } from "./availability/rail/subnav-slot.js";
 import { VenueSwitcher } from "./VenueSwitcher.js";
+import { useViewport } from "../hooks/useViewport.js";
 import { PageIdentityScope } from "../resource-identity/PageIdentityScope.js";
 import { resourceForPath } from "../resource-identity/resource-for-path.js";
 import { conceptForPath } from "../resource-identity/concept-for-path.js";
@@ -101,20 +103,20 @@ export const ROUTE_LABEL_KEYS = {
   menus: "layout.routes.menus",
   "booking-widget": "layout.routes.bookingWidget",
   onboarding: "layout.routes.onboarding",
-  profile: "layout.routes.profile",
   settings: "layout.routes.settings",
-  terminology: "layout.routes.terminology",
+  // `/terminology` and `/help/availability` only redirect to Help (#15351).
+  terminology: "layout.routes.help",
   help: "layout.routes.help",
-  admin: "layout.routes.admin",
   dashboard: "layout.routes.dashboard",
   group: "layout.routes.group",
   activity: "layout.routes.activity",
+  // `/profile` only redirects to Settings (#15351).
+  profile: "layout.routes.settings",
   // `/setup` and `/setup/hours` only redirect to the Availability hub (#10032).
   setup: "layout.routes.availability",
   chat: "layout.routes.chat",
   // The children of `availability`. A key with a slash names a segment under that parent, where
   // the segment alone does not say what the page is; `*` stands for an id.
-  "help/availability": "availabilityHub.guide.title",
   "availability/hours": "availabilityHub.routes.regularHours",
   "availability/schedules": "availabilityV2.routes.schedules",
   "availability/exceptions": "availabilityV2.routes.exceptions",
@@ -149,11 +151,9 @@ function routeLabel(t: TFunction, segment: string, parent?: string): string {
   return parent === undefined ? t("layout.notFound") : t("layout.details");
 }
 
-/** The label of the whole page at `segments`: the Availability hub is its sidebar item, Overview. */
+/** The label of the whole page at `segments`. */
 function pageLabelFor(t: TFunction, segments: string[]): string {
-  if (segments.length === 1 && segments[0] === "availability")
-    return t("availabilityHub.rail.overview");
-  if (isUnmatchedNonRouteSegment(segments, segments.length - 1)) return t("layout.notFound");
+  if (isUnmatchedHelpChild(segments, segments.length - 1)) return t("layout.notFound");
   return routeLabel(t, segments.at(-1) ?? "", segments.at(-2));
 }
 
@@ -203,31 +203,9 @@ function useIsDockedViewport(): boolean {
   return isDocked;
 }
 
-/** Intermediate path segments with no route of their own (e.g. "/help" only
- * exists as a parent of "/help/availability"), so their crumb must not link
- * anywhere (#12429). */
-const NON_ROUTE_CRUMB_SEGMENTS = new Set(["help"]);
-
-/** For each `NON_ROUTE_CRUMB_SEGMENTS` parent, the children that are real declared routes under
- * it (see main.tsx) — currently only "/help/availability". Any other child of that parent matches
- * no route either, so it must read "Page not found" too, not fall through to the generic
- * record-id-style "Details" label (#12429). */
-const NON_ROUTE_CRUMB_CHILDREN: Readonly<Record<string, ReadonlySet<string>>> = {
-  help: new Set(["availability"]),
-};
-
-/** True when `segments[index]` matches no route: either it is a `NON_ROUTE_CRUMB_SEGMENTS` entry
- * with nothing after it (bare "/help"), or it is a child of one that isn't itself a declared
- * route under that parent (e.g. "/help/nope", as opposed to "/help/availability"). Either way the
- * segment must read like every other unmatched URL, not its parent's label or "Details" (#12429). */
-function isUnmatchedNonRouteSegment(segments: string[], index: number): boolean {
-  const segment = segments[index]!;
-  if (index === segments.length - 1 && NON_ROUTE_CRUMB_SEGMENTS.has(segment)) return true;
-  const parent = segments[index - 1];
-  if (parent !== undefined && NON_ROUTE_CRUMB_SEGMENTS.has(parent)) {
-    return !(NON_ROUTE_CRUMB_CHILDREN[parent]?.has(segment) ?? false);
-  }
-  return false;
+/** `/help` has no pages under it, so "/help/nope" is an unmatched URL, not a record (#12429). */
+function isUnmatchedHelpChild(segments: string[], index: number): boolean {
+  return index > 0 && segments[0] === "help";
 }
 
 /** Operational pages that should redirect to the Availability hub when not yet ready */
@@ -287,7 +265,6 @@ function DashboardLayoutInner() {
   const chatStream = useRefreshingChatStream();
   const sendChatFeedback = useChatFeedback();
   const onChatUndo = useChatUndo();
-  const { handoffDraft: chatHandoffDraft, onHandoff: onChatHandoff } = useChatHandoffPanel();
   useSSESync();
   useArrivalAlerts();
 
@@ -502,8 +479,8 @@ function DashboardLayoutInner() {
   );
 
   const sections = useMemo(
-    () => buildNavSections(readiness, isAdmin, t, navOptions),
-    [readiness, isAdmin, t, navOptions]
+    () => buildNavSections(readiness, t, navOptions),
+    [readiness, t, navOptions]
   );
 
   const onChatPage = path === "/chat";
@@ -544,6 +521,8 @@ function DashboardLayoutInner() {
   const pageResource = resourceForPath(location.pathname, location.search);
 
   // Build breadcrumb items from current route
+  // A phone's bar has room for the parent and the page, not the whole trail (#15506).
+  const isPhone = useViewport() === "phone";
   const breadcrumbs = useMemo((): BreadcrumbItem[] => {
     const pathname = location.pathname;
     // Strip the basename "/hospitality" if present
@@ -564,9 +543,6 @@ function DashboardLayoutInner() {
     const sectionLabel = sectionLabelForSegment(sections, segments[0]!);
     if (sectionLabel) items.push({ label: sectionLabel });
 
-    const { date, partySize } = readExplainAddress(location);
-    const explained = { partySize, ...(date ? { date } : {}) };
-
     // Build intermediate + final crumbs
     let accumulated = "";
     for (let i = 0; i < segments.length; i++) {
@@ -574,39 +550,25 @@ function DashboardLayoutInner() {
       const isLast = i === segments.length - 1;
       const label =
         (isLast && recordLabel) ||
-        (isUnmatchedNonRouteSegment(segments, i)
+        (isUnmatchedHelpChild(segments, i)
           ? t("layout.notFound")
           : routeLabel(t, segments[i]!, segments[i - 1]));
 
-      if (isLast || NON_ROUTE_CRUMB_SEGMENTS.has(segments[i]!)) {
+      if (isLast) {
         items.push({ label });
       } else {
-        // The walk replays one day and party, so its way back returns to them.
-        const target =
-          accumulated === availabilityPath({ view: "explain" })
-            ? availabilityPath({ view: "explain", ...explained })
-            : accumulated;
+        const target = accumulated;
         items.push({ label, onClick: () => navigate(target) });
       }
     }
 
-    // The guide explains the hub, and "/help" has no page of its own, so its way back is the hub.
-    if (segments.join("/") === "help/availability") {
-      items.splice(-2, 1, {
-        label: t("layout.routes.availability"),
-        onClick: () => navigate(availabilityPath({ view: "hub" })),
-      });
-    }
-
-    // The hub is the section and, as its own page, Overview: one crumb per route level.
-    if (segments.length === 1 && segments[0] === "availability") {
-      const last = items.pop()!;
-      items.push({ label: last.label, onClick: () => navigate(availabilityPath({ view: "hub" })) });
-      items.push({ label: t("availabilityHub.rail.overview") });
-    }
-
     return items;
   }, [location, navigate, t, recordLabel, sections]);
+
+  const wayOut = {
+    site: { theme: resolvedTheme, onThemeToggle: toggleTheme },
+    user: { name: userName, onSignOut: () => void signOut() },
+  };
 
   // Render-time gate: decide before painting any dashboard chrome, instead of
   // in a post-commit effect (#3889). All hooks above must still run
@@ -616,12 +578,14 @@ function DashboardLayoutInner() {
   if (venuesError && !selectedVenue) {
     const { detail, raw } = describeApiError(venuesError);
     return (
-      <ErrorRetryBanner
-        title={t("layout.venuesNotLoaded")}
-        error={detail}
-        details={raw}
-        onRetry={() => void refetchVenues()}
-      />
+      <LayoutErrorScreen {...wayOut}>
+        <ErrorRetryBanner
+          title={t("layout.venuesNotLoaded")}
+          error={detail}
+          details={raw}
+          onRetry={() => void refetchVenues()}
+        />
+      </LayoutErrorScreen>
     );
   }
 
@@ -630,7 +594,7 @@ function DashboardLayoutInner() {
     // The sidebar (and its venue switcher) is not mounted here; without this a
     // multi-venue user whose selected venue fails is stuck on Retry (#11245).
     return (
-      <>
+      <LayoutErrorScreen {...wayOut}>
         <VenueSwitcher onNavigate={navigate} />
         <ErrorRetryBanner
           title={t("layout.floorPlansNotLoaded")}
@@ -638,7 +602,7 @@ function DashboardLayoutInner() {
           details={raw}
           onRetry={readiness.loadError.retry}
         />
-      </>
+      </LayoutErrorScreen>
     );
   }
 
@@ -654,6 +618,7 @@ function DashboardLayoutInner() {
     <RecordCrumbContext.Provider value={recordCrumb}>
       <SubnavSlotContext.Provider value={subnav}>
         <div className={styles.root} data-testid="dashboard-layout">
+          <InstallLinks host={currentHostConfig()} />
           <a href="#main-content" className={styles.skipLink}>
             {t("shell.skipToContent")}
           </a>
@@ -680,8 +645,8 @@ function DashboardLayoutInner() {
                 footerSlot={
                   <>
                     <FeedbackControl />
-                    <LocalePicker variant="sidebar" />
                     <SignedInUser name={userName} onSignOut={() => void signOut()} />
+                    <SiteRow theme={resolvedTheme} onThemeToggle={toggleTheme} />
                   </>
                 }
               />
@@ -725,7 +690,7 @@ function DashboardLayoutInner() {
                 </Banner>
               )}
               <div className={styles.breadcrumbBar}>
-                <Breadcrumb items={breadcrumbs} />
+                <Breadcrumb items={isPhone ? breadcrumbs.slice(-2) : breadcrumbs} />
                 <SystemHealthBadge />
                 <OnlinePausedPill />
                 {/* Opens the panel beside the page; the side nav's Chat goes to the full page (#15209). */}
@@ -778,29 +743,24 @@ function DashboardLayoutInner() {
                     </Text>
                   </Button>
                 )}
-                {userName && (
-                  <Button
-                    className={styles.mobileSidebarToggle}
-                    onClick={handleMobileToggle}
-                    aria-expanded={isMobileMenuOpen}
-                    type="button"
-                  >
-                    <Avatar name={userName} alt="" size="sm" title="" />{" "}
-                    <VisuallyHidden>{t("layout.signedInAs", { name: userName })}</VisuallyHidden>
-                  </Button>
-                )}
                 {/* In the bar rather than floating, so it never sits over the page (visible < 768px). */}
                 <Button
                   className={styles.mobileSidebarToggle}
                   onClick={handleMobileToggle}
-                  aria-label={isMobileMenuOpen ? t("layout.closeSidebar") : t("layout.openSidebar")}
                   aria-expanded={isMobileMenuOpen}
                   type="button"
                 >
-                  <UtilityIcon glyph="menu" />
+                  {/* One button (ADR-101). It also shows who is signed in (#15201). */}
+                  <Text as="span" className={styles.mobileSidebarToggleContent}>
+                    <UtilityIcon glyph="menu" />
+                    {userName && <Avatar name={userName} alt="" size="sm" title="" />}{" "}
+                    <VisuallyHidden>
+                      {isMobileMenuOpen ? t("layout.closeSidebar") : t("layout.openSidebar")}
+                      {userName && `. ${t("layout.signedInAs", { name: userName })}`}
+                    </VisuallyHidden>
+                  </Text>
                 </Button>
               </div>
-              <OpenHandoffsIndicator />
               {selectedVenue && <PreServiceNudgesIndicator venueId={selectedVenue.id} />}
               <ErrorBoundary fallback={<BrokenPage />}>
                 <PageIdentityScope
@@ -862,8 +822,6 @@ function DashboardLayoutInner() {
                   agentScope={chatAgentScope}
                   onNavigate={onChatNavigate}
                   voiceInput
-                  handoffDraft={chatHandoffDraft}
-                  onHandoff={onChatHandoff}
                   incognito={chatIncognito}
                   onIncognitoChange={setChatIncognito}
                   onManageMemory={() => {

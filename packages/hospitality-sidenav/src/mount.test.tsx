@@ -70,11 +70,9 @@ describe("mountSideNav", () => {
     handle.unmount();
   });
 
-  it("update(props) relabels for a new locale and shows the admin item for admins", () => {
+  it("update(props) relabels for a new locale without a remount", () => {
     const handle = mountSideNav(container, makeProps());
-    expect(within(container).queryByRole("button", { name: "Users" })).toBeNull();
-    act(() => handle.update(makeProps({ locale: "es-MX", flags: { isAdmin: true } })));
-    expect(within(container).getByRole("button", { name: "Usuarios" })).toBeInTheDocument();
+    act(() => handle.update(makeProps({ locale: "es-MX" })));
     expect(within(container).getByRole("navigation")).toHaveAccessibleName("Navegación del panel");
     handle.unmount();
   });

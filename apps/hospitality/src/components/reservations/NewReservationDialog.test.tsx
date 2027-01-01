@@ -12,6 +12,7 @@ import enUS from "../../i18n/catalogs/en-US.json";
 // These suites test the form itself; the Fill with chat toggle is for signed-in staff, so they
 // render signed out (the chat has its own suite, NewReservationDialog.chat.test.tsx).
 const usualTable = vi.hoisted(() => ({ current: null as string | null, askedFor: vi.fn() }));
+import type * as VenueContextObject from "../../contexts/venue-context-object.js";
 vi.mock("../../hooks/useGuestUsualTable.js", () => ({
   useGuestUsualTable: (venueId: string, guestId?: string) => {
     usualTable.askedFor(venueId, guestId);
@@ -38,6 +39,14 @@ vi.mock("../../hooks/useOpenTimes.js", () => ({
 // Blocked tables have their own suite (NewReservationDialog.blockedTables.test.tsx).
 vi.mock("../../hooks/useStaffTonight.js", () => ({
   useStaffTonight: () => ({ serviceDate: null, rules: [], waitlistClosed: false }),
+}));
+
+const venue = vi.hoisted(() => ({
+  settings: null as { defaultReservationDuration: number } | null,
+}));
+vi.mock("../../contexts/venue-context-object.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof VenueContextObject>()),
+  useOptionalVenue: () => (venue.settings ? { selectedVenue: { settings: venue.settings } } : null),
 }));
 
 // The dialog reads the bookings of whichever date it is set to.
@@ -169,6 +178,19 @@ describe("NewReservationDialog", () => {
 
     const trigger = screen.getByRole("combobox", { name: /table/i });
     expect(trigger).toHaveTextContent("Table 1 (seats 2)");
+  });
+
+  it("asks before Escape drops a table the host picked, not one it chose itself (ADR-100)", () => {
+    const onClose = vi.fn();
+    render(<NewReservationDialog {...defaultProps} onClose={onClose} />);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("combobox", { name: /table/i }));
+    fireEvent.click(screen.getByRole("option", { name: /Table 2/ }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("accepts a party size larger than the preset buttons (#11031-party-size)", () => {
@@ -339,7 +361,7 @@ describe("NewReservationDialog", () => {
     expect(data).toMatchObject({
       date: "2026-04-10",
       startTime: new Date("2026-04-10T18:30:00").toISOString(),
-      endTime: new Date("2026-04-10T20:00:00").toISOString(),
+      endTime: new Date("2026-04-10T19:45:00").toISOString(),
       partySize: 2,
       tableId: "table-1",
       venueId: "venue-1",
@@ -347,6 +369,23 @@ describe("NewReservationDialog", () => {
       guestEmail: "smith@example.com",
     });
     expect(data.guestPhone).toBeUndefined();
+  });
+
+  it("books the venue's own length before its hours have loaded (#15536)", async () => {
+    venue.settings = { defaultReservationDuration: 120 };
+    render(<NewReservationDialog {...defaultProps} />);
+    fillRequiredFields();
+
+    fireEvent.click(screen.getByRole("button", { name: "Create Reservation" }));
+
+    await waitFor(() => {
+      expect(defaultProps.onConfirm).toHaveBeenCalledOnce();
+    });
+    venue.settings = null;
+    // A couple gets 15 minutes less than the venue's 120.
+    expect(defaultProps.onConfirm.mock.calls[0]![0].endTime).toBe(
+      new Date("2026-04-10T20:15:00").toISOString()
+    );
   });
 
   it("ignores duplicate submissions while reservation creation is in flight and allows retry after failure", async () => {
@@ -417,7 +456,7 @@ describe("NewReservationDialog", () => {
     const data = defaultProps.onConfirm.mock.calls[0]![0];
     // No venue selected: the picked time is read on the device clock and sent as a UTC instant.
     expect(data.startTime).toBe(new Date("2026-04-10T23:15:00").toISOString());
-    expect(data.endTime).toBe(new Date("2026-04-11T00:45:00").toISOString());
+    expect(data.endTime).toBe(new Date("2026-04-11T00:30:00").toISOString());
     expect(new Date(data.endTime).getTime()).toBeGreaterThan(new Date(data.startTime).getTime());
   });
 
@@ -595,7 +634,7 @@ describe("NewReservationDialog", () => {
       expect(defaultProps.onConfirm.mock.calls[0]![0]).toStrictEqual({
         date: "2026-04-10",
         startTime: new Date("2026-04-10T18:30:00").toISOString(),
-        endTime: new Date("2026-04-10T20:00:00").toISOString(),
+        endTime: new Date("2026-04-10T19:45:00").toISOString(),
         partySize: 2,
         tableId: "table-1",
         venueId: "venue-1",
@@ -730,7 +769,7 @@ describe("NewReservationDialog", () => {
           id: "r-booked",
           date: "2026-04-17",
           startTime: new Date("2026-04-17T18:30:00").toISOString(),
-          endTime: new Date("2026-04-17T20:00:00").toISOString(),
+          endTime: new Date("2026-04-17T19:45:00").toISOString(),
           partySize: 2,
           status: "CONFIRMED",
           tableId: "table-1",

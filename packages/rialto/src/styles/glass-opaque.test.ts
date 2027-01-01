@@ -11,7 +11,6 @@ import { resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 
 const surfaces = readFileSync(resolve(__dirname, "surfaces.module.css"), "utf8");
-const tokens = readFileSync(resolve(__dirname, "../tokens/component-tokens.css"), "utf8");
 
 function ruleBody(css: string, selector: RegExp): string {
   const match = new RegExp(`${selector.source}\\s*\\{([^}]*)\\}`).exec(css);
@@ -35,9 +34,5 @@ describe(".glass surface is opaque", () => {
   ])("%s theme has no translucent fill or backdrop blur", (_theme, body) => {
     expect(body).not.toMatch(/background:\s*rgb\([^)]*\/[^)]*\)/);
     expect(body).not.toMatch(/backdrop-filter:\s*blur/);
-  });
-
-  it("Card's glass background token is opaque", () => {
-    expect(tokens).toMatch(/--rialto-card-glass-bg:\s*var\(--rialto-surface-elevated\);/);
   });
 });

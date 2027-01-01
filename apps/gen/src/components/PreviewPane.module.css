@@ -12,7 +12,7 @@
   position: absolute;
   inset-block-start: var(--rialto-space-sm);
   inset-inline-end: var(--rialto-space-sm);
-  z-index: 1;
+  z-index: var(--rialto-z-local);
 }
 
 /* Viewport toolbar — always visible when content exists */
@@ -38,7 +38,7 @@
 /* Viewport frame constrains width and centers content */
 .viewportFrame {
   margin-inline: auto;
-  transition: max-inline-size 300ms var(--rialto-ease-smooth);
+  transition: max-inline-size var(--rialto-duration-slow) var(--rialto-ease-smooth);
   inline-size: 100%;
 }
 
@@ -82,11 +82,11 @@
   inline-size: 100%;
   max-inline-size: 28rem;
   margin-inline: auto;
-  border-block-start: 1px solid var(--rialto-border);
+  border-block-start: 1px solid var(--rialto-border-subtle);
 }
 
 .suggestionListItem {
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
 }
 
 .suggestionRow {
@@ -105,7 +105,7 @@
   white-space: normal;
   font-family: var(--rialto-font-sans);
   transition: background-color var(--rialto-duration-standard) var(--rialto-ease-precision);
-  animation: rowFadeIn 0.35s var(--rialto-ease-smooth) both;
+  animation: rowFadeIn var(--rialto-duration-slow) var(--rialto-ease-smooth) both;
 }
 
 .suggestionRow:hover {
@@ -155,7 +155,7 @@
   border-radius: var(--rialto-radius-round);
   background-color: var(--rialto-accent);
   opacity: 0.35;
-  animation: pulse 1.4s ease-in-out infinite;
+  animation: pulse var(--rialto-duration-cinematic) var(--rialto-ease-smooth) infinite;
 }
 
 @keyframes pulse {
@@ -182,7 +182,7 @@
   gap: var(--rialto-space-sm);
   padding-block-end: var(--rialto-space-sm);
   margin-block-end: var(--rialto-space-sm);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   flex-shrink: 0;
   max-inline-size: 100%;
 }
@@ -260,7 +260,8 @@
 }
 
 .selectable [data-gen-node][data-changed="true"] > * {
-  animation: changedFade 2s ease-out forwards;
+  animation: changedFade calc(var(--rialto-duration-cinematic) * 1.5) var(--rialto-ease-smooth)
+    forwards;
 }
 
 @keyframes changedFade {

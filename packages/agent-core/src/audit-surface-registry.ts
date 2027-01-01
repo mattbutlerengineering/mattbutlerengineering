@@ -163,27 +163,11 @@ export const SURFACE_REGISTRY: readonly AuditSurface[] = [
     "auth0"
   ),
   surface(
-    "hospitality:profile",
-    "hospitality",
-    "page",
-    "/hospitality/profile",
-    ["apps/hospitality/src/pages/ProfilePage.tsx"],
-    "auth0"
-  ),
-  surface(
     "hospitality:settings",
     "hospitality",
     "page",
     "/hospitality/settings",
     ["apps/hospitality/src/pages/SettingsPage.tsx"],
-    "auth0"
-  ),
-  surface(
-    "hospitality:admin",
-    "hospitality",
-    "page",
-    "/hospitality/admin",
-    ["apps/hospitality/src/pages/AdminPage.tsx"],
     "auth0"
   ),
 

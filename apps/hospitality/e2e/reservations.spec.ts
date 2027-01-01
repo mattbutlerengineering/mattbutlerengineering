@@ -6,7 +6,7 @@ import { SERVER_ERROR_BODY } from "./problem-details.js";
 
 const statusFilter = (page: Page) => page.getByRole("combobox", { name: "Filter by status" });
 
-const KPI_LABELS = ["Covers", "Reservations", "Confirmed", "Pending", "Cancelled"] as const;
+const KPI_LABELS = ["Covers", "Active", "Confirmed", "Pending", "Cancelled"] as const;
 
 test.describe("CF-6: Reservations page with filtering", () => {
   test("page loads with header and KPIs counted from the fixture", async ({ mockedPage }) => {
@@ -18,8 +18,8 @@ test.describe("CF-6: Reservations page with filtering", () => {
 
     // KPI groups, named by label (rialto Stat); the fixture holds 3 live reservations and a cancelled one.
     // AnimatedNumber exposes one accessible text node plus an aria-hidden visual twin.
-    await expect(mockedPage.getByRole("group", { name: "Reservations", exact: true })).toHaveText(
-      /^Reservations\s*33?$/
+    await expect(mockedPage.getByRole("group", { name: "Active", exact: true })).toHaveText(
+      /^Active\s*33?$/
     );
     await expect(mockedPage.getByRole("group", { name: "Covers", exact: true })).toHaveText(
       /^Covers\s*\d+$/
@@ -145,8 +145,8 @@ test.describe("CF-6: Reservations page with filtering", () => {
     // options can also read "Alice Johnson" once it is open.
     await expect(mockedPage.getByRole("row").filter({ hasText: "Alice Johnson" })).toBeVisible();
     await expect(alert).toHaveCount(0);
-    await expect(mockedPage.getByRole("group", { name: "Reservations", exact: true })).toHaveText(
-      /^Reservations\s*33?$/
+    await expect(mockedPage.getByRole("group", { name: "Active", exact: true })).toHaveText(
+      /^Active\s*33?$/
     );
     await expect(mockedPage.getByRole("group", { name: /unavailable/ })).toHaveCount(0);
     await expect(

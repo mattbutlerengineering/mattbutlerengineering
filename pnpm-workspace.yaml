@@ -32,7 +32,7 @@ catalog:
   # baselines on main (#14925).
   "@playwright/test": "1.66.1"
   playwright: "1.66.1"
-  tsx: "^4.23.16"
+  tsx: "^4.23.18"
   prisma: "^7.10.1"
   "@prisma/client": "^7.10.1"
   "@prisma/adapter-pg": "^7.10.1"

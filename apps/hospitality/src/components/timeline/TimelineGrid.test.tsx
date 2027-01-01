@@ -13,6 +13,7 @@ vi.mock("./TimelineGrid.module.css", () => ({
   default: {
     gridFrame: "gridFrame",
     gridWrapper: "gridWrapper",
+    gridCanvas: "gridCanvas",
     gridWrapperMobile: "gridWrapperMobile",
     headerRow: "headerRow",
     tableColumnHeader: "tableColumnHeader",
@@ -77,12 +78,14 @@ vi.mock("./TableStatusMenu.js", () => ({
     tableName,
     status,
     pending,
+    side,
     onChange,
   }: {
     tableId: string;
     tableName: string;
     status: TableStatus;
     pending?: boolean;
+    side?: "bottom" | "top";
     onChange: (next: TableStatus) => void;
   }) => (
     <div>
@@ -90,6 +93,7 @@ vi.mock("./TableStatusMenu.js", () => ({
         type="button"
         data-testid={`table-status-${tableId}`}
         data-pending={pending ? "true" : "false"}
+        data-side={side ?? "bottom"}
         aria-haspopup="menu"
       >
         {tableName}: {status}. Change status
@@ -99,7 +103,7 @@ vi.mock("./TableStatusMenu.js", () => ({
         data-testid={`table-status-item-${tableId}`}
         onClick={() => onChange("DIRTY")}
       >
-        Mark dirty
+        Mark needs bussing
       </button>
     </div>
   ),
@@ -882,6 +886,55 @@ describe("TimelineGrid", () => {
 
     it("gives the scroller room for the last row's open menu", () => {
       expect(css).toMatch(/\.gridWrapper:has\(\[role="menu"\]\)\s*\{[^}]*padding-block-end/);
+    });
+
+    it("opens the last row's status menu upward on a multi-row grid so vertical scrolling never clips it (#15503)", () => {
+      render(<TimelineGrid {...defaultProps} />);
+      expect(screen.getByTestId("table-status-table-1")).toHaveAttribute("data-side", "bottom");
+      expect(screen.getByTestId("table-status-table-2")).toHaveAttribute("data-side", "top");
+    });
+
+    it("opens downward on a single-row grid so the menu does not cover the header (#15503)", () => {
+      render(<TimelineGrid {...defaultProps} tables={[defaultTables[0]!]} reservations={[]} />);
+      expect(screen.getByTestId("table-status-table-1")).toHaveAttribute("data-side", "bottom");
+    });
+  });
+
+  describe("sticky header and now chip vertical scrolling (#15503)", () => {
+    const css = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), "TimelineGrid.module.css"),
+      "utf8"
+    );
+    const ruleBody = (selector: string) => {
+      const match = css.match(new RegExp(`\\.${selector}\\s*\\{([^}]*)\\}`));
+      expect(match, `.${selector} rule`).not.toBeNull();
+      return match?.[1] ?? "";
+    };
+
+    it("bounds .gridFrame and lets .gridWrapper shrink so the wrapper scrolls vertically", () => {
+      const frame = ruleBody("gridFrame");
+      expect(frame).toMatch(/display:\s*flex;/);
+      expect(frame).toMatch(/flex-direction:\s*column;/);
+      expect(frame).toMatch(/max-block-size:\s*100%;/);
+
+      const wrapper = ruleBody("gridWrapper");
+      expect(wrapper).toMatch(/min-block-size:\s*0;/);
+      expect(wrapper).toMatch(/max-block-size:\s*max\(16rem,\s*calc\(100dvh - 14rem\)\);/);
+      expect(wrapper).toMatch(/overflow:\s*auto;/);
+    });
+
+    it("anchors the full-height now-line to the inner grid canvas, not the scrollport", () => {
+      const canvas = ruleBody("gridCanvas");
+      expect(canvas).toMatch(/position:\s*relative;/);
+      render(<TimelineGrid {...defaultProps} />);
+      const grid = screen.getByRole("grid");
+      expect(grid.querySelector(".gridCanvas")).not.toBeNull();
+    });
+
+    it("keeps the now chip sticky vertically inside the header strip without sticking horizontally", () => {
+      const label = ruleBody("currentTimeLabel");
+      expect(label).toMatch(/position:\s*sticky;/);
+      expect(label).not.toMatch(/inset-inline-start:/);
     });
   });
 

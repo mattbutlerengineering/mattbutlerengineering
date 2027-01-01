@@ -22,7 +22,7 @@
   flex-direction: column;
   padding: var(--rialto-space-md) var(--rialto-space-xl);
   background: var(--rialto-surface-recessed);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
 }
 
 /* The stacked mobile panel is 311 px of text width at 375 px: the product name at its default
@@ -72,7 +72,7 @@
   .brand {
     gap: var(--rialto-space-lg);
     border-block-end: none;
-    border-inline-end: 1px solid var(--rialto-border);
+    border-inline-end: 1px solid var(--rialto-border-subtle);
     padding: var(--rialto-space-3xl) var(--rialto-space-2xl);
   }
 

@@ -155,19 +155,6 @@ export function ChatSticker(): ReactElement {
   );
 }
 
-/** A name badge on a clip: a head and shoulders and three lines of text. */
-export function ProfileSticker(): ReactElement {
-  return (
-    <>
-      <rect className={tone("own")} x="6" y="10" width="36" height="31" rx="4" />
-      <rect className={tone("deep")} x="19" y="4.500" width="10" height="8" rx="2.500" />
-      <circle className={tone("pale")} cx="17" cy="23" r="5" />
-      <path className={tone("pale")} d="M9 36a8 8 0 0 1 16 0z" />
-      <path className={tone("line", "thin")} d="M29 21h8M29 26h8M29 31h5" />
-    </>
-  );
-}
-
 /** A mixing desk: three faders on their slots, each knob a different colour. */
 export function SettingsSticker(): ReactElement {
   return (
@@ -181,8 +168,8 @@ export function SettingsSticker(): ReactElement {
   );
 }
 
-/** An open glossary with a bookmark ribbon and a line of text on each page. */
-export function TerminologySticker(): ReactElement {
+/** An open handbook with a bookmark ribbon and a line of text on each page. */
+export function HelpSticker(): ReactElement {
   return (
     <>
       <path
@@ -194,20 +181,6 @@ export function TerminologySticker(): ReactElement {
       <path className={tone("line", "thin")} d="M9 16c3 0 6 .5 10 2M9 21c3 0 6 .5 10 2" />
       <path className={tone("line", "thin")} d="M29 18c4-1.500 7-2 10-2M29 23c4-1.500 7-2 10-2" />
       <path className={tone("red")} d="M31 4v13l3-2.500 3 2.500V4z" />
-    </>
-  );
-}
-
-/** A master key whose bow holds a person: the people who may sign in. */
-export function UsersSticker(): ReactElement {
-  return (
-    <>
-      <rect className={tone("deep")} x="34" y="27" width="4" height="7" rx="1" />
-      <rect className={tone("deep")} x="40" y="27" width="4" height="5" rx="1" />
-      <rect className={tone("orange")} x="23" y="21" width="21" height="6" rx="3" />
-      <circle className={tone("own")} cx="14" cy="24" r="10" />
-      <circle cx="14" cy="21" r="3" />
-      <path d="M8.500 31a5.500 5.500 0 0 1 11 0z" />
     </>
   );
 }

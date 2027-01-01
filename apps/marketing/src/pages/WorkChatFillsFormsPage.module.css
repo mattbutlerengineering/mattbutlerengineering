@@ -56,7 +56,7 @@
   flex-direction: column;
   gap: var(--rialto-space-sm);
   margin: var(--rialto-space-md) 0 0;
-  padding-left: var(--rialto-space-lg);
+  padding-inline-start: var(--rialto-space-lg);
 }
 
 .topic {
@@ -79,8 +79,13 @@
   gap: var(--rialto-space-lg);
 }
 
-@media (max-width: 480px) {
+@media (max-width: 639px) {
   h1.title {
     font-size: var(--rialto-text-3xl);
+  }
+
+  /* Below the page title, which steps down here too (ADR-105). */
+  .container h2 {
+    font-size: var(--rialto-text-2xl);
   }
 }

@@ -23,7 +23,7 @@ The fix is almost always a rialto token: see `packages/rialto/CLAUDE.md`
 - [ ] `agent-built/inter-headline` — headlines in `--rialto-font-display` at the
       `--rialto-text-*` scale, never Inter or the system sans.
 - [ ] `agent-built/gray-card-border` — group with `--rialto-space-*` and the
-      `--rialto-shadow-*` tiers; a `--rialto-border` rule only where regions
+      `--rialto-shadow-*` tiers; a `--rialto-border-subtle` rule only where regions
       must separate.
 - [ ] `agent-built/three-feature-card-row` — as many items as are true, most
       important given the most room.

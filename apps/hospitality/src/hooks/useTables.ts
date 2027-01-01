@@ -34,3 +34,13 @@ export const useUpdateTableStatus = createMutationHook<
   mutationFn: (api, { tableId, status, reservationId }) =>
     api.tables.changeStatus(tableId, status, reservationId),
 });
+
+/** Takes a table's latest status change back to the status before it (ADR-099). */
+export const useStepTableStatusBack = createMutationHook<
+  { tableId: string; status: TableStatus },
+  Table
+>({
+  invalidateKeys: [TABLES_QUERY_KEY, RESERVATIONS_QUERY_KEY],
+  conflictKeys: [TABLES_QUERY_KEY, RESERVATIONS_QUERY_KEY],
+  mutationFn: (api, { tableId, status }) => api.tables.stepStatusBack(tableId, status),
+});

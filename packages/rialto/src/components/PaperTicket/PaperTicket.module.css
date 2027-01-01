@@ -30,7 +30,7 @@
   box-sizing: border-box;
   padding: var(--rialto-space-lg);
   overflow-wrap: anywhere;
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   mask-composite: intersect;
 }
 
@@ -43,7 +43,8 @@
 }
 
 .paperTicket .body {
-  border-block-end: 1px dashed var(--rialto-border);
+  border-block-end: 1px dashed var(--rialto-border-subtle);
+  /* stylelint-disable color-named -- mask stop: only its alpha counts, it is never painted */
   mask-image:
     radial-gradient(
       circle at 0 100%,
@@ -55,10 +56,12 @@
       transparent var(--paperticket-notch),
       black var(--paperticket-notch)
     );
+  /* stylelint-enable color-named */
 }
 
 .paperTicket .stub {
-  border-block-start: 1px dashed var(--rialto-border);
+  border-block-start: 1px dashed var(--rialto-border-subtle);
+  /* stylelint-disable color-named -- mask stop: only its alpha counts, it is never painted */
   mask-image:
     radial-gradient(
       circle at 0 0,
@@ -70,6 +73,7 @@
       transparent var(--paperticket-notch),
       black var(--paperticket-notch)
     );
+  /* stylelint-enable color-named */
   transform-origin: center top;
   transition: transform var(--rialto-duration-scene) var(--rialto-ease-precision)
     var(--rialto-duration-scene);

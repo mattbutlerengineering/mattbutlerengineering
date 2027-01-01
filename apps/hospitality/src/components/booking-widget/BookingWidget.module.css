@@ -1,6 +1,7 @@
 .widget {
   background: var(--rialto-surface);
   border-radius: var(--rialto-radius-soft);
+  border: 1px solid var(--rialto-border-subtle);
   box-shadow: var(--rialto-shadow-lg);
   padding: var(--rialto-space-lg);
   max-inline-size: 28rem;
@@ -9,6 +10,19 @@
 
 .header {
   margin-block-end: var(--rialto-space-lg);
+}
+
+/* A phone's first screen keeps the calendar and the party sizes together: the step under it says
+   what to do, so the title is left to screen readers there (#15550). */
+@media (max-width: 639px) {
+  .title {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 /* Step headings take focus on a step change only so it is announced; they are not controls,
@@ -49,7 +63,6 @@
 
 .slotAlertManageLink:hover {
   border-color: var(--rialto-accent);
-  color: var(--rialto-accent);
 }
 
 .slotAlertManageLink:focus-visible {

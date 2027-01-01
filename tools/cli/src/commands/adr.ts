@@ -93,9 +93,8 @@ export const checkAdrCommand = new Command("check-adr")
           files = stagedFiles
             .split("\n")
             .filter((f) => f.endsWith(".ts") || f.endsWith(".tsx"))
-            .filter(
-              (f) => !f.includes("node_modules") && !f.includes("dist") && !f.includes("generated")
-            );
+            // Whole directory names only, matching the full scan's ignore globs.
+            .filter((f) => !/(^|\/)(node_modules|dist|generated)\//.test(f));
         } catch {
           files = [];
         }

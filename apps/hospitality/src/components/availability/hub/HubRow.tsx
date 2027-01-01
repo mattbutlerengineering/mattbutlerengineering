@@ -12,7 +12,7 @@ import styles from "./Hub.module.css";
 const ROW_RESOURCE: Readonly<Record<HubRowText["row"], ResourceId>> = {
   1: "regularHours",
   2: "seasonalHours",
-  3: "specialDate",
+  3: "dateException",
   4: "closure",
   5: "bookingRules",
 };
@@ -58,13 +58,17 @@ export function HubRow({ text, action, serviceTo, marker, button }: HubRowProps)
       className={styles.row}
       aria-labelledby={titleId}
       data-testid={`hub-row-${text.row}`}
+      data-decides={marker ? "" : undefined}
       {...identityProps(ROW_RESOURCE[text.row])}
     >
       <div className={styles.rowHead}>
-        <Heading level={3} size={5} id={titleId}>
+        <Heading level={3} size={6} id={titleId}>
           <ChipBeside resource={ROW_RESOURCE[text.row]}>{text.title}</ChipBeside>
         </Heading>
         {marker && <Tag>{marker}</Tag>}
+      </div>
+      {/* Before the lines: focus returning from an editor lands on the row's first control, Edit. */}
+      <div className={styles.rowActions}>
         {button && (
           <Button variant="ghost" aria-label={button.name} onClick={button.onClick}>
             {button.label}
@@ -75,7 +79,7 @@ export function HubRow({ text, action, serviceTo, marker, button }: HubRowProps)
             to={action.to}
             state={OPENED_FROM_HUB}
             aria-label={action.name}
-            className={`${styles.link} ${styles.rowAction}`}
+            className={styles.link}
           >
             {action.label}
           </Link>

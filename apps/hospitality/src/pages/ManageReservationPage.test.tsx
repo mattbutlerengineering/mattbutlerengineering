@@ -3,7 +3,12 @@ import { render, screen, waitFor, fireEvent, within, act, cleanup } from "@testi
 import { ManageReservationPage } from "./ManageReservationPage.js";
 import { evaluateCancellationQuote } from "../hooks/useCancellationQuote.js";
 import React from "react";
-import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  focusManager,
+  onlineManager,
+} from "@tanstack/react-query";
 import { formatLongDateWithYear, formatTimeIn } from "../utils/format.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -302,7 +307,7 @@ describe("ManageReservationPage", () => {
       renderPage();
       await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
 
-      expect(screen.getByRole("button", { name: /download \.ics/i })).toBeDefined();
+      expect(screen.getByRole("button", { name: "Apple or other calendar" })).toBeDefined();
       expect(screen.getByRole("link", { name: /google calendar/i })).toBeDefined();
       expect(screen.getByRole("link", { name: /outlook/i })).toBeDefined();
       const callLink = screen.getByRole("link", { name: /call the oak table/i });
@@ -321,7 +326,7 @@ describe("ManageReservationPage", () => {
       expect(new URL(google.href).searchParams.get("details")).toContain(link);
       const outlook = screen.getByRole<HTMLAnchorElement>("link", { name: /outlook/i });
       expect(new URL(outlook.href).searchParams.get("body")).toContain(link);
-      fireEvent.click(screen.getByRole("button", { name: /download \.ics/i }));
+      fireEvent.click(screen.getByRole("button", { name: "Apple or other calendar" }));
       expect(JSON.stringify(mockBuildIcs.mock.lastCall)).toContain(link);
     });
 
@@ -406,6 +411,62 @@ describe("ManageReservationPage", () => {
       expect(status.textContent).toMatch(/this reservation has been cancelled/i);
       expect(status.textContent).not.toMatch(/your booking has been updated/i);
     });
+
+    // The client replays a DELETE whose answer was lost, and the server refuses the repeat.
+    it.each([
+      ["shows the booking cancelled", "CANCELLED", false],
+      ["keeps the failure on screen", "PENDING", true],
+    ])(
+      "%s when the cancel is refused and the booking reads back %s",
+      async (_name, status, open) => {
+        mockSearchParams.set("token", "valid-token-abc");
+        mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+
+        renderPage();
+        await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+
+        fireEvent.click(screen.getByRole("button", { name: /cancel reservation/i }));
+        const dialog = await screen.findByRole("dialog");
+        mockFetch.mockResolvedValueOnce(
+          makeErrorResponse(409, { title: "Conflict", status: 409, detail: "Already cancelled" })
+        );
+        mockFetch.mockImplementation(async () =>
+          makeOkResponse(makeManagedPayload({ reservation: { status } }))
+        );
+        fireEvent.click(within(dialog).getByRole("button", { name: /^cancel reservation$/i }));
+
+        if (open) {
+          await waitFor(() => expect(within(dialog).getByRole("alert")).toBeDefined());
+        } else {
+          await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+          expect((await screen.findByRole("status")).textContent).toMatch(
+            /this reservation has been cancelled/i
+          );
+        }
+        mockFetch.mockReset();
+      }
+    );
+  });
+
+  // A network error also pauses react-query reads, which must not hold the dialog open.
+  it("shows the failure when the device is offline for the cancel", async () => {
+    mockSearchParams.set("token", "valid-token-abc");
+    mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+
+    renderPage();
+    await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+
+    fireEvent.click(screen.getByRole("button", { name: /cancel reservation/i }));
+    const dialog = await screen.findByRole("dialog");
+    mockFetch.mockRejectedValue(new Error("offline"));
+    onlineManager.setOnline(false);
+    try {
+      fireEvent.click(within(dialog).getByRole("button", { name: /^cancel reservation$/i }));
+      await waitFor(() => expect(within(dialog).getByRole("alert")).toBeDefined());
+    } finally {
+      onlineManager.setOnline(true);
+      mockFetch.mockReset();
+    }
   });
 
   describe("cancellation fee disclosure (guest cancel never showed a charged fee)", () => {
@@ -1346,7 +1407,7 @@ describe("ManageReservationPage change booking", () => {
     expect(screen.queryByRole("button", { name: "mock-change-done" })).toBeNull();
 
     await waitFor(() => {
-      fireEvent.click(screen.getByRole("button", { name: /download \.ics/i }));
+      fireEvent.click(screen.getByRole("button", { name: "Apple or other calendar" }));
       expect(mockBuildIcs).toHaveBeenLastCalledWith(
         expect.objectContaining({ startTime: newStart }),
         expect.anything(),
@@ -1522,7 +1583,7 @@ describe("ManageReservationPage night-of layout", () => {
     mockFetch.mockReturnValueOnce(new Promise<Response>((r) => (release = r)));
     fireEvent.click(screen.getByRole("button", { name: "Change booking" }));
     fireEvent.click(screen.getByRole("button", { name: "mock-change-done" }));
-    const calendar = await screen.findByRole("button", { name: /download \.ics/i });
+    const calendar = await screen.findByRole("button", { name: "Apple or other calendar" });
     act(() => calendar.focus());
     release(makeOkResponse(nightPayload(NIGHT)));
     await screen.findByRole("heading", { name: "Tonight at The Oak Table" });

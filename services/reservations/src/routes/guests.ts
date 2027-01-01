@@ -412,6 +412,9 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       return {
         data: lapsing.map((g) => ({
           ...g,
+          // Whole days for readers. The scan stays exact: the morning send rebuilds the visit from it.
+          daysSinceLastVisit: Math.round(g.daysSinceLastVisit),
+          daysOverdue: Math.round(g.daysOverdue),
           // Only a send the provider accepted; an unconfirmed claim is reported apart.
           lastWinBackAt: status.get(g.guestId)?.sentAt?.toISOString() ?? null,
           winBackAttemptedAt: status.get(g.guestId)?.attemptedAt?.toISOString() ?? null,

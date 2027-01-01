@@ -101,6 +101,27 @@ async function satLast(
   return sitting?.reservationId === reservationId;
 }
 
+/**
+ * The booking that sat last at each table, in one query that reads one row per table. A plain
+ * `findMany` would load every sitting those tables ever had (#15480).
+ */
+async function lastSittings(
+  tx: Prisma.TransactionClient,
+  tableIds: readonly string[]
+): Promise<Map<string, string | null>> {
+  if (tableIds.length === 0) return new Map();
+  const sittings = await tx.$queryRaw<Array<{ tableId: string; reservationId: string | null }>>`
+    SELECT t.id AS "tableId", last.reservation_id AS "reservationId"
+    FROM unnest(${[...tableIds]}::text[]) AS t(id)
+    CROSS JOIN LATERAL (
+      SELECT reservation_id FROM table_events
+      WHERE table_id = t.id AND to_status = 'OCCUPIED'
+      ORDER BY created_at DESC
+      LIMIT 1
+    ) AS last`;
+  return new Map(sittings.map(({ tableId, reservationId }) => [tableId, reservationId]));
+}
+
 export const tableService = {
   async list(
     page: number,
@@ -283,9 +304,13 @@ export const tableService = {
         actor: staffTableActor(userId, actedVia),
       });
       // The party sits at every joined table (#14289). One that is not free is left as it is.
+      // Put back, it returns to every table it sat at that nobody has used or cleaned since;
+      // batched into one query rather than one per joined table.
+      const joinedLastSitting = putBack
+        ? await lastSittings(tx, joinedTableIds)
+        : new Map<string, string | null>();
       for (const tableId of joinedTableIds) {
-        // Put back, it returns to every table it sat at that nobody has used or cleaned since.
-        if (putBack && !(await satLast(tx, tableId, reservationId))) continue;
+        if (putBack && joinedLastSitting.get(tableId) !== reservationId) continue;
         const freed = putBack ? "DIRTY" : "AVAILABLE";
         const joined = await tx.table.updateMany({
           where: { id: tableId, status: freed },

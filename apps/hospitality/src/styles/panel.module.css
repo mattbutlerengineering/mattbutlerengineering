@@ -1,0 +1,23 @@
+/*
+ * ADR-091: a resting panel. The same outline, radius, fill and shadow as rialto's `Card`, for the
+ * places a panel cannot be one (a list, a strip, a row of its own).
+ */
+.panel {
+  border: 1px solid var(--rialto-border-subtle);
+  border-radius: var(--rialto-radius-soft);
+  background: var(--rialto-surface-elevated);
+  box-shadow: var(--rialto-shadow-sm);
+}
+
+/* ADR-091: a tile or row inside a list or grid. Outlined, and flat so the list reads as one. */
+.row {
+  border: 1px solid var(--rialto-border-subtle);
+  border-radius: var(--rialto-radius-default);
+  background: var(--rialto-surface-elevated);
+}
+
+/* A row that is itself the link, so it keeps the edge of a control (ADR-096). */
+.linkRow {
+  composes: row;
+  border-color: var(--rialto-border);
+}

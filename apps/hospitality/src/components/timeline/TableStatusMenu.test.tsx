@@ -12,7 +12,7 @@ import { localeRuntime } from "../../i18n/runtime.js";
 const enT = localeRuntime.i18n.getFixedT("en-US");
 
 const STATUSES: TableStatus[] = ["AVAILABLE", "OCCUPIED", "DIRTY", "READY"];
-const TRIGGER_NAME = "Table 3: Occupied. Change status";
+const TRIGGER_NAME = "Table 3: Seated. Change status";
 
 function readCss(): string {
   return readFileSync(
@@ -21,6 +21,13 @@ function readCss(): string {
   );
 }
 
+const WORDS: Record<TableStatus, string> = {
+  AVAILABLE: "available",
+  OCCUPIED: "seated",
+  DIRTY: "needs bussing",
+  READY: "ready",
+};
+
 /* ── The pure projection ─────────────────────────────── */
 
 describe("tableStatusMenuItems (A8.2 — a projection of the API's own state machine)", () => {
@@ -28,14 +35,14 @@ describe("tableStatusMenuItems (A8.2 — a projection of the API's own state mac
     expect(tableStatusMenuItems(status, enT, "en-US")).toEqual(
       TABLE_VALID_TRANSITIONS[status].map((next) => ({
         id: next,
-        label: `Mark ${next.toLowerCase()}`,
+        label: `Mark ${WORDS[next]}`,
       }))
     );
   });
 
-  it("AVAILABLE offers exactly 'Mark occupied'", () => {
+  it("AVAILABLE offers exactly 'Mark seated'", () => {
     expect(tableStatusMenuItems("AVAILABLE", enT, "en-US")).toEqual([
-      { id: "OCCUPIED", label: "Mark occupied" },
+      { id: "OCCUPIED", label: "Mark seated" },
     ]);
   });
 
@@ -62,7 +69,7 @@ function renderMenu(overrides: Partial<TableStatusMenuProps> = {}) {
 
 describe("TableStatusMenu", () => {
   describe("names the current state and the action (A8.1)", () => {
-    it("exposes 'Table 3: Occupied. Change status' on a real, closed menu button", () => {
+    it("exposes 'Table 3: Seated. Change status' on a real, closed menu button", () => {
       const { onChange } = renderMenu();
       const trigger = screen.getByRole("button", { name: TRIGGER_NAME });
       expect(trigger.tagName).toBe("BUTTON");
@@ -76,7 +83,7 @@ describe("TableStatusMenu", () => {
 
     it.each([
       ["AVAILABLE", "Table 3: Available. Change status"],
-      ["DIRTY", "Table 3: Dirty. Change status"],
+      ["DIRTY", "Table 3: Needs bussing. Change status"],
       ["READY", "Table 3: Ready. Change status"],
     ] as const)("%s reads as %s", (status, name) => {
       renderMenu({ status });
@@ -103,7 +110,7 @@ describe("TableStatusMenu", () => {
         within(menu)
           .getAllByRole("menuitem")
           .map((item) => item.textContent)
-      ).toEqual(["Mark dirty"]);
+      ).toEqual(["Mark needs bussing"]);
       expect(trigger).toHaveAttribute("aria-expanded", "true");
       expect(onChange).not.toHaveBeenCalled();
     });
@@ -113,7 +120,7 @@ describe("TableStatusMenu", () => {
       const trigger = screen.getByRole("button", { name: TRIGGER_NAME });
       act(() => trigger.focus());
       fireEvent.keyDown(trigger, { key: "ArrowDown" });
-      expect(screen.getByRole("menuitem", { name: "Mark dirty" })).toBeInTheDocument();
+      expect(screen.getByRole("menuitem", { name: "Mark needs bussing" })).toBeInTheDocument();
       expect(onChange).not.toHaveBeenCalled();
     });
 
@@ -121,7 +128,7 @@ describe("TableStatusMenu", () => {
       const user = userEvent.setup();
       const { onChange } = renderMenu();
       await user.click(screen.getByRole("button", { name: TRIGGER_NAME }));
-      expect(screen.getByRole("menuitem", { name: "Mark dirty" })).toBeInTheDocument();
+      expect(screen.getByRole("menuitem", { name: "Mark needs bussing" })).toBeInTheDocument();
       expect(onChange).not.toHaveBeenCalled();
     });
 
@@ -129,7 +136,7 @@ describe("TableStatusMenu", () => {
       const user = userEvent.setup();
       const { onChange } = renderMenu({ status: "AVAILABLE" });
       await user.click(screen.getByRole("button", { name: "Table 3: Available. Change status" }));
-      await user.click(screen.getByRole("menuitem", { name: "Mark occupied" }));
+      await user.click(screen.getByRole("menuitem", { name: "Mark seated" }));
       expect(onChange).toHaveBeenCalledTimes(1);
       expect(onChange).toHaveBeenCalledWith("OCCUPIED");
       await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
@@ -184,5 +191,12 @@ describe("TableStatusMenu", () => {
       expect(triggerRule).toMatch(/min-block-size:\s*44px/);
       expect(triggerRule).toMatch(/min-inline-size:\s*44px/);
     });
+  });
+
+  it("forwards side='top' to the dropdown menu so the last row opens upward (#15503)", async () => {
+    const user = userEvent.setup();
+    renderMenu({ side: "top" });
+    await user.click(screen.getByRole("button", { name: TRIGGER_NAME }));
+    expect(screen.getByRole("menu")).toHaveAttribute("data-side", "top");
   });
 });

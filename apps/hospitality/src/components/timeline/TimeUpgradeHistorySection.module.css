@@ -1,5 +1,5 @@
 .section {
-  border-top: 1px solid var(--rialto-border);
+  border-top: 1px solid var(--rialto-border-subtle);
   padding-top: var(--rialto-space-md);
 }
 
@@ -20,6 +20,6 @@
 }
 
 .eventItem {
-  border-left: 2px solid var(--rialto-border);
-  padding-left: var(--rialto-space-sm);
+  border-inline-start: 2px solid var(--rialto-border-subtle);
+  padding-inline-start: var(--rialto-space-sm);
 }

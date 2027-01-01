@@ -5,6 +5,7 @@ import type { FastifyInstance } from "fastify";
 import type { DomainServices } from "../services/domain-services.js";
 import { ReservationEventEmitter } from "../services/events.js";
 import { TableTransitionError, TableConcurrentUpdateError } from "../services/table.js";
+import { stepBackOffer, stepTableBack } from "../services/table-step-back.js";
 import { jwtVerify } from "jose";
 import type { VenueMembershipLookup } from "@mbe/auth/fastify";
 import { resolveVenueId } from "../services/resolve-venue.js";
@@ -44,6 +45,11 @@ const floorPlanService = {
 const floorPlanSectionService = {
   list: vi.fn(),
 } as unknown as DomainServices["floorPlanSectionService"];
+
+vi.mock("../services/table-step-back.js", () => ({
+  stepBackOffer: vi.fn(async () => null),
+  stepTableBack: vi.fn(),
+}));
 
 // Mock the database (needed for health check registration)
 vi.mock("../services/database.js", async () => {
@@ -466,6 +472,60 @@ describe("Table Routes", () => {
 
       expect(response.statusCode).toBe(200);
       expect(JSON.parse(response.body).undo).toEqual(undo ?? undefined);
+    });
+
+    describe("taking a status change back (ADR-099)", () => {
+      const patch = (payload: object) => {
+        vi.mocked(jwtVerify).mockResolvedValueOnce({
+          payload: mockJWTPayload,
+          protectedHeader: { alg: "RS256" },
+        } as never);
+        return app.inject({
+          method: "PATCH",
+          url: "/api/v1/tables/table-123/status",
+          headers: { "x-auth-bypass": "true" },
+          payload,
+        });
+      };
+
+      it("says how to take a change back", async () => {
+        vi.mocked(tableService.updateStatus).mockResolvedValueOnce({
+          ...mockTable,
+          status: "READY",
+        });
+        vi.mocked(stepBackOffer).mockResolvedValueOnce({ status: "DIRTY", forMs: 300_000 });
+
+        const response = await patch({ status: "READY" });
+
+        expect(stepBackOffer).toHaveBeenCalledWith("table-123");
+        expect(JSON.parse(response.body).stepBack).toEqual({ status: "DIRTY", forMs: 300_000 });
+      });
+
+      it("takes it back without completing anyone's booking", async () => {
+        const dirty = { ...mockTable, status: "DIRTY" as const };
+        vi.mocked(stepTableBack).mockResolvedValueOnce(dirty);
+
+        const response = await patch({ status: "DIRTY", stepBack: true });
+
+        expect(response.statusCode).toBe(200);
+        expect(stepTableBack).toHaveBeenCalledWith("table-123", "DIRTY", expect.anything(), null);
+        expect(tableService.updateStatus).not.toHaveBeenCalled();
+        expect(tableCleared).not.toHaveBeenCalled();
+        expect(stepBackOffer).not.toHaveBeenCalled();
+      });
+
+      it("answers 409 when the table has moved on", async () => {
+        vi.mocked(stepTableBack).mockRejectedValueOnce(
+          new TableConcurrentUpdateError("table-123", "DIRTY")
+        );
+        const response = await patch({ status: "DIRTY", stepBack: true });
+        expect(response.statusCode).toBe(409);
+      });
+
+      it("answers 404 for a table that is not there", async () => {
+        vi.mocked(stepTableBack).mockResolvedValueOnce(null);
+        expect((await patch({ status: "DIRTY", stepBack: true })).statusCode).toBe(404);
+      });
     });
 
     it("passes acted-via 'agent' to the service when the agent header is set", async () => {

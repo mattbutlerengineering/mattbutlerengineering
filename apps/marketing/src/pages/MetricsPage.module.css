@@ -1,26 +1,30 @@
 .container {
   max-width: 56rem;
   margin: 0 auto;
-  padding: 2rem 1rem;
+  padding: var(--rialto-space-xl) var(--rialto-space-md);
 }
 
 .header {
   text-align: center;
-  margin-bottom: 2.5rem;
+  margin-bottom: var(--rialto-space-2xl);
+}
+
+.header p {
+  margin-inline: auto;
 }
 
 .header h1 {
-  font-size: 1.75rem;
-  margin-bottom: 0.5rem;
+  font-size: var(--rialto-text-xl);
+  margin-bottom: var(--rialto-space-xs);
 }
 
 .subtitle {
   opacity: 0.7;
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--rialto-space-xs);
 }
 
 .meta {
-  font-size: 0.875rem;
+  font-size: var(--rialto-text-sm);
   color: var(--rialto-text-secondary);
 }
 
@@ -32,110 +36,110 @@
 .error {
   color: var(--rialto-error);
   text-align: center;
-  margin-top: 2rem;
+  margin-top: var(--rialto-space-xl);
 }
 
 .staleBanner {
-  margin-bottom: 1.5rem;
+  margin-bottom: var(--rialto-space-lg);
 }
 
 .loading {
   display: flex;
   justify-content: center;
-  margin-top: 3rem;
+  margin-top: var(--rialto-space-2xl);
 }
 
 .section {
-  margin-bottom: 2.5rem;
+  margin-bottom: var(--rialto-space-2xl);
 }
 
 .section h2 {
-  font-size: 1.125rem;
-  margin-bottom: 1rem;
+  font-size: var(--rialto-text-md);
+  margin-bottom: var(--rialto-space-md);
   opacity: 0.8;
 }
 
 /* Level card */
 .levelCard {
-  padding: 1.5rem;
+  padding: var(--rialto-space-lg);
 }
 
 .levelDisplay {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  gap: var(--rialto-space-md);
+  margin-bottom: var(--rialto-space-lg);
 }
 
 .levelNumber {
-  font-size: 3rem;
-  font-weight: 800;
+  font-size: var(--rialto-text-3xl);
+  font-weight: var(--rialto-weight-medium);
   line-height: 1;
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
 }
 
 .levelName {
-  font-size: 1.25rem;
-  font-weight: 600;
+  font-size: var(--rialto-text-md);
+  font-weight: var(--rialto-weight-medium);
 }
 
 .levelRole {
-  font-size: 0.875rem;
+  font-size: var(--rialto-text-sm);
   color: var(--rialto-text-secondary);
 }
 
 .coverageBar {
-  margin-top: 0.5rem;
+  margin-top: var(--rialto-space-xs);
 }
 
 .coverageLabel {
   display: flex;
   justify-content: space-between;
-  margin-bottom: 0.5rem;
-  font-size: 0.875rem;
+  margin-bottom: var(--rialto-space-xs);
+  font-size: var(--rialto-text-sm);
 }
 
 .progressTrack {
   height: 0.5rem;
-  border-radius: 0.25rem;
+  border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface-recessed);
   overflow: hidden;
 }
 
 .progressFill {
   height: 100%;
-  border-radius: 0.25rem;
+  border-radius: var(--rialto-radius-default);
   background: var(--rialto-accent);
-  transition: width 0.3s ease;
+  transition: width var(--rialto-duration-slow) var(--rialto-ease-precision);
 }
 
 /* Gate cards */
 .gateGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: 1rem;
+  gap: var(--rialto-space-md);
 }
 
 .gateCard {
-  padding: 1rem;
+  padding: var(--rialto-space-md);
 }
 
 .gateHeader {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.5rem;
+  gap: var(--rialto-space-xs);
+  margin-bottom: var(--rialto-space-xs);
 }
 
 .gateName {
-  font-weight: 600;
-  font-size: 0.875rem;
+  font-weight: var(--rialto-weight-medium);
+  font-size: var(--rialto-text-sm);
   text-transform: capitalize;
 }
 
 .gateValue {
-  font-size: 0.8125rem;
+  font-size: var(--rialto-text-sm);
   color: var(--rialto-text-secondary);
 }
 
@@ -143,41 +147,41 @@
 .statGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: 1rem;
+  gap: var(--rialto-space-md);
 }
 
 .statCard {
-  padding: 1.25rem;
+  padding: var(--rialto-space-lg);
   text-align: center;
 }
 
 .statLabel {
-  font-size: 0.8125rem;
+  font-size: var(--rialto-text-sm);
   color: var(--rialto-text-secondary);
-  margin-bottom: 0.25rem;
+  margin-bottom: var(--rialto-space-2xs);
 }
 
 .statValue {
-  font-size: 1.5rem;
-  font-weight: 700;
+  font-size: var(--rialto-text-lg);
+  font-weight: var(--rialto-weight-medium);
 }
 
 /* Recent AI changes */
 .changeList {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--rialto-space-xs);
 }
 
 .changeCard {
-  padding: 0.875rem 1rem;
+  padding: var(--rialto-space-sm) var(--rialto-space-md);
 }
 
 /* --rialto-accent alone is 3.3:1 on a light card; mixed with the text colour
    it clears WCAG AA 4.5:1 in light mode and stays readable in dark (#14211). */
 .changeLink {
   color: color-mix(in srgb, var(--rialto-accent) 70%, var(--rialto-text-primary));
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   text-decoration: none;
 }
 
@@ -186,38 +190,38 @@
 }
 
 .changeMeta {
-  margin-top: 0.25rem;
-  font-size: 0.8125rem;
+  margin-top: var(--rialto-space-2xs);
+  font-size: var(--rialto-text-sm);
   color: var(--rialto-text-secondary);
 }
 
 .emptyState {
-  font-size: 0.875rem;
+  font-size: var(--rialto-text-sm);
   color: var(--rialto-text-secondary);
 }
 
 /* History table */
 .historyTable {
-  border: 1px solid var(--rialto-border);
-  border-radius: 0.5rem;
+  border: 1px solid var(--rialto-border-subtle);
+  border-radius: var(--rialto-radius-default);
   overflow: hidden;
 }
 
 .historyHeader {
   display: grid;
   grid-template-columns: 1fr 0.5fr 0.75fr 0.75fr;
-  padding: 0.75rem 1rem;
+  padding: var(--rialto-space-sm) var(--rialto-space-md);
   background: var(--rialto-surface-recessed);
-  font-weight: 600;
-  font-size: 0.8125rem;
+  font-weight: var(--rialto-weight-medium);
+  font-size: var(--rialto-text-sm);
 }
 
 .historyRow {
   display: grid;
   grid-template-columns: 1fr 0.5fr 0.75fr 0.75fr;
-  padding: 0.5rem 1rem;
-  border-top: 1px solid var(--rialto-border);
-  font-size: 0.875rem;
+  padding: var(--rialto-space-xs) var(--rialto-space-md);
+  border-top: 1px solid var(--rialto-border-subtle);
+  font-size: var(--rialto-text-sm);
 }
 
 .historyCell {
@@ -232,36 +236,36 @@
 .levelBreakdown {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--rialto-space-sm);
 }
 
 .levelRow {
   display: grid;
   grid-template-columns: 5rem 1fr 3rem;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--rialto-space-sm);
 }
 
 .levelLabel {
-  font-size: 0.875rem;
-  font-weight: 500;
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
 }
 
 .levelBarTrack {
   height: 0.5rem;
-  border-radius: 0.25rem;
+  border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface-recessed);
   overflow: hidden;
 }
 
 .levelBarFill {
   height: 100%;
-  border-radius: 0.25rem;
+  border-radius: var(--rialto-radius-default);
   background: var(--rialto-accent);
 }
 
 .levelCount {
-  font-size: 0.875rem;
-  text-align: right;
+  font-size: var(--rialto-text-sm);
+  text-align: end;
   opacity: 0.7;
 }

@@ -1,10 +1,15 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Badge, Button, Text } from "@mattbutlerengineering/rialto";
-import type { AgentAutonomyLevel, AgentAutonomyTaskType } from "@mbe/api-client";
+import { Badge, Button, Text, useToast } from "@mattbutlerengineering/rialto";
+import type { AgentAutonomyLevel, AgentAutonomyTaskType, AgentMemoryNote } from "@mbe/api-client";
 import { useVenue } from "../../contexts/VenueContext.js";
 import { useAgentAutonomy } from "../../hooks/useAgentAutonomy.js";
-import { useAgentMemoryNotes, useDeleteAgentMemoryNote } from "../../hooks/useAgentMemory.js";
+import {
+  useAgentMemoryNotes,
+  useCreateAgentMemoryNote,
+  useDeleteAgentMemoryNote,
+} from "../../hooks/useAgentMemory.js";
+import { UNDO_TOAST_MS } from "../../hooks/useAvailabilityUndo.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import styles from "./ChatScopePopover.module.css";
@@ -40,13 +45,27 @@ export function ChatScopePopover({ onOpenSettings }: ChatScopePopoverProps) {
   const loadFailure =
     notesQuery.error && !notesQuery.data ? describeApiError(notesQuery.error, t) : null;
   const deleteNote = useDeleteAgentMemoryNote();
+  const createNote = useCreateAgentMemoryNote();
+  const { toast } = useToast();
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  async function handleDelete(id: string) {
+  async function handleDelete({ id, content }: AgentMemoryNote) {
     if (!selectedVenueId) return;
     setDeleteError(null);
     try {
       await deleteNote.mutateAsync({ venueId: selectedVenueId, id });
+      const putBack = async () => {
+        try {
+          await createNote.mutateAsync({ venueId: selectedVenueId, content });
+        } catch {
+          toast({ title: t("chat.scope.undoFailed"), description: content, variant: "error" });
+        }
+      };
+      toast({
+        title: t("chat.scope.noteDeleted"),
+        duration: UNDO_TOAST_MS,
+        action: { label: t("chat.scope.undoDelete"), onClick: () => void putBack() },
+      });
     } catch (err) {
       setDeleteError(describeApiError(err, t).detail);
     }
@@ -118,7 +137,7 @@ export function ChatScopePopover({ onOpenSettings }: ChatScopePopoverProps) {
                   variant="ghost"
                   aria-label={t("chat.scope.removeNote", { note: note.content })}
                   disabled={deleteNote.isPending || !selectedVenueId}
-                  onClick={() => void handleDelete(note.id)}
+                  onClick={() => void handleDelete(note)}
                 >
                   {t("settings.memory.delete")}
                 </Button>

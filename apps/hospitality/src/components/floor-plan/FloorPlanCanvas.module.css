@@ -3,7 +3,7 @@
   background: var(--rialto-surface-recessed);
   border-radius: var(--rialto-radius-soft);
   overflow: hidden;
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
 }
 
 /* Editing grid drawn above an opaque plan floor; never intercepts the pointer. */
@@ -77,7 +77,7 @@
   height: 0.5rem;
   border-radius: var(--rialto-radius-round);
   background: var(--rialto-warning);
-  animation: stale-pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  animation: stale-pulse var(--rialto-duration-cinematic) var(--rialto-ease-smooth) infinite;
 }
 
 @keyframes stale-pulse {
@@ -87,6 +87,12 @@
   }
   50% {
     opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .staleDot {
+    animation: none;
   }
 }
 

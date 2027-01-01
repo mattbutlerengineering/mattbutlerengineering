@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { depositIn, toPublicVenueTheme, type VenueTheme } from "@mbe/types";
+import { readAcceptedTerms } from "./accepted-event-terms.js";
 import { prisma } from "./database.js";
 import { assumeAppRole } from "./assume-app-role.js";
 import { answerClosed, resolveEventTimePair } from "./event-window.js";
@@ -32,6 +33,8 @@ export interface PublicProposalView {
   pricePerHeadCents: number | null;
   minimumSpendCents: number | null;
   depositCents: number;
+  /** What the venue keeps when the guest cancels. `freeHours` is null when it keeps nothing. */
+  cancellation: { freeHours: number | null; lateFeePercent: number };
   arrangement: { tableIds: string[] };
   floorPlan: { id: string; name: string; layoutJson: unknown } | null;
   tables: Array<{
@@ -96,6 +99,8 @@ export async function getProposalPublicView(
             currencyCode: true,
             ianaTimezone: true,
             settings: true,
+            freeCancellationHours: true,
+            lateCancellationFeePercent: true,
           },
         },
       },
@@ -128,6 +133,7 @@ export async function getProposalPublicView(
         })
       : null;
 
+    const terms = row.status === "ACCEPTED" ? readAcceptedTerms(row.acceptedTerms) : null;
     const timePair = resolveEventTimePair(row, row.request);
     const theme = toPublicVenueTheme((row.venue.settings as { theme?: unknown } | null)?.theme);
     const { address, phone } = nightOfVenueFields(row.venue.settings);
@@ -155,6 +161,14 @@ export async function getProposalPublicView(
           row.status === "ACCEPTED"
             ? row.depositCents
             : depositIn(row.venue.currencyCode, row.depositCents),
+        cancellation: {
+          freeHours: terms
+            ? terms.freeCancellationHours
+            : (row.venue.freeCancellationHours ?? null),
+          lateFeePercent: terms
+            ? (terms.lateCancellationFeePercent ?? 0)
+            : (row.venue.lateCancellationFeePercent ?? 0),
+        },
         arrangement: { tableIds },
         floorPlan: plan ? { id: plan.id, name: plan.name, layoutJson: plan.layoutJson } : null,
         tables: tables.map((t) => ({

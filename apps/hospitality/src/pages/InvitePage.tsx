@@ -181,10 +181,11 @@ function InvitePageContent() {
         setMessage({ kind: "error", text: t("invite.gone") });
         return;
       }
-      setMessage({
-        kind: "error",
-        text: status === 409 ? t("invite.full") : t("invite.error"),
-      });
+      const refusals: Record<number, string> = {
+        400: t("invite.nameRefused"),
+        409: t("invite.full"),
+      };
+      setMessage({ kind: "error", text: refusals[status] ?? t("invite.error") });
     },
     onSettled: () => {
       submittingRef.current = false;
@@ -345,7 +346,7 @@ function InvitePageContent() {
                 downloadIcsFile(buildInviteIcs(data, t), `invitation-${data.venue.slug}.ics`)
               }
             >
-              {t("bookingWidget.calendar.downloadIcs")}
+              {t("bookingWidget.calendar.appleOrOther")}
             </Button>
           </Stack>
         </Card>

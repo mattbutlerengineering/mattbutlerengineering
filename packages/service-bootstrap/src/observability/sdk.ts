@@ -86,7 +86,7 @@ let telemetrySdk: NodeSDK | undefined;
  *   OTEL_SDK_DISABLED            — set to "true" to disable (e.g., in tests)
  *   LANGFUSE_PUBLIC_KEY          — enables Langfuse trace export (optional)
  *   LANGFUSE_SECRET_KEY          — Langfuse API secret (required with public key)
- *   LANGFUSE_BASEURL             — Langfuse endpoint (defaults to cloud.langfuse.com)
+ *   LANGFUSE_BASE_URL            — Langfuse endpoint (defaults to cloud.langfuse.com)
  *
  * An enabled SDK with no OTLP endpoint set is its own mode ("unconfigured"),
  * not a variant of enabled — see resolveTelemetryPlan and the comment on the

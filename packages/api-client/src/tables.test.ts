@@ -198,6 +198,24 @@ describe("TablesClient", () => {
     });
   });
 
+  describe("stepStatusBack (ADR-099)", () => {
+    it("is offered with the change and sent as a step back", async () => {
+      const stepBack = { status: "DIRTY", forMs: 300_000 };
+      mockFetch.mockResolvedValueOnce(jsonResponse({ data: fakeTable, stepBack }));
+      expect(await makeClient().changeStatus("t1", "READY")).toEqual({
+        table: fakeTable,
+        stepBack,
+      });
+
+      mockFetch.mockResolvedValueOnce(jsonResponse({ data: fakeTable }));
+      expect(await makeClient().stepStatusBack("t1", "DIRTY")).toEqual(fakeTable);
+      expect(JSON.parse(mockFetch.mock.calls[1]![1]?.body as string)).toEqual({
+        status: "DIRTY",
+        stepBack: true,
+      });
+    });
+  });
+
   describe("getStatuses", () => {
     it("requests GET /api/v1/venues/:venueId/table-statuses and unwraps data", async () => {
       const deltas = [

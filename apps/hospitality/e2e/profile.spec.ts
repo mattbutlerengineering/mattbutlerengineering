@@ -10,6 +10,7 @@ const USER_ME = readFileSync(join(import.meta.dirname, "fixtures", "user-me.json
 // The manager-side R4 class (B1): a mutation that fails must say what did not happen and offer
 // the house sentence — never the api-client's "PATCH … failed: 500 …" request line.
 test.describe("Profile — save failure (B1 / R4)", () => {
+  // Starts from the retired Profile address, which lands on Settings (#15351).
   test("PATCH 500 → 'Changes not saved.' + the serverError sentence; the raw request line never renders", async ({
     mockedPage,
   }) => {
@@ -25,6 +26,7 @@ test.describe("Profile — save failure (B1 / R4)", () => {
         : route.fulfill({ status: 200, contentType: "application/json", body: USER_ME })
     );
     await mockedPage.goto("profile");
+    await expect(mockedPage).toHaveURL(/\/settings$/);
 
     await mockedPage.getByRole("button", { name: "Edit Profile" }).click();
     const nameField = mockedPage.getByRole("textbox", { name: "Name", exact: true });

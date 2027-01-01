@@ -210,7 +210,7 @@ describe("floor plans in fr-CA", () => {
 
   it("translates the status badge and dialogs", () => {
     render(<TableStatusBadge status="DIRTY" />);
-    expect(screen.getByText("À nettoyer")).toBeInTheDocument();
+    expect(screen.getByText("À desservir")).toBeInTheDocument();
     render(
       <NewFloorPlanDialog venueId="v1" onCreated={vi.fn()} onClose={vi.fn()} onCreate={vi.fn()} />
     );

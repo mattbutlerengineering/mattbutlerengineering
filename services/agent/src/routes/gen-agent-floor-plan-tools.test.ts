@@ -100,8 +100,9 @@ describe("floor plan chat tools", () => {
     api.floorPlans.list.mockResolvedValue({
       data: [PLANS[0], plan({ id: "p2", name: "Été", isActive: false })],
     });
-    await run({ floorPlan: "ete" });
-    expect(api.floorPlans.setActive).toHaveBeenCalled();
+    const result = await run({ floorPlan: "ete" });
+    expect(api.floorPlans.setActive).toHaveBeenCalledWith("p2");
+    expect(result).toMatchObject({ updated: true, floorPlan: "Été" });
   });
 
   it("needs a selected venue to list", async () => {

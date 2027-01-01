@@ -2,7 +2,7 @@
  * What each of the 21 resources looks like: a family and a hue slot. Rialto supplies the paint
  * behind the neutral slot names (`place-1` ... `offering-3`); this module is the only place that
  * says which slot stands for which resource, and `stickers/` holds each resource's drawing. Ids
- * match the Terminology page's term ids, so a term lookup is a plain lookup.
+ * match the Help page's term ids, so a term lookup is a plain lookup.
  */
 
 export type Family = "place" | "seating" | "hours" | "rules" | "guest" | "queue" | "offering";
@@ -18,7 +18,7 @@ const FAMILIES: readonly (readonly [Family, string, string, string])[] = [
   ["place", "venueGroup", "venue", "floorPlan"],
   ["seating", "section", "table", "partySize"],
   ["hours", "regularHours", "seasonalHours", "specialHours"],
-  ["rules", "specialDate", "closure", "bookingRules"],
+  ["rules", "dateException", "closure", "bookingRules"],
   ["guest", "guest", "reservation", "walkIn"],
   ["queue", "waitlist", "deposit", "noShow"],
   ["offering", "service", "availability", "bookingWidget"],
@@ -35,7 +35,7 @@ export const RESOURCE_IDS = [
   "regularHours",
   "seasonalHours",
   "specialHours",
-  "specialDate",
+  "dateException",
   "closure",
   "bookingRules",
   "guest",
@@ -84,10 +84,8 @@ export const CONCEPT_IDS = [
   "menus",
   "events",
   "chat",
-  "profile",
   "settings",
-  "terminology",
-  "users",
+  "help",
   "activity",
 ] as const;
 

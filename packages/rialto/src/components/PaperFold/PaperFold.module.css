@@ -125,13 +125,13 @@
 }
 
 .start {
-  z-index: 1;
+  z-index: var(--rialto-z-local);
   transform-origin: var(--paperfold-right, right) center;
 }
 
 /* The end flap lies on top of the folded stack: first to open, last to close. */
 .end {
-  z-index: 2;
+  z-index: calc(var(--rialto-z-local) + 1);
   transform-origin: var(--paperfold-left, left) center;
 }
 

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { goAhead } from "../../test/answer-question.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import i18next from "i18next";
@@ -257,6 +258,7 @@ describe("TimeUpgradeCard (#13120)", () => {
     expect(screen.getAllByText(/6:30 PM/).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("button", { name: "Withdraw request" }));
+    goAhead("Withdraw request");
 
     // Wait for the badge, the outcome of the whole handler (revoke, then the
     // local state update, then onRefresh), not just the revoke call: the mock
@@ -299,6 +301,7 @@ describe("TimeUpgradeCard (#13120)", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Withdraw request" }));
+    goAhead("Withdraw request");
 
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent(/already moved to the earlier time/i);

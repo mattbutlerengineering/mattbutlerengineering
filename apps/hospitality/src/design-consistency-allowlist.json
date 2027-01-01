@@ -1,9 +1,14 @@
 {
-  "z-index": {
-    "components/crm/GuestLookup.module.css": "portaled list must clear rialto Dialog (10000), which has no token"
-  },
   "oversized-subheading": {},
   "missing-page-body": {},
   "header-back-link": {},
-  "custom-page-width": {}
+  "custom-page-width": {},
+  "borderless-panel": {
+    "components/floor-plan/TemplateMiniPreview.module.css": "a drawing of a table in a thumbnail, not a panel",
+    "components/booking-widget/DatePartySelector.module.css": "a sticky primary button lifting over the content it covers",
+    "components/booking-widget/GuestConciergeTrigger.module.css": "a floating action button, not a surface",
+    "components/timeline/ReservationBlock.module.css": "the lift of a keyboard-focused block, which its outline already rings",
+    "components/showcase/showcase.module.css": "the signed-out landing page's scenery (ADR-070)",
+    "components/showcase/paper-night/paper-night.module.css": "the landing page's paper hero (ADR-070)"
+  }
 }

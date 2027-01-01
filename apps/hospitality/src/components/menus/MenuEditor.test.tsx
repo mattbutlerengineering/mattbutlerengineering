@@ -184,6 +184,15 @@ describe("MenuEditor", () => {
     );
   });
 
+  it("shows the switch's visible label as 'Sold out', not a sentence naming the dish", async () => {
+    renderEditor();
+
+    await screen.findByRole("switch", { name: "Soup sold out" });
+    expect(screen.queryByText("Soup sold out")).toBeNull();
+    expect(screen.queryByText("Bread sold out")).toBeNull();
+    expect(screen.getAllByText("Sold out").length).toBe(2);
+  });
+
   it("reorders dishes with the move buttons (keyboard path)", async () => {
     renderEditor();
 

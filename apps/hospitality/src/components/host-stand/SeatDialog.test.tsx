@@ -51,9 +51,10 @@ describe("SeatDialog", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("disables Seat now while seating so a double tap sends nothing", () => {
-    setup({ isSeating: true });
-    expect(screen.getByRole("button", { name: "Seating…" })).toBeDisabled();
+  it("disables Seat now while seating so a double tap sends nothing", async () => {
+    const { onConfirm } = setup({ isSeating: true });
+    await userEvent.click(screen.getByRole("button", { name: "Seating…" }));
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 
   it("warns that the plan may be out of date when the live feed is down", () => {

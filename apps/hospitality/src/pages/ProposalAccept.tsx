@@ -5,7 +5,7 @@ import { loadStripe } from "@stripe/stripe-js/pure";
 import type { Stripe, StripeElementsOptions } from "@stripe/stripe-js";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Button, Card, Stack, Text, TextArea } from "@mattbutlerengineering/rialto";
+import { Button, Card, ConfirmDialog, Stack, Text, TextArea } from "@mattbutlerengineering/rialto";
 import {
   ApiClientError,
   type ProposalAcceptResult,
@@ -67,6 +67,7 @@ export function ProposalAccept({
   const [due, setDue] = useState<PaymentDue | null>(null);
   const [error, setError] = useState<Failure | null>(null);
   const [declining, setDeclining] = useState(false);
+  const [confirmDeclineOpen, setConfirmDeclineOpen] = useState(false);
   const [declineNote, setDeclineNote] = useState("");
   const [answering, setAnswering] = useState<Answer | null>(null);
   const acceptingRef = useRef(false);
@@ -113,6 +114,7 @@ export function ProposalAccept({
       } finally {
         decliningRef.current = false;
         setAnswering(null);
+        setConfirmDeclineOpen(false);
       }
     },
     [onDecline, declineNote, reloadOnly, t]
@@ -155,37 +157,40 @@ export function ProposalAccept({
                   setError(null);
                 }}
               >
-                {t("proposalPage.declineCancel")}
+                {t("proposalPage.declineBack")}
               </Button>
               <Button
                 variant="secondary"
                 disabled={answering !== null}
-                onClick={() => void submitAnswer("decline")}
+                onClick={() => setConfirmDeclineOpen(true)}
+                isLoading={answering === "decline"}
+                loadingText={t("proposalPage.declining")}
               >
-                {answering === "decline"
-                  ? t("proposalPage.declining")
-                  : t("proposalPage.declineConfirm")}
+                {t("proposalPage.declineConfirm")}
               </Button>
               <Button
                 variant="primary"
                 disabled={answering !== null}
                 onClick={() => void submitAnswer("requestChanges")}
+                isLoading={answering === "requestChanges"}
+                loadingText={t("proposalPage.declining")}
               >
-                {answering === "requestChanges"
-                  ? t("proposalPage.declining")
-                  : t("proposalPage.requestChanges")}
+                {t("proposalPage.requestChanges")}
               </Button>
             </div>
           </Stack>
         </Card>
       ) : (
         <div className={styles.actionRow}>
-          <Button variant="primary" onClick={() => void accept()} disabled={busy}>
-            {busy
-              ? t("proposalPage.accepting")
-              : dueToday
-                ? t("proposalPage.acceptAndPay", { amount: dueToday })
-                : t("proposalPage.acceptNoDeposit")}
+          <Button
+            variant="primary"
+            onClick={() => void accept()}
+            isLoading={busy}
+            loadingText={t("proposalPage.accepting")}
+          >
+            {dueToday
+              ? t("proposalPage.acceptAndPay", { amount: dueToday })
+              : t("proposalPage.acceptNoDeposit")}
           </Button>
           {onDecline ? (
             <Button variant="secondary" onClick={() => setDeclining(true)} disabled={busy}>
@@ -194,6 +199,19 @@ export function ProposalAccept({
           ) : null}
         </div>
       )}
+      <ConfirmDialog
+        open={confirmDeclineOpen}
+        variant="destructive"
+        title={t("proposalPage.declineDialogTitle")}
+        description={t("proposalPage.declineDialogDescription")}
+        confirmLabel={t("proposalPage.declineDialogConfirm")}
+        cancelLabel={t("proposalPage.declineDialogCancel")}
+        isPending={answering === "decline"}
+        onConfirm={() => void submitAnswer("decline")}
+        onCancel={() => {
+          if (answering === null) setConfirmDeclineOpen(false);
+        }}
+      />
     </Stack>
   );
 }
@@ -242,8 +260,14 @@ function PaymentForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
         elements,
         redirect: "if_required",
       });
-      if (result.error) setError(failureOf(result.error, t, "accept"));
-      else onPaid();
+      if (result.error) {
+        // Stripe words its own refusals for the guest; its error is not an API error (#15474).
+        setError({
+          detail: result.error.message || t("bookingWidget.payment.failed"),
+          retryable: true,
+          action: "accept",
+        });
+      } else onPaid();
     } catch (err) {
       setError(failureOf(err, t, "accept"));
     } finally {
@@ -264,8 +288,13 @@ function PaymentForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
       <div className={styles.card} aria-labelledby="proposal-card-label">
         <PaymentElement />
       </div>
-      <Button onClick={() => void pay()} disabled={!stripe || !elements || busy}>
-        {busy ? t("bookingWidget.payment.processing") : t("proposalPage.payDeposit", { amount })}
+      <Button
+        onClick={() => void pay()}
+        disabled={!stripe || !elements || busy}
+        isLoading={busy}
+        loadingText={t("bookingWidget.payment.processing")}
+      >
+        {t("proposalPage.payDeposit", { amount })}
       </Button>
     </Stack>
   );

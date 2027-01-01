@@ -5,6 +5,13 @@
   gap: var(--rialto-space-sm);
 }
 
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rialto-space-sm);
+}
+
 .list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));

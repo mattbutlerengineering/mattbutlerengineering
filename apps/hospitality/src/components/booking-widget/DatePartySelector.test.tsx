@@ -6,6 +6,7 @@ import React from "react";
 
 vi.mock("@mattbutlerengineering/rialto", async (importActual) => ({
   Calendar: (await importActual<Record<string, React.ComponentType<any>>>()).Calendar,
+  Text: (await importActual<Record<string, React.ComponentType<any>>>()).Text,
   Input: (props: any) => {
     const id = props.id || props.label?.replace(/\s+/g, "-").toLowerCase() || "input";
     return (
@@ -148,6 +149,19 @@ describe("DatePartySelector", () => {
   it("does not show the date hint once a valid date is selected", () => {
     render(<DatePartySelector {...defaultProps} selectedDate="2026-05-20" minDate="2026-05-20" />);
     expect(screen.queryByText(/choose a date from today onward/i)).toBeNull();
+  });
+
+  // CLAUDE.md: "Uses Rialto components exclusively" / "no raw <button>, <input>, <select> in
+  // pages". A bare <span>/<p> here renders with none of Text's touch-target, focus-ring or
+  // token styling; Text's own base CSS-module class (built as `_text_<hash>`, Text.module.css
+  // `.text`) only appears when the guest-facing party-size label and the disabled-CTA hint
+  // actually render through rialto's Text, not a raw element with the same visible copy.
+  it("renders the party-size label and the disabled-CTA hint with the rialto Text component, not a raw <span>/<p>", () => {
+    render(<DatePartySelector {...defaultProps} selectedDate="2026-05-19" minDate="2026-05-20" />);
+    const partySizeLabel = document.getElementById("party-size-label");
+    expect(partySizeLabel?.className).toMatch(/\b_text_/);
+    const hint = screen.getByText(/choose a date from today onward/i);
+    expect(hint.className).toMatch(/\b_text_/);
   });
 
   it("calls onDateChange when date is changed", () => {
@@ -378,6 +392,27 @@ describe("DatePartySelector", () => {
     it("has no size field when every size up to the maximum has a button", () => {
       render(<DatePartySelector {...defaultProps} maxPartySize={8} partySize={9} />);
       expect(screen.queryByRole("textbox", { name: "Party Size" })).toBeNull();
+    });
+
+    // Change-booking's floor on how far a guest may shrink a party (#4979 / ChangeBookingDialog):
+    // once minPartySize forces the typed field (because it exceeds the rendered button cap too),
+    // that field must refuse a size below the floor the same way it already refuses one above
+    // typedSizeLimit — not silently commit it and leave the guest with only the unrelated
+    // "choose a date" hint to explain the disabled button.
+    it("explains an unusable size below minPartySize and waits", () => {
+      const { field, onPartySizeChange } = typeSize({ minPartySize: 23 });
+      fireEvent.change(field, { target: { value: "15" } });
+      fireEvent.blur(field);
+      expect(onPartySizeChange).not.toHaveBeenCalled();
+      expect(screen.getByText(/enter a whole number of guests from 23 to/i)).toBeDefined();
+      expect(screen.getByText("Find Available Times")).toHaveProperty("disabled", true);
+    });
+
+    it("still takes a typed size at or above minPartySize", () => {
+      const { field, type, onPartySizeChange } = typeSize({ minPartySize: 23 });
+      type("23");
+      fireEvent.blur(field);
+      expect(onPartySizeChange).toHaveBeenCalledWith(23);
     });
   });
 

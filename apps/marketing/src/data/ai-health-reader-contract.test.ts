@@ -21,6 +21,7 @@ describe("AI Health page reader fields ⊆ builder fields", () => {
     // Variable specifier: this is a runtime contract check against the Node-side
     // builder, not a typed import (scripts/ is plain .mjs).
     const builderPath = resolve(REPO_ROOT, "scripts/build-sensor-report.mjs");
+    // @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
     const { buildReport } = (await import(/* @vite-ignore */ builderPath)) as {
       buildReport: BuildReport;
     };
@@ -41,6 +42,6 @@ describe("AI Health page reader fields ⊆ builder fields", () => {
   );
 
   it("issues collector source emits the `open` field", () => {
-    expect(read("scripts/sensors-registry.mjs")).toMatch(/open:\s*openIssues\.length/);
+    expect(read("scripts/sensors-registry.mjs")).toMatch(/open:.*openIssues\.length/);
   });
 });

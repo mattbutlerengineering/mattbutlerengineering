@@ -114,7 +114,7 @@
         "description": "Tell me the schedule name, date range, and service hours."
       },
       "specialDates": {
-        "title": "Setting special dates?",
+        "title": "Setting date exceptions?",
         "description": "Tell me which dates to close."
       },
       "closeVenue": {
@@ -154,6 +154,7 @@
       "daysAhead": "Days ahead",
       "noticeHours": "Minimum notice",
       "largestParty": "Largest party online",
+      "bookingLength": "Booking length",
       "pacingCovers": "Pacing cap",
       "pacingMinutes": "Pacing window",
       "service": "Service",
@@ -395,13 +396,10 @@
       "intro": "We've filled in our recommended values. Keep them or change them.",
       "durationLabel": "Default Reservation Duration (minutes)",
       "defaultPlaceholder": "Default: {{value}}",
-      "durationHint": "If left blank, defaults to {{value}} minutes",
+      "durationHint": "For a party of 3 or 4. Smaller parties get less time, larger ones more. If left blank, defaults to {{value}} minutes",
       "maxPartyHint": "If left blank, defaults to {{value}} guests",
       "advanceHint": "If left blank, guests can book any date ahead",
       "advanceNoLimit": "No limit",
-      "errors": {
-        "durationInvalid": "Duration must be a positive number"
-      },
       "reset": "Reset to recommended"
     },
     "floorPlan": {
@@ -612,17 +610,14 @@
     "backToMain": "Main menu",
     "sections": {
       "account": "Account",
-      "admin": "Admin",
       "getStarted": "Get Started",
       "manage": "Manage",
       "tonight": "Tonight",
       "guestsInsights": "Guests & insights"
     },
     "items": {
-      "profile": "Profile",
       "settings": "Settings",
-      "terminology": "Terminology",
-      "users": "Users",
+      "help": "Help",
       "tonightsService": "Tonight's Service",
       "night": "The night in numbers",
       "timeline": "Timeline",
@@ -658,11 +653,8 @@
       "floorPlan": "Floor Plan",
       "bookingWidget": "Booking Widget",
       "onboarding": "New Venue",
-      "profile": "Profile",
       "settings": "Settings",
-      "terminology": "Terminology",
       "help": "Help",
-      "admin": "Admin",
       "dashboard": "Dashboard",
       "group": "All venues",
       "hours": "Availability",
@@ -729,7 +721,7 @@
       "applied_other": "{{count}} changes applied"
     },
     "list": {
-      "title": "Floor Plan",
+      "title": "Floor plans",
       "description": "Design and manage your venue layouts",
       "newButton": "New Floor Plan",
       "createButton": "Add floor plan",
@@ -757,7 +749,7 @@
       "loading": "Loading",
       "notFound": "Floor plan not found",
       "notLoaded": "Floor plan not loaded",
-      "backToList": "Back to Floor Plan",
+      "backToList": "Back to floor plans",
       "active": "Active",
       "setActive": "Set as Active",
       "addTable": "+ Add Table",
@@ -865,8 +857,8 @@
     },
     "tableStatus": {
       "available": "Available",
-      "occupied": "Occupied",
-      "dirty": "Dirty",
+      "occupied": "Seated",
+      "dirty": "Needs bussing",
       "ready": "Ready"
     },
     "walls": {
@@ -985,7 +977,13 @@
       "nameRequired": "Enter a combination name.",
       "minTablesError": "Select at least two tables to combine.",
       "seatRangeError": "Min guests must be at least 1 and no greater than max guests.",
-      "save": "Save combination"
+      "save": "Save combination",
+      "deleteAsk": {
+        "title": "Delete {{name}}?",
+        "description": "These tables can no longer be booked together.",
+        "confirm": "Delete",
+        "keep": "Keep"
+      }
     }
   },
   "localePicker": {
@@ -1036,7 +1034,7 @@
     "winBackUnconfirmedDetail": "It may or may not have reached the guest. If it did, sending again is blocked for a week.",
     "actions": {
       "walkIn": "Walk-in",
-      "floorPlan": "View Floor Plan",
+      "floorPlan": "View floor plans",
       "guestLookup": "Guest Lookup",
       "bookingWidget": "Booking Widget",
       "activityLog": "View activity log"
@@ -1151,7 +1149,9 @@
     "undo": "Undo",
     "undone": "The party is back at {{table}}",
     "undoFailed": "{{table}} could not be put back",
-    "undoFailedDetail": "Its booking may already be completed, or the table is in use again."
+    "undoFailedDetail": "Its booking may already be completed, or the table is in use again.",
+    "steppedBack": "{{table}} is back to how it was",
+    "stepBackFailedDetail": "It was changed since, or too much time has passed."
   },
   "timeline": {
     "page": {
@@ -1161,7 +1161,7 @@
       "nextDay": "Next day",
       "today": "Today",
       "walkIn": "Walk-in",
-      "walkInDisabled": "Walk-ins need the tables loaded — Retry above.",
+      "walkInDisabled": "Walk-ins need the tables loaded. Retry first.",
       "live": "Live",
       "offline": "Offline",
       "kpiReservations": "Reservations",
@@ -1170,7 +1170,7 @@
       "retry": "Retry",
       "noTablesHeading": "No tables yet.",
       "noTablesDescription": "Set up a floor plan and the grid fills in.",
-      "floorPlans": "Floor Plan",
+      "floorPlans": "Floor plans",
       "detailsTitle": "Reservation Details",
       "closeDetails": "Close reservation details",
       "loadBanner": "Couldn't load tonight's reservations.",
@@ -1201,7 +1201,7 @@
       "withWarning": "{{sentence}} {{warning}}",
       "savedNamed": "Saved changes to {{name}}'s reservation.",
       "saved": "Saved changes to the reservation.",
-      "tableNow": "{{table}} is now {{status}}.",
+      "tableNow": "{{table}} is now marked {{status}}.",
       "aTable": "Table"
     },
     "status": {
@@ -1245,7 +1245,6 @@
       "empty": "No reservations",
       "unassigned": "Unassigned",
       "cardLabel": "{{guest}} {{time}} · {{guests}} · {{table}} {{status}}",
-      "tableContext": "table {{table}}",
       "seated": "Seated"
     },
     "emptyNight": {
@@ -1331,6 +1330,8 @@
       "eventTable": "This table is part of an event. Any deposit stays with the event while it has other tables, and is settled when its last table is cancelled.",
       "eventDeposit": "The event's deposit: {{amount}}.",
       "reasonLabel": "Reason",
+      "reasonPlaceholder": "Choose a reason",
+      "reasonRequired": "Choose why this reservation is being cancelled.",
       "reasons": {
         "guestCancelled": "Guest Cancelled",
         "noShow": "No Show",
@@ -1511,13 +1512,19 @@
     "timeout": "That took too long. The service didn't answer in time — try again.",
     "serverError": "The reservations service hit a snag. Try again in a moment.",
     "rateLimited": "Too many requests at once. Give it a few seconds, then try again.",
-    "conflict": "Someone got there first — that table or time was just taken. Pick another.",
-    "validationError": "Something in the form didn't pass. Check party size, time and table.",
-    "badRequest": "Something in the form didn't pass. Check party size, time and table.",
+    "conflict": "Someone else changed this first. Refresh, then try again.",
+    "validationError": "Something you entered didn't pass. Check it, then try again.",
+    "badRequest": "Something you entered didn't pass. Check it, then try again.",
     "unauthorized": "Your session ended. Sign in again to keep working.",
     "forbidden": "That's above your role. Ask a manager to make this change.",
-    "notFound": "That reservation's gone — it may have been cancelled or moved. Refreshing the grid.",
+    "notFound": "That's no longer here. It may have been removed or changed. Refresh to see the latest.",
     "unknown": "Something went wrong. Try again — if it keeps happening, tell your manager."
+  },
+  "bookingApiError": {
+    "notFound": "That reservation's gone — it may have been cancelled or moved. Refreshing the grid.",
+    "conflict": "Someone got there first — that table or time was just taken. Pick another.",
+    "validationError": "Something in the form didn't pass. Check party size, time and table.",
+    "badRequest": "Something in the form didn't pass. Check party size, time and table."
   },
   "kpi": {
     "unavailable": "{{label}}, unavailable"
@@ -1537,7 +1544,7 @@
     "updated": "Updated {{when}}",
     "kpi": {
       "covers": "Covers",
-      "total": "Reservations",
+      "total": "Active",
       "confirmed": "Confirmed",
       "pending": "Pending",
       "cancelled": "Cancelled"
@@ -1830,7 +1837,13 @@
       "windowSaved": "Early booking saved",
       "noEarlyTitle": "No early booking yet",
       "noEarlyLead": "Members see the same dates as everyone else. Set days early above 0 before you invite.",
-      "noEarlyLimit": "This venue has no limit on how far ahead guests can book, so members get no head start. Set “How far ahead guests can book (days)” in Availability, under Booking rules."
+      "noEarlyLimit": "This venue has no limit on how far ahead guests can book, so members get no head start. Set “How far ahead guests can book (days)” in Availability, under Booking rules.",
+      "revokeAsk": {
+        "title": "Remove {{name}} from the club?",
+        "description": "Their personal booking link stops working.",
+        "confirm": "Revoke",
+        "keep": "Keep member"
+      }
     },
     "search": {
       "label": "Search guests",
@@ -1892,7 +1905,7 @@
       "message": "Waitlist closed tonight.",
       "withNote": "Waitlist closed tonight: {{note}}",
       "reopen": "Reopen waitlist",
-      "manage": "Manage this closure in Availability, Special dates",
+      "manage": "Manage this closure in Availability, Date exceptions",
       "reopening": "Reopening…",
       "reopened": "Waitlist reopened.",
       "reopenError": "Couldn't reopen the waitlist.",
@@ -1939,8 +1952,13 @@
       "seating": "Seating…",
       "notify": "Notify",
       "notifying": "Notifying…",
-      "cancel": "Cancel",
-      "cancelling": "Cancelling…",
+      "remove": "Remove",
+      "removing": "Removing…",
+      "removeConfirm": {
+        "title": "Remove {{name}} from the waitlist?",
+        "description": "Party of {{size}}. They lose their place in line.",
+        "keep": "Keep on waitlist"
+      },
       "selectTable": "Please select a table.",
       "alreadySeated": "{{name}} was already seated.",
       "notNotified": "Not notified.",
@@ -2149,12 +2167,18 @@
       "processing": "Processing...",
       "authorize": "Authorize {{amount}}",
       "saveCard": "Save Payment Method",
-      "cancel": "Cancel",
+      "cancel": "Cancel booking",
       "depositExists": "There is already a deposit on this booking. Don't cancel or pay again. Contact the venue.",
       "depositNotNeeded": "This booking doesn't need a deposit right now. Reload the page to book again, or contact the venue.",
       "errorTitle": "Payment didn't go through",
       "sessionExpired": "Your booking session has expired. Please start your booking again.",
-      "failed": "Payment failed"
+      "failed": "Payment failed",
+      "cancelAsk": {
+        "title": "Cancel this booking?",
+        "description": "We stop holding the table, and someone else can take it.",
+        "confirm": "Cancel booking",
+        "keep": "Keep booking"
+      }
     },
     "cancellationTerms_one": "Free cancellation up to {{count}} hour before your reservation. After that, a {{lateFeePercent}}% fee ({{lateFee}}) applies. If you don't show up for your reservation, a {{noShowFeePercent}}% no-show fee ({{noShowFee}}) applies.",
     "cancellationTerms_other": "Free cancellation up to {{count}} hours before your reservation. After that, a {{lateFeePercent}}% fee ({{lateFee}}) applies. If you don't show up for your reservation, a {{noShowFeePercent}}% no-show fee ({{noShowFee}}) applies.",
@@ -2191,7 +2215,7 @@
     },
     "calendar": {
       "title": "Add to Calendar",
-      "downloadIcs": "Download .ics",
+      "appleOrOther": "Apple or other calendar",
       "google": "Google Calendar",
       "outlook": "Outlook",
       "entryTitle": "{{venue}} Reservation",
@@ -2222,7 +2246,13 @@
       "claimFailedTitle": "Offer unavailable",
       "leaveFailedTitle": "Could not leave waitlist",
       "leave": "Leave waitlist",
-      "leaving": "Leaving..."
+      "leaving": "Leaving...",
+      "leaveAsk": {
+        "title": "Leave the waitlist?",
+        "description": "You lose your place, and we won't offer you a table for this time.",
+        "confirm": "Leave waitlist",
+        "keep": "Keep my place"
+      }
     },
     "slotAlert": {
       "heading": "Notify me if a table opens",
@@ -2297,7 +2327,19 @@
         "offerExpiredBody": "This offer has expired and the hold was released. Return to search to check other times.",
         "cancelFailedTitle": "Couldn't cancel request",
         "declineFailedTitle": "Couldn't decline offer",
-        "actionUnavailableBody": "This request can no longer be updated."
+        "actionUnavailableBody": "This request can no longer be updated.",
+        "cancelAsk": {
+          "title": "Cancel this request?",
+          "description": "We won't tell you when a table opens up.",
+          "confirm": "Cancel request",
+          "keep": "Keep request"
+        },
+        "declineAsk": {
+          "title": "Decline this offer?",
+          "description": "The table goes to the next guest who is waiting.",
+          "confirm": "Decline offer",
+          "keep": "Keep offer"
+        }
       }
     },
     "waitlist": {
@@ -2369,6 +2411,8 @@
       "invalidLinkDescription": "This link has expired or does not match this booking. Ask for a new link.",
       "missingLinkHeading": "Checkout link incomplete",
       "missingLinkDescription": "This checkout link is missing your hold or session details. Return to the booking page to start a new reservation.",
+      "alreadyConfirmedHeading": "Your booking is confirmed",
+      "alreadyConfirmedDescription": "This booking is already confirmed, so there is nothing more to pay. Check your email for the confirmation and a link to manage it.",
       "expiredHeading": "Reservation hold expired",
       "expiredDescription": "We could no longer find an active hold for this link. Choose a new time on the booking page to reserve.",
       "unavailableHeading": "Online deposit unavailable",
@@ -2428,6 +2472,7 @@
     "soldOut": "Sold out",
     "viewMenu": "View menu",
     "bookTable": "Book a table",
+    "coursesNav": "Courses",
     "menusHeading": "Menus"
   },
   "manageReservation": {
@@ -2606,7 +2651,13 @@
         "neverExpires": "No expiration",
         "revoke": "Revoke",
         "revokeNamed": "Revoke {{label}}",
-        "revokedStatus": "Revoked {{label}}."
+        "revokedStatus": "Revoked {{label}}.",
+        "revokeAsk": {
+          "title": "Revoke {{label}}?",
+          "description": "This assistant can no longer see or change your reservation.",
+          "confirm": "Revoke",
+          "keep": "Keep access"
+        }
       },
       "errors": {
         "actionTitle": "Action could not be completed",
@@ -2623,6 +2674,7 @@
   "partyInvite": {
     "heading": "Invite your party",
     "hint": "Send a link so your guests can say whether they're coming. It never lets anyone change or cancel your booking.",
+    "envelopeFront": "For your party",
     "share": "Invite your party",
     "shareTitle": "You're invited to dinner",
     "copied": "Link copied",
@@ -2675,8 +2727,12 @@
     "declineFormHeading": "Decline or request changes",
     "declineNoteLabel": "Note for the venue (optional)",
     "declineNotePlaceholder": "Let the venue know if you need a different time, date, or setup…",
-    "declineCancel": "Cancel",
+    "declineBack": "Back",
     "declineConfirm": "Decline proposal",
+    "declineDialogTitle": "Decline this proposal?",
+    "declineDialogDescription": "This is final and closes your proposal link. If you'd rather adjust the details, go back and choose Request changes.",
+    "declineDialogConfirm": "Yes, decline proposal",
+    "declineDialogCancel": "Keep proposal",
     "requestChanges": "Request changes",
     "changesRequestedHeading": "Changes requested",
     "changesRequestedDescription": "The venue has your request and can send you a revised proposal. It comes with a new link; this one is closed.",
@@ -2691,6 +2747,11 @@
     "quoteTitle": "Your quote",
     "dueToday": "Deposit due today",
     "dueTodayNote": "Charged when you accept, to hold your tables.",
+    "depositTerms": {
+      "free": "Cancel the whole event before it starts and you get the deposit back in full. If you don't come, the venue may keep it.",
+      "window_one": "Cancel the whole event at least {{count}} hour before it starts and you get the deposit back in full. Cancel later and the venue may keep {{lateFee}}. If you don't come, it may keep the whole deposit.",
+      "window_other": "Cancel the whole event at least {{count}} hours before it starts and you get the deposit back in full. Cancel later and the venue may keep {{lateFee}}. If you don't come, it may keep the whole deposit."
+    },
     "acceptAndPay": "Accept & pay {{amount}}",
     "acceptNoDeposit": "Accept proposal",
     "tablesAndMore_one": "{{names}} and {{count}} more",
@@ -2715,6 +2776,7 @@
     "bookOwn": "Book your own table",
     "replied": "Thanks, {{name}}. Your reply is on the list.",
     "full": "This invitation has no spots left.",
+    "nameRefused": "Start your name with a letter, and use letters only (spaces, apostrophes, periods and hyphens are fine).",
     "gone": "This invitation is no longer available. Refresh the page for details.",
     "error": "Something went wrong. Please try again.",
     "endedHeading": "This invitation has ended",
@@ -3005,7 +3067,10 @@
       "autonomyTitle": "Autonomy modes",
       "memoryTitle": "Venue memory",
       "manage": "Manage",
-      "removeNote": "Delete memory note: {{note}}"
+      "removeNote": "Delete memory note: {{note}}",
+      "noteDeleted": "Note deleted",
+      "undoDelete": "Undo",
+      "undoFailed": "The note could not be put back"
     },
     "actions": {
       "create_reservation": "Book a reservation",
@@ -3152,27 +3217,6 @@
         "failed": "I couldn't finish that reply. Try again, or ask for less at once."
       }
     },
-    "handoff": {
-      "openQueue": "Open shift queue",
-      "defaultReason": "Shift handoff",
-      "defaultSummary": "Handing off this active chat thread to the shift team.",
-      "defaultNextStep": "Review the note and follow up with the guest or floor team.",
-      "queueTitle": "Shift handoffs ({{count}})",
-      "statusOpen": "Open",
-      "statusClaimed": "Claimed",
-      "claim": "Claim",
-      "resolve": "Resolve",
-      "recipientWithRole": "{{name}} ({{role}})",
-      "numberedRole": "{{role}} #{{index}}",
-      "speakerStaff": "Staff",
-      "speakerAssistant": "Assistant",
-      "followUpRequest": "Follow up on: {{request}}",
-      "indicatorRegion": "Open shift handoffs",
-      "indicatorLabel_one": "{{count}} shift handoff",
-      "indicatorLabel_other": "{{count}} shift handoffs",
-      "indicatorDetail": "{{recipient}}: {{detail}}",
-      "openChat": "Open chat"
-    },
     "undo": {
       "failed": "Couldn't undo that change. Try again.",
       "expired": "The time to undo this change has passed.",
@@ -3191,7 +3235,7 @@
     }
   },
   "availabilitySpecial": {
-    "tab": "Special dates",
+    "tab": "Date exceptions",
     "kind": {
       "closure": "Closed",
       "sectionClosed": "{{section}} closed",
@@ -3276,7 +3320,7 @@
       "date": "Date"
     },
     "add": {
-      "maybeSaved": "We couldn't confirm this save. It may have gone through and cancelled guests. Save again without changes to see what happened, or check Special dates."
+      "maybeSaved": "We couldn't confirm this save. It may have gone through and cancelled guests. Save again without changes to see what happened, or check Date exceptions."
     },
     "holidays": {
       "heading": "Upcoming holidays",
@@ -3299,7 +3343,7 @@
         "closed": "Closed",
         "openAsUsual": "Open as usual",
         "specialHours": "Special hours",
-        "other": "Has special dates"
+        "other": "Has date exceptions"
       },
       "change": "Change",
       "changeName": "Change {{name}}, {{date}}",
@@ -3635,32 +3679,11 @@
       "unknown": "Someone else changed availability first."
     },
     "history": {
-      "title": "History",
-      "byWhen": "by {{who}} · {{when}}",
       "you": "you",
       "teammate": "a teammate",
       "guestsTold": "Guests were told",
       "undone": "Undone",
-      "viewDay": "View day",
       "revert": "Undo",
-      "empty": "No changes yet.",
-      "noMatch": "No changes match these filters.",
-      "loadError": "Couldn’t load the history",
-      "showMore": "Show more",
-      "typeLabel": "Type",
-      "typeAll": "All changes",
-      "typeConfig": "Hours changes",
-      "typeClosure": "Closures",
-      "typeReopen": "Reopenings",
-      "typeTonight": "Tonight changes",
-      "typeTonightEnded": "Tonight ended",
-      "typeRevert": "Undos",
-      "personLabel": "Person",
-      "personAll": "Everyone",
-      "personMe": "Only me",
-      "rangeLabel": "Made between",
-      "rangePlaceholder": "Any dates",
-      "rangeClear": "Clear dates",
       "entry": {
         "range": "{{from}} to {{to}}",
         "onward": "from {{from}} onward",
@@ -3688,9 +3711,7 @@
         "tonightPacing_other": "Tonight: pacing lowered to {{count}} covers",
         "reverted": "Undone: {{summary}}",
         "regularWeekChanged": "Changed regular hours from {{from}}: {{days}}"
-      },
-      "preFoldReadOnly": "Before hours fold — read-only",
-      "viewAllActivity": "View all venue activity"
+      }
     },
     "editor": {
       "fixedTimes": "Fixed seating times: {{times}}",
@@ -3731,7 +3752,7 @@
         "title": "Edit closure",
         "save": "Save changes",
         "toast": "Closure on {{date}} changed",
-        "gone": "This closure was removed. Close this and check the Special dates tab.",
+        "gone": "This closure was removed. Close this and check the Date exceptions tab.",
         "changed": "Someone changed this closure while you had it open. Close this and open it again to see their change.",
         "givenBackIntro": "This edit opens dates the closure had cancelled guests on.",
         "tellGivenBack_one": "Tell the {{count}} guest we cancelled on a date this opens that it's open again, with a link to rebook",
@@ -3744,7 +3765,7 @@
       "step": "Step {{step}} of 2",
       "next": "Next",
       "back": "Back",
-      "cancel": "Cancel",
+      "cancel": "Don't close",
       "saveError": "Couldn't close",
       "versionConflict": "Availability changed since you opened this. We're loading the latest, so check your choices and save again.",
       "groupsChanged": "The bookings changed while you were deciding. Review the updated list and choose again.",
@@ -3757,19 +3778,19 @@
       "moveUnavailableCount_one": "{{count}} booking",
       "moveUnavailableCount_other": "{{count}} bookings",
       "moveUnavailableCount_many": "{{count}} bookings",
-      "alreadySaved": "This closure was already saved, and its bookings handled. Check Special dates before closing again.",
+      "alreadySaved": "This closure was already saved, and its bookings handled. Check Date exceptions before closing again.",
       "maybeSaved": "We couldn't confirm this save. It may have gone through. Try again without changes to see what happened.",
       "savedEarlier": {
         "title": "Already closed",
-        "body": "An earlier try of this closure was saved: {{summary}}. Guests were handled as that try chose; changes you made afterwards did not apply. Open Special dates to see the outcome.",
-        "bodyPlain": "An earlier try of this closure was saved. Changes you made afterwards did not apply. Open Special dates to see the outcome.",
+        "body": "An earlier try of this closure was saved: {{summary}}. Guests were handled as that try chose; changes you made afterwards did not apply. Open Date exceptions to see the outcome.",
+        "bodyPlain": "An earlier try of this closure was saved. Changes you made afterwards did not apply. Open Date exceptions to see the outcome.",
         "done": "Done"
       },
       "discard": {
         "title": "Discard this closure?",
         "description": "Nothing has been closed. The choices you made here will be lost.",
         "titleMaybeSaved": "Leave this closure?",
-        "descriptionMaybeSaved": "The last save didn't finish, so it may have gone through and cancelled guests. Check Special dates before closing again.",
+        "descriptionMaybeSaved": "The last save didn't finish, so it may have gone through and cancelled guests. Check Date exceptions before closing again.",
         "leave": "Leave"
       },
       "staffNote": "Note for staff",
@@ -4139,8 +4160,8 @@
           "bodyPlain": "An earlier try was saved. Changes you made afterwards did not apply."
         }
       },
-      "open": "Tonight",
-      "openOnDate": "Tonight · {{date}}",
+      "open": "Close or pause",
+      "openOnDate": "Close or pause · {{date}}",
       "notSelectedDate": "These changes apply to tonight, not {{date}}.",
       "chips": "Tonight's changes",
       "pause": "Pause online booking",
@@ -4193,7 +4214,8 @@
         "closedNotified_one": "{{closed}} · {{count}} reservation notified",
         "closedNotified_other": "{{closed}} · {{count}} reservations notified",
         "closedNotified_many": "{{closed}} · {{count}} reservations notified",
-        "callList": "Call list"
+        "callList": "Call list",
+        "ended": "Change ended"
       },
       "loadError": "Couldn't load Tonight, including Emergency close."
     },
@@ -4251,10 +4273,13 @@
       "largestParty": "Largest party online",
       "partyDefault": "{{count}}",
       "largestPartyHint": "Larger parties are shown your phone number instead.",
+      "bookingLength": "Booking length (minutes)",
+      "bookingLengthHint": "For a party of 3 or 4. One or two guests get 15 minutes less, larger parties get more. A service's own lengths come first.",
       "invalid": {
         "daysAhead": "Use a whole number of days from 0 to 730.",
         "noticeHours": "Use a whole number of hours from 0 to 720.",
         "largestParty": "Use a whole number from 1 to 100.",
+        "bookingLength": "Use a whole number of minutes from 15 to 480.",
         "pacingCovers": "Use a whole number of covers from 1 to 1000.",
         "pacingMinutes": "Use a whole number of minutes from 5 to 240.",
         "pacingNeedsCap": "Set a cap to use a window."
@@ -4410,12 +4435,10 @@
         "venue": "Pacing: {{covers}} of {{limit}} covers already booked at {{time}}, so a party of {{partySize}} would go over.",
         "service": "{{service}} pacing: {{covers}} of {{limit}} covers already booked at {{time}}, so a party of {{partySize}} would go over."
       }
-    }
+    },
+    "closeWalk": "Close the walk"
   },
   "availabilityWalk": {
-    "title": "Walk a request through the gates",
-    "description": "Replay one booking request gate by gate, and see which setting decided each step.",
-    "timeLabel": "Time",
     "channelLabel": "Booked by",
     "channel": {
       "online": "Online guest",
@@ -4423,7 +4446,6 @@
     },
     "loading": "Walking the request through the gates",
     "loadError": "Couldn't walk this request",
-    "pastDate": "This date has passed. The walk uses today's rules and skips the booking window, so guests may not have been offered this time.",
     "hint": "Use the arrow keys to move between gates.",
     "previous": "Previous gate",
     "next": "Next gate",
@@ -4553,7 +4575,8 @@
         "table_blocked": "Tables are blocked",
         "table_unavailable": "No table is available"
       }
-    }
+    },
+    "otherService": "{{service}} also covers {{time}}, and a request for that time goes to {{service}}. This walk is for {{service}}."
   },
   "availabilityHub": {
     "routes": {
@@ -4562,7 +4585,7 @@
       "seasonalNew": "New seasonal hours",
       "seasonalEdit": "Edit seasonal hours",
       "seasonalCompare": "Edit one service across all hours",
-      "specialDates": "Special dates",
+      "specialDates": "Date exceptions",
       "calendar": "Calendar",
       "bookingRules": "Booking rules",
       "history": "History",
@@ -4574,7 +4597,7 @@
       "overview": "Overview",
       "groups": {
         "open": "When you're open",
-        "sit": "Where guests sit",
+        "sit": "Floor plans",
         "views": "Views"
       }
     },
@@ -4630,7 +4653,8 @@
       "leave": {
         "title": "Leave this pause?",
         "description": "The last save didn't finish, so online booking may already be paused. Check the status at the top of Availability before pausing again."
-      }
+      },
+      "cancel": "Cancel"
     },
     "hub": {
       "rulesHeading": "Your rules",
@@ -4656,8 +4680,8 @@
         "empty": "None",
         "set": "{{name}}: {{usage}}",
         "unused": "not used yet",
-        "byDates_one": "used on {{count}} special date",
-        "byDates_other": "used on {{count}} special dates",
+        "byDates_one": "used by {{count}} date exception",
+        "byDates_other": "used by {{count}} date exceptions",
         "range": "{{from}}–{{to}}, {{days}}",
         "from": "from {{from}}, {{days}}",
         "until": "until {{to}}, {{days}}",
@@ -4666,8 +4690,8 @@
         "more_other": "and {{count}} more"
       },
       "special": {
-        "title": "Special dates and holidays",
-        "empty": "No special dates.",
+        "title": "Date exceptions and holidays",
+        "empty": "No date exceptions.",
         "next": "Next: {{dates}}",
         "item": "{{date}} {{kind}}",
         "kind": {
@@ -4679,7 +4703,7 @@
         "holidays_other": "{{count}} holidays not planned"
       },
       "closures": {
-        "title": "Closures and pauses",
+        "title": "Blocks",
         "empty": "None",
         "pauseTonight": "Online booking paused until tonight ends",
         "pauseUntilResumed": "Online booking paused until resumed",
@@ -4731,7 +4755,7 @@
       "serviceClosedBetween": "{{name}} closed {{from}}–{{to}}",
       "rule": {
         "regular": "your regular hours",
-        "special": "your special date",
+        "special": "your date exception",
         "closure": "a closure",
         "tonight": "a change made for tonight"
       }
@@ -4742,12 +4766,12 @@
       "pause": "Pause online booking"
     },
     "closuresPage": {
-      "title": "Closures and pauses",
+      "title": "Blocks",
       "resumeAria": "Resume online booking"
     },
     "guide": {
       "title": "How availability works",
-      "description": "How Regular hours, Seasonal hours, special dates, closures, pauses and booking rules combine into the times a guest can book.",
+      "description": "How Regular hours, Seasonal hours, date exceptions, closures, pauses and booking rules combine into the times a guest can book.",
       "overview": {
         "heading": "Overview",
         "intro": "Availability is built in layers. Each layer can change the layers below it, and the layer nearest the top wins on a date. Use Check a date in the Availability area to see what one day does and the rule that decided it.",
@@ -4756,7 +4780,7 @@
           "regular": "Regular hours: your weekly pattern.",
           "seasonal": "Seasonal hours: named hours that take over from Regular hours on the dates and days of the week they cover.",
           "otherHours": "Other hours for one date: a date set to use a different set of hours.",
-          "special": "Special hours: the hours a special date runs, replacing the hours below them for that date.",
+          "special": "Special hours: the hours a date exception runs, replacing the hours below them for that date.",
           "closures": "Closures and pauses: a closure takes guests away, and a pause stops booking on a channel.",
           "tonight": "Changes made for tonight: Close early, a pause for tonight, or lower pacing. They apply to that one date only."
         },
@@ -4778,9 +4802,9 @@
         "overlap": "When two sets of hours cover the same date, the one with the higher priority wins. If they tie, the one listed first wins."
       },
       "special": {
-        "what": "A special date is a date that differs from the hours that cover it. A date can run its own Special hours.",
+        "what": "A date exception is a date that differs from the hours that cover it. A date can run its own Special hours.",
         "replaces": "Special hours replace the services for that date completely. Only the services listed in the Special hours run, at the hours listed there, whatever Regular hours or Seasonal hours say.",
-        "repeat": "A special date can repeat on chosen days of the week. Taking one date out of a repeat, or editing one date, replaces the repeat on that date only. A date taken out goes back to the hours underneath it.",
+        "repeat": "A date exception can repeat on chosen days of the week. Taking one date out of a repeat, or editing one date, replaces the repeat on that date only. A date taken out goes back to the hours underneath it.",
         "overlap": "If two Special hours cover the same date, only one is used (the later one in the stored order). The same goes for two dates set to use other hours. Avoid overlapping dates.",
         "otherHours": "A date can instead be set to use a different set of hours. Those hours replace the hours that would otherwise cover the date, unless the date also has Special hours, which win over them."
       },
@@ -4811,7 +4835,7 @@
         }
       },
       "sections": {
-        "heading": "Where guests sit",
+        "heading": "Floor plans",
         "what": "A section is a group of tables. Closing a section blocks its tables for the date, or the part of the day, you pick. It never removes a service or a time by itself.",
         "tables": "A time stays bookable while another suitable table is free for the party. If the closed section held the only tables that seat a party, every time for that party is listed but not bookable.",
         "membership": "A section closure remembers the section, not a list of tables. It blocks the tables the section holds now, so moving a table into or out of the section changes what its closures block. A section the system does not know blocks nothing.",
@@ -4821,14 +4845,14 @@
         "heading": "Worked examples",
         "intro": "Each example is run through the same availability engine the booking pages use. The times shown are its answer, not a description.",
         "seasonalAndSpecial": {
-          "title": "Seasonal hours cover December, but December 24 is a special date",
-          "scenario": "Regular hours seat dinner every hour in the evening. December hours are Seasonal hours that cover December 1 to 31, with dinner starting an hour earlier. December 24 is a special date with shorter Special hours.",
+          "title": "Seasonal hours cover December, but December 24 is a date exception",
+          "scenario": "Regular hours seat dinner every hour in the evening. December hours are Seasonal hours that cover December 1 to 31, with dinner starting an hour earlier. December 24 is a date exception with shorter Special hours.",
           "checks": {
             "beforeSeason": "Tuesday, November 30, 2027, an online guest, party of 2",
             "inSeason": "Thursday, December 23, 2027, an online guest, party of 2",
             "specialDate": "Friday, December 24, 2027, an online guest, party of 2"
           },
-          "why": "On November 30 only Regular hours cover the date. On December 23 the Seasonal hours take over. On December 24 the special date’s Special hours replace the Seasonal hours, so guests see the shorter day."
+          "why": "On November 30 only Regular hours cover the date. On December 23 the Seasonal hours take over. On December 24 the date exception’s Special hours replace the Seasonal hours, so guests see the shorter day."
         },
         "closureBeatsSpecial": {
           "title": "A closure beats Special hours",
@@ -4884,7 +4908,7 @@
           "regular": "Regular hours: if nothing above applies, does Friday have a service that is open at 7 PM, with 7 PM at or before its last seating?",
           "seatEvery": "Seat every: is 7 PM one of the times the service seats? Seating every 45 minutes from 5 PM offers 5:00, 5:45, 6:30 and 7:15 PM, not 7:00.",
           "bookedBy": "Booked by: does the service list the channel the guest used? A service booked by phone only never shows online.",
-          "closures": "Closures: is the venue, that service or a window covering 7 PM closed on that date? Look in Closures and pauses.",
+          "closures": "Closures: is the venue, that service or a window covering 7 PM closed on that date? Look in Blocks.",
           "pause": "Pause: is online booking paused? Phone booking may still work.",
           "tonight": "Tonight: if the date is today, was Close early or lower pacing set for tonight?",
           "tables": "Tables and party size: does a table seat the party? Is that table’s section closed? Is each table that fits busy for the whole stay?",
@@ -5068,6 +5092,18 @@
         "seated": "Seated",
         "expired": "Expired",
         "cancelled": "Cancelled"
+      },
+      "dismissAsk": {
+        "title": "Dismiss this case?",
+        "description": "It leaves the list and can't be reopened.",
+        "confirm": "Dismiss",
+        "keep": "Keep open"
+      },
+      "resolveAsk": {
+        "title": "Mark this case resolved?",
+        "description": "It leaves the list and can't be reopened.",
+        "confirm": "Mark resolved",
+        "keep": "Keep open"
       }
     },
     "noComment": "No comment left",
@@ -5125,34 +5161,8 @@
     }
   },
   "profile": {
-    "title": "Profile",
-    "loading": "Loading your profile...",
-    "manage": "Manage your profile",
-    "description": "View and manage your profile information",
-    "loadError": "Couldn't load your profile.",
-    "fallbackName": "User",
-    "unknown": "Unknown",
-    "verified": "Verified",
-    "notVerified": "Not verified",
-    "memberSince": "Member Since",
-    "lastUpdated": "Last Updated",
     "edit": "Edit Profile",
     "saveError": "Changes not saved.",
-    "relative": {
-      "justNow": "Just now",
-      "minutes": "{{count}}m ago",
-      "hours": "{{count}}h ago",
-      "days": "{{count}}d ago"
-    },
-    "session": {
-      "title": "Session",
-      "active": "Session active",
-      "refreshing": "Refreshing soon",
-      "expired": "Session expired",
-      "none": "No active session token to read.",
-      "timerLabel": "Time until the session token expires",
-      "lifetimeElapsed": "Token lifetime elapsed"
-    },
     "saved": {
       "title": "Profile updated",
       "body": "Your changes have been saved successfully."
@@ -5166,11 +5176,6 @@
       "save": "Save Changes",
       "cancel": "Cancel",
       "picturePlaceholder": "https://example.com/photo.jpg"
-    },
-    "account": {
-      "title": "Account Details",
-      "userId": "User ID",
-      "emailVerified": "Email Verified"
     }
   },
   "arrivalAlerts": {
@@ -5341,7 +5346,6 @@
     },
     "account": {
       "title": "Account",
-      "signedInAs": "Signed in as",
       "signOut": "Sign Out"
     },
     "accessTokens": {
@@ -5481,49 +5485,6 @@
           "hint": "Booking rules and venue profile"
         }
       }
-    }
-  },
-  "admin": {
-    "title": "Admin",
-    "loading": "Loading users...",
-    "management": "User management",
-    "description": "Manage users and system settings",
-    "loadError": "Couldn't load users.",
-    "shown_one": "{{count}} user shown",
-    "shown_other": "{{count}} users shown",
-    "filter": {
-      "all": "All",
-      "verified": "Verified",
-      "unverified": "Unverified"
-    },
-    "detail": {
-      "userId": "User ID",
-      "created": "Created",
-      "updated": "Updated",
-      "theme": "Theme"
-    },
-    "stats": {
-      "total": "Total Users",
-      "verified": "Verified",
-      "newThisMonth": "New This Month"
-    },
-    "search": {
-      "label": "Search by name or email",
-      "placeholder": "Search by name or email..."
-    },
-    "col": {
-      "user": "User",
-      "email": "Email",
-      "status": "Status",
-      "joined": "Joined"
-    },
-    "row": {
-      "collapse": "Collapse details for {{name}}",
-      "expand": "Expand details for {{name}}"
-    },
-    "empty": {
-      "filtered": "No users match your filters",
-      "none": "No users found"
     }
   },
   "widgetDemo": {
@@ -5749,7 +5710,8 @@
       "concept": "Concept"
     },
     "hero": {
-      "start": "Start the night"
+      "start": "Start the night",
+      "open": "Open a venue"
     },
     "scenes": {
       "hero": {
@@ -5979,6 +5941,11 @@
     "successTitle": "Thanks, we got it",
     "successBody": "Our team will read it."
   },
+  "help": {
+    "title": "Help",
+    "description": "How availability works, and what each word in the dashboard means.",
+    "contents": "On this page"
+  },
   "terminology": {
     "title": "Terminology",
     "description": "What each word in the dashboard means, so everyone on your team says the same thing.",
@@ -5991,7 +5958,7 @@
     "terms": {
       "regularHours": "Regular hours",
       "seasonalHours": "Seasonal hours",
-      "specialDate": "Special date",
+      "dateException": "Date exception",
       "specialHours": "Special hours",
       "closure": "Closure",
       "closeEarly": "Close early",
@@ -6004,7 +5971,7 @@
       "checkADate": "Check a date",
       "calendar": "Calendar",
       "availability": "Availability",
-      "floorPlan": "Floor Plan",
+      "floorPlan": "Floor plans",
       "service": "Service",
       "booking": "Booking",
       "bookingRules": "Booking rules",
@@ -6035,10 +6002,10 @@
       "vipRegular": "VIP / Regular"
     },
     "definitions": {
-      "regularHours": "The weekly pattern of days and hours your venue is open. It applies on every date that no seasonal hours or special date covers.",
+      "regularHours": "The weekly pattern of days and hours your venue is open. It applies on every date that no seasonal hours or date exception covers.",
       "seasonalHours": "Named hours that replace your regular hours on the dates they cover, such as summer or holiday weeks.",
-      "specialDate": "A single date that differs from the hours that cover it, such as a holiday with shorter hours.",
-      "specialHours": "The hours a special date runs instead of the usual ones.",
+      "dateException": "A single date that differs from the hours that cover it, such as a holiday with shorter hours.",
+      "specialHours": "The hours a date exception runs instead of the usual ones.",
       "closure": "Dates when the whole venue, or one section, takes no guests. A closure always wins over the hours.",
       "closeEarly": "Stop taking guests before the day's hours end, for example when the kitchen is out of an ingredient.",
       "pause": "Online booking stopped for a while. Guests cannot book through the booking widget until you resume.",
@@ -6057,7 +6024,7 @@
       "section": "A named part of a floor plan, such as the patio or the bar. Tables belong to a section, and a closure can cover one.",
       "guest": "A person who has visited or booked at your venue. Their visits, preferences and notes are kept in one profile.",
       "reservation": "A time at a table for a party, from pending or confirmed through to completed, cancelled or no-show.",
-      "table": "A place to seat guests. Its status moves from available to occupied, dirty and ready, then back to available.",
+      "table": "A place to seat guests. Its status moves from available to seated, needs bussing and ready, then back to available.",
       "partySize": "The number of guests in a reservation or walk-in. It decides which tables fit.",
       "bookingWidget": "The page guests use to book online: date and party size, then a time, then their details, and a deposit if you ask for one.",
       "deposit": "A hold on a guest's card to secure a reservation. It is released when the guest dines, and some or all of it can be kept for a late cancellation or a no-show. A table upgrade fee is charged when they dine.",
@@ -6132,8 +6099,8 @@
         },
         "holiday": {
           "title": "Closing for a holiday",
-          "step1": "A special date differs from your regular hours.",
-          "step2": "The special date runs its own special hours.",
+          "step1": "A date exception differs from your regular hours.",
+          "step2": "The date exception runs its own special hours.",
           "step3": "A closure closes a section for the day.",
           "step4": "A pause stops the booking widget taking new bookings."
         },
@@ -6262,7 +6229,6 @@
   },
   "alertTitle": {
     "nudgeUpdateFailed": "Couldn't update the nudge",
-    "handoffUpdateFailed": "Couldn't update the handoff",
     "saveFailed": "Couldn't save",
     "tokenCopyFailed": "Couldn't copy the token",
     "tokenUpdateFailed": "Couldn't update the token",
@@ -6404,13 +6370,16 @@
       "noReservation": "No active reservation at this table.",
       "actionsHeading": "Table actions",
       "seatWalkIn": "Seat walk-in",
-      "markDirty": "Mark dirty",
+      "markDirty": "Mark needs bussing",
       "markReady": "Mark ready",
       "markAvailable": "Mark available",
       "close": "Close",
       "updateFailedTitle": "Couldn't update table status",
-      "statusUpdated": "{{table}} marked {{status}}."
+      "statusUpdated": "{{table}} marked {{status}}.",
+      "onlyMarkedReady": "{{table}} is marked ready, but it couldn't be marked available. {{detail}}"
     },
+    "keepAwake": "Keep screen awake",
+    "wakeFailed": "This device couldn’t keep the screen awake.",
     "tableList": {
       "toggle": "Tables as a list",
       "label": "Tables"
@@ -6467,7 +6436,7 @@
     "cancel": "Cancel",
     "pausedStatus": "Online booking paused for {{minutes}} min.",
     "tableCleanedStatus": "Table {{table}} marked ready.",
-    "tableOccupied": "Table {{table}} is occupied. When the party leaves, open it on Host stand, choose Mark dirty, then run this again.",
+    "tableOccupied": "Table {{table}} is occupied. When the party leaves, open it on Host stand, choose Mark needs bussing, then run this again.",
     "tableNotFound": "Table {{table}} wasn't found. Check Floor plans or type its exact name or number.",
     "tableAmbiguous": "More than one table matches {{table}}. Type its exact name or number, or check Floor plans.",
     "item86Status": "Marked {{item}} sold out.",
@@ -6802,11 +6771,17 @@
       "raceExpired": "This time-upgrade request already expired before your withdrawal arrived. We refreshed your latest reservation details.",
       "raceConflict": "Your reservation changed while we were processing your withdrawal. We refreshed your latest details.",
       "feedbackWarningTitle": "Request updated",
-      "feedbackErrorTitle": "Action could not be completed"
+      "feedbackErrorTitle": "Action could not be completed",
+      "withdrawAsk": {
+        "title": "Withdraw this request?",
+        "description": "Your reservation stays as it is. We won't move you to the earlier choice.",
+        "confirm": "Withdraw request",
+        "keep": "Keep request"
+      }
     }
   },
   "groupCommandCenter": {
-    "title": "Group Command Center",
+    "title": "All venues",
     "description": "Tonight's live service across your venues.",
     "loadFailed": "Group overview not loaded.",
     "updatedAt": "Updated {{time}}",

@@ -51,6 +51,13 @@ const tx = vi.hoisted(() => ({
   reservationEvent: { create: vi.fn() },
   scheduledJob: { createMany: vi.fn() },
   table: {} as Row,
+  venue: {
+    findUnique: vi.fn().mockResolvedValue({
+      freeCancellationHours: 48,
+      lateCancellationFeePercent: 30,
+      noShowFeePercent: 100,
+    }),
+  },
 }));
 
 Object.assign(tx.eventProposal, {
@@ -299,6 +306,18 @@ describe("acceptProposal", () => {
     ]);
   });
 
+  it("adds no guest for a table the party does not need", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1", "t2", "t3"])]);
+    state.requests[0]!.partySize = 12;
+    await acceptProposal(TOKEN_A, makeDeps().deps, NOW);
+
+    expect(state.reservations.map((r) => [r.tableId, r.partySize])).toEqual([
+      ["t1", 8],
+      ["t2", 3],
+      ["t3", 1],
+    ]);
+  });
+
   it("uses the room up to each table's maximum before going over one (#14538)", async () => {
     state.requests[0]!.partySize = 20;
     for (const table of state.tables) Object.assign(table, { maxCovers: 10 });
@@ -412,6 +431,18 @@ describe("acceptProposal", () => {
     await expireEventHold({ venueId: "venue-1", eventId }, stripe.deps);
     expect(state.reservations.every((r) => r.status === "CONFIRMED")).toBe(true);
     expect(stripe.cancelPaymentIntent).not.toHaveBeenCalled();
+  });
+
+  it("stores the cancellation terms the guest accepted under (#15534)", async () => {
+    const m = makeDeps();
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+    const eventId = state.proposals[0]!.eventId as string;
+    await finalizeEventAccept("venue-1", eventId);
+    expect(state.proposals[0]!.acceptedTerms).toEqual({
+      freeCancellationHours: 48,
+      lateCancellationFeePercent: 30,
+      noShowFeePercent: 100,
+    });
   });
 
   it("keeps an event paid in time whose payment notice is late", async () => {

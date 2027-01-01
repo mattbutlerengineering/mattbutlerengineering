@@ -119,6 +119,7 @@ test.describe("Recovery Desk", () => {
     await expect.poll(() => cases[0]?.status).toBe("DRAFTED");
 
     await drawer.getByRole("button", { name: "Mark resolved" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Mark resolved" }).click();
     await expect.poll(() => cases[0]?.status).toBe("RESOLVED");
     await expect(inbox.getByText("No cases need recovery")).toBeVisible();
   });

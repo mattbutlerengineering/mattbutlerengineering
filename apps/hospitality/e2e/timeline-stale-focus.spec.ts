@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { localDay } from "./local-day.js";
 import { waitForPageIdle } from "./pages/page-idle.js";
+import { chooseCancelReason } from "./pages/cancel-dialog.js";
 import { TimelinePage } from "./pages/timeline-page.js";
 
 // #8047: a focus request that waits for its target must not fire once the Host has done something
@@ -151,10 +152,9 @@ test.describe("Late failures with focus loose inside the palette (#8047 item 2)"
           .getByRole("button", { name: /^Cancel reservation$/i })
           .first()
           .click();
-        await page
-          .getByRole("dialog", { name: "Cancel Reservation" })
-          .getByRole("button", { name: "Cancel Reservation", exact: true })
-          .click();
+        const dialog = page.getByRole("dialog", { name: "Cancel Reservation" });
+        await chooseCancelReason(dialog);
+        await dialog.getByRole("button", { name: "Cancel Reservation", exact: true }).click();
       },
     },
   ];

@@ -34,7 +34,7 @@ test.describe("Availability rail", () => {
     ]) {
       await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
     }
-    await expect(nav.getByText("Where guests sit")).toBeVisible();
+    await expect(nav.getByText("Floor plans")).toBeVisible();
 
     await nav.getByRole("link", { name: "Blocks" }).click();
     await expect(page).toHaveURL(/\/availability\/blocks$/);
@@ -61,7 +61,7 @@ test.describe("Availability rail", () => {
     await history.scrollIntoViewIfNeeded();
     await expect(history).toBeInViewport();
     await history.click();
-    await expect(page).toHaveURL(/\/availability\/history$/);
+    await expect(page).toHaveURL(/\/activity\?category=availability&preset=all&venue=\w+$/);
     await expect(page.getByRole("button", { name: "Open sidebar" })).toHaveAttribute(
       "aria-expanded",
       "false"

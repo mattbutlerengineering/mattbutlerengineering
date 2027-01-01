@@ -6,6 +6,7 @@ import { ApiClientError } from "@mbe/api-client";
 import { WalkInDialog } from "./WalkInDialog.js";
 import { ERROR_COPY } from "../../lib/describe-api-error.js";
 import type { Guest, Table } from "@mbe/types";
+import enUS from "../../i18n/catalogs/en-US.json";
 import type { UseGuestLookupParams, UseGuestLookupResult } from "../../hooks/useGuestLookup.js";
 import { pickAnnouncement } from "../crm/guest-lookup-rows.js";
 
@@ -204,6 +205,19 @@ describe("WalkInDialog", () => {
     // Party size 2 → smallest available table with capacity >= 2 → Table 1 (cap 2)
     const trigger = screen.getByRole("combobox", { name: /table/i });
     expect(trigger).toHaveTextContent("Table 1 (seats 2)");
+  });
+
+  it("asks before Escape drops a table the host picked, not one it chose itself (ADR-100)", () => {
+    const onClose = vi.fn();
+    render(<WalkInDialog {...defaultProps} onClose={onClose} />);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("combobox", { name: /table/i }));
+    fireEvent.click(screen.getByRole("option", { name: /Table 2/ }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("accepts a party size larger than the preset buttons (#11031-party-size)", () => {
@@ -702,7 +716,7 @@ describe("WalkInDialog", () => {
 
       const alert = await screen.findByRole("alert");
       expect(alert).toHaveTextContent("Table 1 was just taken.");
-      expect(alert).not.toHaveTextContent(ERROR_COPY.conflict.detail);
+      expect(alert).not.toHaveTextContent(enUS.bookingApiError.conflict);
       await waitFor(() => {
         expect(screen.getByRole("combobox", { name: /table/i })).toHaveFocus();
       });
@@ -1017,6 +1031,28 @@ describe("WalkInDialog", () => {
       const { rerender } = render(<WalkInDialog {...props} pausedTableIds={ids} />);
       rerender(<WalkInDialog {...props} pausedTableIds={new Set()} />);
 
+      expect(screen.getByRole("combobox", { name: /table/i })).toHaveTextContent("Table 2");
+    });
+
+    it("avoids a table booked again before this venue's stay ends (#15398)", () => {
+      const now = Date.now();
+      const next = {
+        id: "r-next",
+        date: "2026-12-15",
+        startTime: new Date(now + 100 * 60_000).toISOString(),
+        endTime: new Date(now + 190 * 60_000).toISOString(),
+        partySize: 2,
+        status: "CONFIRMED",
+        tableId: "table-1",
+      } as never;
+      const { unmount } = render(<WalkInDialog {...defaultProps} reservations={[next]} />);
+      expect(screen.getByTestId("suggested-tables")).toHaveTextContent("Table 1");
+      unmount();
+
+      render(<WalkInDialog {...defaultProps} reservations={[next]} stayMinutes={() => 105} />);
+      const strip = screen.getByTestId("suggested-tables");
+      expect(strip).not.toHaveTextContent("Table 1");
+      expect(strip).toHaveTextContent("Table 2");
       expect(screen.getByRole("combobox", { name: /table/i })).toHaveTextContent("Table 2");
     });
 

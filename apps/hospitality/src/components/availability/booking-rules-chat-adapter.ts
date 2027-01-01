@@ -17,6 +17,7 @@ const FIELDS: readonly BookingRulesField[] = [
   "daysAhead",
   "noticeHours",
   "largestParty",
+  "bookingLength",
   "pacingCovers",
   "pacingMinutes",
 ];
@@ -60,6 +61,7 @@ const toForm = (values: Record<string, string>): BookingRulesForm => ({
   daysAhead: values.daysAhead ?? "",
   noticeHours: values.noticeHours ?? "",
   largestParty: values.largestParty ?? "",
+  bookingLength: values.bookingLength ?? "",
   pacingCovers: values.pacingCovers ?? "",
   pacingMinutes: values.pacingMinutes ?? "",
 });

@@ -27,7 +27,7 @@
 }
 
 .card[data-reveal="animated"] {
-  animation: inviteReveal 600ms ease-out both;
+  animation: inviteReveal var(--rialto-duration-scene) var(--rialto-ease-smooth) both;
 }
 
 @keyframes inviteReveal {

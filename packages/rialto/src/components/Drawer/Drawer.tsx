@@ -18,6 +18,7 @@ import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { Heading } from "../Heading/Heading";
 import { cn, variantClass } from "../../utils/class-composer";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
+import { useDiscardGuard } from "../Dialog/Dialog";
 import { DrawerResizeHandle } from "./DrawerResizeHandle.js";
 import {
   clampDrawerWidth,
@@ -39,7 +40,7 @@ import styles from "./Drawer.module.css";
  * <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title="Settings" side="right">
  *   <p>Drawer body content</p>
  * </Drawer>
- * @keyboard Escape - Closes the drawer
+ * @keyboard Escape - Closes the drawer, or asks first when `hasUnsavedChanges`
  * @keyboard Tab / Shift+Tab - Cycles within the drawer
  * @keyboard focus - Moves into the drawer on open, returns to the trigger on close
  */
@@ -77,6 +78,11 @@ export interface DrawerProps {
   mode?: "modal" | "docked";
   /** Optional header action to expand a sidecar drawer into a full-page view. */
   onExpand?: () => void;
+  /**
+   * The form inside holds something the user would lose. Escape and the backdrop, which are easy to hit
+   * by accident, then ask before they close; the close button and the caller's own buttons do not.
+   */
+  hasUnsavedChanges?: boolean;
 }
 
 /* ── Slide direction helpers ──────────────────── */
@@ -143,6 +149,7 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
     resize,
     mode = "modal",
     onExpand,
+    hasUnsavedChanges,
   },
   ref
 ) {
@@ -202,7 +209,9 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
   }
 
   useReturnFocus(open && !isDocked);
-  useEscapeKey(resizeKey ? closeDrawer : onClose, open && !isDocked);
+  const closeNow = resizeKey ? closeDrawer : onClose;
+  const [dismissDrawer, discardQuestion] = useDiscardGuard(open, closeNow, hasUnsavedChanges);
+  useEscapeKey(dismissDrawer, open && !isDocked);
 
   /* ── Body scroll lock ────────────────────── */
   useEffect(() => {
@@ -263,7 +272,6 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
   const panelStyle = widthOverride
     ? ({ [RESIZED_WIDTH]: widthOverride } as CSSProperties)
     : undefined;
-  const dismissDrawer = resizeKey ? closeDrawer : onClose;
 
   const panelBody = (
     <>
@@ -325,7 +333,7 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
           <button
             type="button"
             className={styles.close}
-            onClick={dismissDrawer}
+            onClick={closeNow}
             aria-label={messages.close}
             data-focus-trap-skip-initial="true"
           >
@@ -355,6 +363,7 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
     <>
       {/* Hidden anchor for direction detection (always in DOM) */}
       <div ref={anchorRef} style={{ display: "none" }} />
+      {discardQuestion}
       {useStatic ? (
         open ? (
           <>

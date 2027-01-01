@@ -87,14 +87,24 @@ async function measureQueueSpacing(page: Page) {
     const cards = edge(keyGrid);
     const queue = edge(queueHeading);
     const trend = edge(chart);
-    const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    // What a spacing token measures here: the site's theme sets its own steps.
+    const step = (name: string) => {
+      const probe = document.createElement("div");
+      probe.style.height = `var(--rialto-space-${name})`;
+      queueHeading.after(probe);
+      const { height } = probe.getBoundingClientRect();
+      probe.remove();
+      return height;
+    };
 
     return {
       distributionGap: table.top - stats.bottom,
       chartGap: trend.top - table.bottom,
       headingToCards: cards.top - heading.bottom,
       sectionGap: queue.top - cards.bottom,
-      rootPx,
+      headingStep: step("md"),
+      tableStep: step("lg"),
+      sectionStep: step("2xl"),
       theme: document.documentElement.getAttribute("data-theme"),
     };
   });
@@ -198,16 +208,19 @@ test.describe("Queue Efficiency distribution spacing", () => {
         const measured = await measureQueueSpacing(page);
         const where = `${width}px ${theme}: ${JSON.stringify(measured)}`;
         expect(measured.theme, where).toBe(theme);
-        // 1.5rem sits between the 1rem heading gap and the 2.5rem section
-        // gap — the ~24px the other blocks on this page already use. The
-        // table previously contributed only its own border.
-        expect(
-          Math.abs(measured.distributionGap - measured.rootPx * 1.5),
-          where
-        ).toBeLessThanOrEqual(1);
-        expect(Math.abs(measured.chartGap - measured.rootPx * 1.5), where).toBeLessThanOrEqual(1);
-        expect(Math.abs(measured.headingToCards - measured.rootPx), where).toBeLessThanOrEqual(1);
-        expect(Math.abs(measured.sectionGap - measured.rootPx * 2.5), where).toBeLessThanOrEqual(1);
+        // The table sits a step between the heading gap and the section gap. It
+        // previously contributed only its own border.
+        expect(measured.headingStep, where).toBeLessThan(measured.tableStep);
+        expect(measured.tableStep, where).toBeLessThan(measured.sectionStep);
+        const gaps = [
+          [measured.distributionGap, measured.tableStep],
+          [measured.chartGap, measured.tableStep],
+          [measured.headingToCards, measured.headingStep],
+          [measured.sectionGap, measured.sectionStep],
+        ] as const;
+        for (const [gap, step] of gaps) {
+          expect(Math.abs(gap - step), where).toBeLessThanOrEqual(1);
+        }
       });
     }
   }

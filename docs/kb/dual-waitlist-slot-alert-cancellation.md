@@ -1,7 +1,7 @@
 ---
 summary: Cancel runs SlotAlert (15m pre-hold) before TimeWaitlist (30m pipeline recheck, no hold), then time upgrades.
 sources: services/reservations/src/services/reservation-cancellation.ts, services/reservations/src/transitions/index.ts, services/reservations/src/app.ts, services/reservations/src/services/slot-alert-backfill.ts, services/reservations/src/services/time-waitlist.ts, services/reservations/src/services/time-waitlist-eligibility.ts, services/reservations/src/services/availability-notices.ts, docs/adr/ADR-042-a-time-based-waitlist-opens-only-when-the-venue-is-full.md
-verified: 63ac212474fd6f02de968ba95e053b7fbe9b0d35
+verified: f912aa3b2c23ca4c5793efb536b6795ae63ba660
 related:
 ---
 
@@ -18,5 +18,5 @@ Two separate future-date waitlist mechanisms coexist and fire in unified opener 
 - `TimeWaitlist` eligibility admits only pipeline refusals `no_table` (with at least one unblocked suitable table) or `pacing`, with a seatable table and the waitlist not paused (`isWaitlistPaused`: a whole-day pause, or a part-day pause running now; the public walk-in join uses the same check). A pause stops new joins only: `processFreedTime` still offers freed times to entries already waiting. Blocking every suitable table reports `blocked`, not full capacity. When the offered table has gone, `claimOffer` puts the guest back in their place (`returnToLine`, `createdAt` unchanged) and offers the next one who fits, so one entry can be offered twice: the expiry job id is per offer, not per entry (#14640). A guest who claimed an offer and has a live booking for that date (`findAlreadyBooked`: made in the session that claimed, `claimSessionId` = `originSessionId`, or with the same phone and made after the claim, #15187) is passed over for the times joined before that booking (#15188) and stays `WAITING`, so cancelling the booking makes them eligible again (#14922).
 - Because `SlotAlert` pre-holds first, a freed table claimed by a matching `SlotAlert` consumes capacity before `TimeWaitlist`'s pipeline recheck runs.
 - A claimed offer whose guest never books is passed on by the `HOLD_EXPIRY` job (`claimed-hold-watch.ts`, #14291): both claim paths schedule it for the hold's end, it reads the hold with `holdService.getById` (which runs the hold-expiry order above), and it reschedules when payment extended the hold. The two offer-expiry jobs skip claimed offers. A guest who swaps the claimed time for another deletes that hold, so `holdService.create` passes its slot on itself.
-- `app.ts` also wires the Big Table email, post-visit and departed-party (#14683) jobs; that wiring plays no part in the order above.
+- `app.ts` also wires the Big Table email, post-visit and departed-party (#14683) jobs and registers the routes; that wiring plays no part in the order above.
 - Both offers are written in the language stored on the entry (`locale`, from the public form; `en-US` otherwise, #14763). A repeated table-alert request returns the waiting alert as it was, language included.

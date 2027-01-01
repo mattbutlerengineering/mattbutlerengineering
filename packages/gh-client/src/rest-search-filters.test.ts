@@ -13,6 +13,14 @@ describe("parseSearchFilters", () => {
     });
   });
 
+  it("parses a closed date range, which needs no Search API", () => {
+    expect(parseSearchFilters("closed:2026-10-01..2026-10-07", none)).toEqual({
+      labelGroups: [],
+      closedSince: "2026-10-01",
+      closedThrough: "2026-10-07",
+    });
+  });
+
   it("adds --label flags as AND groups", () => {
     const parsed = parseArgs(["--label", "x"]);
     expect(parseSearchFilters("merged:>=2026-10-01", parsed)?.labelGroups).toEqual([["x"]]);

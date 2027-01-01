@@ -32,7 +32,7 @@
   min-inline-size: 0;
 }
 
-@media (max-width: 30rem) {
+@media (max-width: 639px) {
   .dateGrid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -142,7 +142,7 @@
   gap: var(--rialto-space-lg);
 }
 
-@media (max-width: 30rem) {
+@media (max-width: 639px) {
   .fieldGrid {
     grid-template-columns: minmax(0, 1fr);
   }

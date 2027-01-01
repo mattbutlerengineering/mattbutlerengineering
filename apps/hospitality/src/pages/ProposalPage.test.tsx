@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { ProposalPage } from "./ProposalPage.js";
 
@@ -58,6 +58,7 @@ const proposal = {
   pricePerHeadCents: 9000,
   minimumSpendCents: 150000,
   depositCents: 50000,
+  cancellation: { freeHours: 48, lateFeePercent: 50 },
   arrangement: { tableIds: ["t1", "t2"] },
   floorPlan: { id: "fp1", name: "Main", layoutJson: { width: 800, height: 600 } },
   tables: [
@@ -129,6 +130,33 @@ describe("ProposalPage", () => {
     // The tables being held are named, not only drawn.
     expect(screen.getByTestId("proposal-card")).toHaveTextContent("T1, T2");
   });
+
+  it.each([
+    [
+      { freeHours: 48, lateFeePercent: 50 },
+      "Cancel the whole event at least 48 hours before it starts and you get the deposit back in full. Cancel later and the venue may keep $250.00. If you don't come, it may keep the whole deposit.",
+    ],
+    [
+      { freeHours: null, lateFeePercent: 0 },
+      "Cancel the whole event before it starts and you get the deposit back in full. If you don't come, the venue may keep it.",
+    ],
+    [
+      { freeHours: 24, lateFeePercent: 0 },
+      "Cancel the whole event before it starts and you get the deposit back in full. If you don't come, the venue may keep it.",
+    ],
+    [
+      { freeHours: 1, lateFeePercent: 100 },
+      "Cancel the whole event at least 1 hour before it starts and you get the deposit back in full. Cancel later and the venue may keep $500.00. If you don't come, it may keep the whole deposit.",
+    ],
+  ])(
+    "says whether the deposit comes back before the guest pays it (#15402): %o",
+    async (cancellation, terms) => {
+      mockFetch.mockResolvedValueOnce(json(200, { data: { ...proposal, cancellation } }));
+      renderPage();
+      await screen.findByRole("button", { name: "Accept & pay $500.00" });
+      expect(screen.getByRole("region", { name: "Your quote" })).toHaveTextContent(terms);
+    }
+  );
 
   it("names the first six tables held and counts the rest", async () => {
     const tables = Array.from({ length: 8 }, (_, i) => ({
@@ -325,8 +353,12 @@ describe("ProposalPage", () => {
       const button = await screen.findByRole("button", { name: answer });
       mockFetch.mockImplementation(async () => json(404, { title: "Not Found", status: 404 }));
       fireEvent.click(button);
-      const confirm = screen.queryByRole("button", { name: "Decline proposal" });
-      if (confirm) fireEvent.click(confirm);
+      const declineBtn = screen.queryByRole("button", { name: "Decline proposal" });
+      if (declineBtn) {
+        fireEvent.click(declineBtn);
+        const dialog = screen.getByRole("alertdialog");
+        fireEvent.click(within(dialog).getByRole("button", { name: "Yes, decline proposal" }));
+      }
       expect(await screen.findByText("Proposal not found")).toBeDefined();
       expect(screen.queryByText("$90.00")).toBeNull();
     }
@@ -398,7 +430,19 @@ describe("ProposalPage", () => {
     expect(await screen.findByRole("button", { name: /try again/i })).toBeDefined();
   });
 
-  it("lets a guest decline with an optional note and reloads declined state", async () => {
+  it("shows Back instead of Cancel on the decline panel and returns without submitting (#15549)", async () => {
+    mockFetch.mockResolvedValueOnce(json(200, { data: proposal }));
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /request changes or decline/i }));
+    expect(screen.queryByRole("button", { name: /^cancel$/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^back$/i }));
+
+    expect(screen.getByRole("button", { name: /request changes or decline/i })).toBeInTheDocument();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("confirms final proposal decline and changes nothing if dismissed (#15549)", async () => {
     mockFetch
       .mockResolvedValueOnce(json(200, { data: proposal }))
       .mockResolvedValueOnce(json(200, { data: { status: "DECLINED" } }))
@@ -411,7 +455,24 @@ describe("ProposalPage", () => {
     fireEvent.change(screen.getByLabelText(/note for the venue/i), {
       target: { value: "Could we start at 7pm instead?" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /decline proposal/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^decline proposal$/i }));
+
+    // One press opens confirmation; no decline request has been sent yet.
+    const dialog = screen.getByRole("alertdialog", { name: /decline this proposal\?/i });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+
+    // Dismissing keeps the proposal and the typed note intact.
+    fireEvent.click(within(dialog).getByRole("button", { name: /keep proposal/i }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText(/note for the venue/i)).toHaveValue(
+      "Could we start at 7pm instead?"
+    );
+
+    // Confirming submits the final decline with the note.
+    fireEvent.click(screen.getByRole("button", { name: /^decline proposal$/i }));
+    const confirmDialog = screen.getByRole("alertdialog", { name: /decline this proposal\?/i });
+    fireEvent.click(within(confirmDialog).getByRole("button", { name: /yes, decline proposal/i }));
 
     await screen.findByText(/this proposal was declined/i);
     const [url, init] = mockFetch.mock.calls[1]! as [string, RequestInit];
@@ -460,7 +521,12 @@ describe("ProposalPage", () => {
     fireEvent.change(screen.getByLabelText(/note for the venue/i), {
       target: { value: "Retry me" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /decline proposal/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^decline proposal$/i }));
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: /yes, decline proposal/i,
+      })
+    );
 
     await screen.findByRole("alert");
     fireEvent.click(screen.getByRole("button", { name: /retry/i }));
@@ -488,7 +554,12 @@ describe("ProposalPage", () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: /request changes or decline/i }));
-    fireEvent.click(screen.getByRole("button", { name: /decline proposal/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^decline proposal$/i }));
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: /yes, decline proposal/i,
+      })
+    );
 
     expect(await screen.findByText(/this proposal has been accepted/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /decline/i })).toBeNull();
@@ -595,6 +666,30 @@ describe("ProposalPage", () => {
     await screen.findByText(/this proposal has been accepted/i, undefined, { timeout: 4000 });
   });
 
+  it("says why the card was refused (#15474)", async () => {
+    mockConfirmPayment.mockResolvedValueOnce({
+      error: { type: "card_error", message: "Your card was declined." },
+    });
+    mockFetch.mockResolvedValueOnce(json(200, { data: proposal })).mockResolvedValueOnce(
+      json(200, {
+        data: {
+          status: "PAYMENT_REQUIRED",
+          clientSecret: "pi_prop_secret",
+          amountCents: 50000,
+          currency: "usd",
+        },
+      })
+    );
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /^accept & pay/i }));
+    await screen.findByTestId("payment-element");
+    fireEvent.click(screen.getByRole("button", { name: /pay \$500\.00 deposit/i }));
+
+    expect(await screen.findByText("Your card was declined.")).toBeInTheDocument();
+    expect(screen.queryByText(/something went wrong/i)).not.toBeInTheDocument();
+  });
+
   it("recovers busy state and surfaces error if stripe.confirmPayment rejects unexpectedly (#12870)", async () => {
     mockConfirmPayment.mockRejectedValueOnce(new Error("Stripe iframe disconnected"));
     mockFetch.mockResolvedValueOnce(json(200, { data: proposal })).mockResolvedValueOnce(
@@ -696,10 +791,13 @@ describe("ProposalPage", () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: /request changes or decline/i }));
-    const sendBtn = screen.getByRole("button", { name: /decline proposal/i });
+    fireEvent.click(screen.getByRole("button", { name: /^decline proposal$/i }));
+    const confirmBtn = within(screen.getByRole("alertdialog")).getByRole("button", {
+      name: /yes, decline proposal/i,
+    });
     act(() => {
-      sendBtn.click();
-      sendBtn.click();
+      confirmBtn.click();
+      confirmBtn.click();
     });
 
     await waitFor(() => {
@@ -718,7 +816,12 @@ describe("ProposalPage", () => {
     );
     await screen.findByRole("alert");
 
-    fireEvent.click(screen.getByRole("button", { name: /decline proposal/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^decline proposal$/i }));
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: /yes, decline proposal/i,
+      })
+    );
     await screen.findByText(/this proposal was declined/i);
   });
 

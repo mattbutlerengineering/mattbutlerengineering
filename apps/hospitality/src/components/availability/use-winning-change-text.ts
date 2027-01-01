@@ -19,8 +19,9 @@ function useChangeSummaryText(coded: boolean): ChangeSummaryText | null {
     if (!coded) return;
     let live = true;
     import("./change-summary-text.js").then(
-      (m) => {
-        if (live) setText(() => m.changeSummaryText);
+      // Undefined when the chunk is stale and the page is already reloading (reload-on-stale-chunk).
+      (m: { changeSummaryText: ChangeSummaryText } | undefined) => {
+        if (live && m) setText(() => m.changeSummaryText);
       },
       () => undefined
     );

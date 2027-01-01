@@ -283,9 +283,27 @@ export function buildDepositEnabledPublicVenueConfigFixture(): PublicVenueConfig
 export function buildVenueTeamFixture(): VenueTeam {
   return VenueTeamSchema.parse({
     members: [
-      { userSub: "auth0|e2e-owner", role: "manager", isViewer: false, isOwner: true },
-      { userSub: "auth0|e2e-manager", role: "manager", isViewer: true, isOwner: false },
-      { userSub: "auth0|e2e-host", role: "host", isViewer: false, isOwner: false },
+      {
+        userSub: "auth0|e2e-owner",
+        displayName: "Olive Chen",
+        role: "manager",
+        isViewer: false,
+        isOwner: true,
+      },
+      {
+        userSub: "auth0|e2e-manager",
+        displayName: "Maria Lopez",
+        role: "manager",
+        isViewer: true,
+        isOwner: false,
+      },
+      {
+        userSub: "auth0|e2e-host",
+        displayName: "Sam Rivera",
+        role: "host",
+        isViewer: false,
+        isOwner: false,
+      },
     ],
     hostEmergencyClose: false,
     viewerRole: "manager",
@@ -803,10 +821,6 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
   // Pre-service nudges (#12054): BriefingPage fetches these on mount; none upcoming by default.
   route(/\/api\/gen\/pre-service-nudges(\?.*)?$/, (route) =>
     jsonOk(route, { serviceKey: null, nudges: [], suppressedSignals: [] })
-  );
-  // Teammate shift handoffs (#12606): ChatPage fetches open handoffs on mount.
-  route(/\/api\/gen\/handoffs(\/[^?]*)?(\?.*)?$/, (route) =>
-    route.request().method() === "GET" ? jsonOk(route, []) : route.fulfill({ status: 204 })
   );
   // Settings lists venue knowledge on mount. Leave writes to individual specs.
   route("**/api/gen/knowledge?*", (route) =>
@@ -1847,6 +1861,7 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
   );
   // Sister-venue overflow availability (#13701, #13702). Default empty so
   // empty-slot specs never hit an unmocked request.
+  route("**/public/v1/venues/*/booking-steps", (route) => route.fulfill({ status: 204 }));
   route("**/public/v1/venues/*/overflow-availability*", (route) =>
     route.fulfill({
       status: 200,

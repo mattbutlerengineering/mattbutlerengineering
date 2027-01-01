@@ -161,6 +161,68 @@ describe("usePlaygroundSession", () => {
     expect(sessionStorage.getItem("gen.pendingPrompt")).toBe("pricing page");
   });
 
+  describe("a History save that returns after the user moved on", () => {
+    async function finishWithSlowSave() {
+      specsApiState = {
+        specs: [makeStoredSpec({ id: "s1" }), makeStoredSpec({ id: "new-id" })],
+        isLoading: false,
+      };
+      let finishSave: () => void = () => {};
+      mockSaveSpec.mockImplementationOnce(
+        () =>
+          new Promise<StoredSpec>((resolve) => {
+            finishSave = () => resolve(makeStoredSpec({ id: "new-id" }));
+          })
+      );
+      const view = renderHook(() => usePlaygroundSession());
+      act(() => view.result.current.submit("pricing page"));
+      await act(async () => {
+        capturedOnComplete?.({ root: "r", elements: {} }, []);
+      });
+      return { ...view, finishSave: () => act(async () => finishSave()) };
+    }
+
+    it("selects the saved result when the user has not moved on", async () => {
+      const { result, finishSave } = await finishWithSlowSave();
+      await finishSave();
+      expect(result.current.activeSpecId).toBe("new-id");
+    });
+
+    it("leaves New Generation empty", async () => {
+      const { result, finishSave } = await finishWithSlowSave();
+      act(() => result.current.reset());
+      await finishSave();
+      expect(result.current.activeSpecId).toBeNull();
+    });
+
+    it("keeps the History row the user picked", async () => {
+      const { result, finishSave } = await finishWithSlowSave();
+      act(() => result.current.selectHistory("s1"));
+      await finishSave();
+      expect(result.current.activeSpecId).toBe("s1");
+    });
+
+    it("does not select the old result under the next prompt", async () => {
+      const { result, finishSave } = await finishWithSlowSave();
+      act(() => result.current.submit("sign-up form"));
+      await finishSave();
+      expect(result.current.activeSpecId).toBeNull();
+    });
+
+    it("does not unpin the spec a new node refinement started on", async () => {
+      const base = {
+        root: "card",
+        elements: { card: { type: "Card", props: {}, children: [] } },
+      } as unknown as Spec;
+      genStreamState = { ...genStreamState, spec: base };
+      const { result, finishSave } = await finishWithSlowSave();
+      act(() => result.current.refineNode("card", "louder"));
+      await finishSave();
+      expect(result.current.activeSpecId).toBeNull();
+      expect(result.current.displaySpec).toBe(base);
+    });
+  });
+
   describe("submit", () => {
     it("stops an in-flight generation before sending, so send is not ignored", () => {
       genStreamState = { spec: null, isStreaming: true, error: null, rawLines: [] };
@@ -1664,10 +1726,14 @@ describe("usePlaygroundSession", () => {
         genStreamState = { ...genStreamState, isStreaming: false };
         rerender();
         mockClear.mockClear();
+        mockClear.mockImplementationOnce(() => {
+          genStreamState = { ...genStreamState, spec: null };
+        });
 
         act(() => result.current.deleteSpec("held"));
 
         expect(mockClear).toHaveBeenCalled();
+        expect(result.current.displaySpec).toBeNull();
       });
 
       it("clears the streamed subtree when the row of a just-finished refine is deleted (#14786)", async () => {

@@ -5,9 +5,9 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-inline-start: 1px solid var(--rialto-border);
+  border-inline-start: 1px solid var(--rialto-border-subtle);
   background-color: var(--rialto-surface-recessed);
-  font-family: monospace;
+  font-family: var(--rialto-font-mono);
 }
 
 .toolbar {
@@ -16,7 +16,7 @@
   align-items: center;
   gap: var(--rialto-space-xs);
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   background-color: var(--rialto-surface);
   flex-shrink: 0;
 }
@@ -29,7 +29,7 @@
 
 .label {
   font-size: var(--rialto-text-xs);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-secondary);
   font-family: var(--rialto-font-sans);
   letter-spacing: var(--rialto-tracking-tight);
@@ -53,8 +53,8 @@
 }
 
 .searchInput input {
-  padding: 2px var(--rialto-space-xs);
-  font-family: monospace;
+  padding: calc(var(--rialto-space-2xs) / 2) var(--rialto-space-xs);
+  font-family: var(--rialto-font-mono);
   font-size: var(--rialto-text-xs);
 }
 
@@ -85,8 +85,8 @@
   display: flex;
   align-items: flex-start;
   padding-inline-start: var(--rialto-space-xs);
-  border-block-end: 1px solid color-mix(in srgb, var(--rialto-border) 50%, transparent);
-  padding-block: 2px;
+  border-block-end: 1px solid color-mix(in srgb, var(--rialto-border-subtle) 50%, transparent);
+  padding-block: calc(var(--rialto-space-2xs) / 2);
 }
 
 .block:last-child {
@@ -184,8 +184,8 @@
 /* --- Syntax highlighting --- */
 
 .jsonKey {
-  color: var(--rialto-accent);
-  font-weight: 500;
+  color: var(--rialto-text-primary);
+  font-weight: var(--rialto-weight-medium);
 }
 
 .jsonString {
@@ -209,6 +209,6 @@
 .searchMatch {
   background-color: color-mix(in srgb, var(--rialto-warning) 35%, transparent);
   color: inherit;
-  border-radius: 2px;
+  border-radius: var(--rialto-radius-sharp);
   padding-inline: 1px;
 }

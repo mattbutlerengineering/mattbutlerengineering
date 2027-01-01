@@ -11,7 +11,7 @@
   position: absolute;
   top: calc(100% + 4px);
   inset-inline-start: 0;
-  z-index: 100;
+  z-index: var(--rialto-z-dropdown);
   min-width: 180px;
   max-inline-size: calc(100vw - 16px);
   padding: var(--rialto-space-2xs) 0;
@@ -154,6 +154,7 @@
   font-size: var(--rialto-text-xs);
   font-family: var(--rialto-font-mono);
   color: var(--rialto-text-tertiary);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- no tracking token at this value */
   letter-spacing: 0.02em;
 }
 
@@ -171,7 +172,7 @@
   font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-tertiary);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--rialto-tracking-wide);
   text-transform: uppercase;
 }
 
@@ -179,7 +180,7 @@
 .divider {
   height: 1px;
   margin: var(--rialto-space-2xs) 0;
-  background: var(--rialto-border);
+  background: var(--rialto-border-subtle);
 }
 
 /* Touch devices: menu items meet the 44px WCAG 2.5.8 target-size floor

@@ -29,6 +29,7 @@ Registered by `createServiceApp` (`@mbe/service-bootstrap`). Captures unhandled 
 
 - **500+**: `captureRequestError` (called by `errorHandlerPlugin`, the single error handler) captures the exception with its stack and flags the reply; the `onResponse` hook is a message-only fallback for 5xx that bypassed the handler
 - **409/422/429**: captured as warning-level messages
+- Status-only messages are fingerprinted by status, method and route pattern
 - **401/403/404**: silently ignored (expected client errors)
 
 ```typescript

@@ -21,7 +21,7 @@
   align-items: center;
   gap: var(--rialto-space-lg);
   padding-block-end: var(--rialto-space-sm);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
 }
 
 .statusFlag {
@@ -47,7 +47,7 @@
   gap: var(--rialto-space-md);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .body {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -60,6 +60,7 @@
 
 /* The LED column's "Live" header names it for assistive tech; hiding it keeps the frame pixel-identical. */
 .zoneTable th:last-child {
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- visually hides assistive-tech column header */
   font-size: 0;
 }
 
@@ -68,10 +69,10 @@
   flex-direction: column;
   gap: var(--rialto-space-sm);
   padding-inline-start: var(--rialto-space-md);
-  border-inline-start: 1px solid var(--rialto-border);
+  border-inline-start: 1px solid var(--rialto-border-subtle);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .vitalsRail {
     padding-inline-start: 0;
     border-inline-start: none;
@@ -85,7 +86,7 @@
   gap: var(--rialto-space-sm);
   margin-block-start: var(--rialto-space-md);
   padding: var(--rialto-space-md);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface);
 }
@@ -100,14 +101,14 @@
 
 .ticker {
   padding-block-start: var(--rialto-space-sm);
-  border-block-start: 1px solid var(--rialto-border);
+  border-block-start: 1px solid var(--rialto-border-subtle);
   overflow-x: auto;
 }
 
 /* The status strip's nowrap row was the grid's min-content (~418px). The
    zone table, vitals, and ticker stretched with it past a 375px viewport.
    Only below the desktop frame: the wide HUD is a visual baseline. */
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .page {
     min-inline-size: 0;
     max-inline-size: 100%;

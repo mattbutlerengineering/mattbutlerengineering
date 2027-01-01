@@ -28,7 +28,7 @@ it("says the tables could not be read, and tries again (#14708)", () => {
 });
 
 it.each([
-  [false, "Floor Plan"],
+  [false, "Floor plans"],
   [true, null],
 ])(
   "with no tables, links to the floor plans unless a host is looking: %s (#14937)",

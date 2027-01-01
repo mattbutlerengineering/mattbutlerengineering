@@ -12,22 +12,18 @@ test.describe("CF-2: Dashboard morning load", () => {
   test("stats widgets render with mocked data", async ({ mockedPage }) => {
     await mockedPage.goto("dashboard");
 
-    // Each count tile is a named group (StatRow sets role="group" with the
-    // label as its name), so each value binds to its label and strict mode
-    // never collides on equal values.
-    await expect(mockedPage.getByRole("group", { name: "Today's Reservations" })).toContainText(
-      /^3(?!\d)/
-    );
-    await expect(mockedPage.getByRole("group", { name: "Expected Covers" })).toContainText(
-      /^12(?!\d)/
-    );
+    // Each tile is a group named by its label, so a value binds to its own label.
+    // The number is there twice: the animated digits, and the text a screen reader gets.
+    const figure = (name: string, value: string | RegExp) =>
+      mockedPage.getByRole("group", { name }).getByText(value, { exact: true }).first();
+    await expect(figure("Today's Reservations", "3")).toBeVisible();
+    await expect(figure("Expected Covers", "12")).toBeVisible();
     // The 2-hour-window count depends on the wall clock (mocks re-date the
     // fixture reservations to *today*, so how many fall inside the window
     // varies with run time — run 29116937129 saw 1 where 29116315283 saw 2).
     // Assert a numeric render, not an exact value.
-    await expect(mockedPage.getByRole("group", { name: "Upcoming (2 hrs)" })).toContainText(/^\d+/);
-    // The bounded cancellation-rate percentage reads on a named Meter.
-    await expect(mockedPage.getByRole("meter", { name: "Cancellation Rate" })).toBeVisible();
+    await expect(figure("Upcoming (2 hrs)", /^\d+$/)).toBeVisible();
+    await expect(figure("Cancellation Rate", /^\d+%$/)).toBeVisible();
     await mockedPage.screenshot({ path: "e2e/screenshots/dashboard-stats.png", fullPage: true });
   });
 
@@ -43,7 +39,7 @@ test.describe("CF-2: Dashboard morning load", () => {
     await mockedPage.goto("dashboard");
 
     await expect(mockedPage.getByRole("button", { name: "Walk-in", exact: true })).toBeVisible();
-    await expect(mockedPage.getByRole("button", { name: /View Floor Plan/i })).toBeVisible();
+    await expect(mockedPage.getByRole("button", { name: /View floor plans/i })).toBeVisible();
     await expect(mockedPage.getByRole("button", { name: /Guest Lookup/i })).toBeVisible();
   });
 

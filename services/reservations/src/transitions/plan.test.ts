@@ -189,12 +189,17 @@ describe("planEffects — the effects table", () => {
       });
     });
 
-    it("time change into the next 24h: day-of replaced, the stale day-before reminder cancelled", () => {
-      expect(view(plan(fact({ startTime: at(5) }, { startTime: at(5) })))).toEqual([
+    it("time change into the next 24h: day-of replaced, the stale day-before reminder move-cancelled", () => {
+      const planned = plan(fact({ startTime: at(5) }, { startTime: at(5) }));
+      expect(view(planned)).toEqual([
         "jobs:cancel booking-reminder_res-1 [background/log]",
         "jobs:replace-if-present day-of-reminder_res-1 @3h [background/log]",
         "events:reservation:updated [await/log]",
       ]);
+      expect(planned[0]!.effect).toEqual({
+        port: "jobs",
+        op: { op: "cancel", jobId: "booking-reminder_res-1", moveVenueId: "venue-1" },
+      });
     });
 
     it("time change with no venue plans no job", () => {

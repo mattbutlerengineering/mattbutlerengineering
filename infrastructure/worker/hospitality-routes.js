@@ -50,6 +50,7 @@ const STATIC_PATHS = new Set([
   "/availability/explain",
   "/availability/explain/walk",
   "/availability/map",
+  "/help",
   "/help/availability",
   "/terminology",
   "/menus",
@@ -57,7 +58,6 @@ const STATIC_PATHS = new Set([
   "/chat",
   "/profile",
   "/settings",
-  "/admin",
   "/setup",
   "/setup/hours",
 ]);

@@ -108,12 +108,10 @@ test.describe("Timeline load axis: skeleton, fetch failure, and no tables are th
       directEntryPage.getByRole("heading", { name: "Couldn't load tonight.", exact: true })
     ).toBeVisible();
     await expect(directEntryPage.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
-    const walkIn = directEntryPage
-      .getByTestId("date-navigation")
-      .getByRole("button", { name: "Walk-in", exact: true });
+    const walkIn = directEntryPage.getByRole("button", { name: "Walk-in", exact: true });
     await expect(walkIn).toBeDisabled();
     await expect(walkIn).toHaveAccessibleDescription(
-      "Walk-ins need the tables loaded — Retry above."
+      "Walk-ins need the tables loaded. Retry first."
     );
     await expect(directEntryPage.getByTestId("timeline-grid")).toHaveCount(0);
     await expect(directEntryPage.getByTestId("timeline-empty-night")).toHaveCount(0);
@@ -148,12 +146,10 @@ test.describe("Timeline load axis: skeleton, fetch failure, and no tables are th
       directEntryPage.getByRole("heading", { name: "No tables yet.", exact: true })
     ).toBeVisible();
     await expect(
-      directEntryPage.getByRole("link", { name: "Floor Plan", exact: true })
+      directEntryPage.getByRole("link", { name: "Floor plans", exact: true })
     ).toBeVisible();
     await expect(
-      directEntryPage
-        .getByTestId("date-navigation")
-        .getByRole("button", { name: "Walk-in", exact: true })
+      directEntryPage.getByRole("button", { name: "Walk-in", exact: true })
     ).toBeEnabled();
     await expect(directEntryPage.getByTestId("timeline-empty-night")).toHaveCount(0);
     await expect(directEntryPage.getByRole("button", { name: "Retry", exact: true })).toHaveCount(

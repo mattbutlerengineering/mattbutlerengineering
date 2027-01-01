@@ -114,7 +114,7 @@ export function PartyInviteCard({ token }: PartyInviteCardProps) {
         <Text as="h2" variant="label">
           {t("partyInvite.heading")}
         </Text>
-        <PaperEnvelope className={styles.envelope}>
+        <PaperEnvelope className={styles.envelope} front={t("partyInvite.envelopeFront")}>
           <Text variant="body" color="secondary">
             {t("partyInvite.hint")}
           </Text>

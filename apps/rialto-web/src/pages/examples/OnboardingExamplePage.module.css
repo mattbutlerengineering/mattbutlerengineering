@@ -7,7 +7,7 @@
   max-width: 60rem;
 }
 
-@media (max-width: 48rem) {
+@media (max-width: 767px) {
   .flow {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -21,13 +21,13 @@
   gap: var(--rialto-space-md);
   padding: var(--rialto-space-lg);
   background: var(--rialto-surface);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   position: sticky;
   top: var(--rialto-space-xl);
 }
 
-@media (max-width: 48rem) {
+@media (max-width: 767px) {
   .rail {
     position: static;
   }

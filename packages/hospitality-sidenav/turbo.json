@@ -1,0 +1,13 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "//": "test/test:coverage: src/route-manifest.test.ts reads hospitality's router, so a removed route must not replay a cached pass (#15609).",
+  "tasks": {
+    "test": {
+      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/apps/hospitality/src/main.tsx"]
+    },
+    "test:coverage": {
+      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/apps/hospitality/src/main.tsx"]
+    }
+  }
+}

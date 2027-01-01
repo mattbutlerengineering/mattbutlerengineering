@@ -52,6 +52,8 @@ vi.mock("../hooks/useIsAdmin.js", () => ({ useIsAdmin: () => false }));
 vi.mock("../hooks/useTables.js", () => ({
   TABLES_QUERY_KEY: "tables",
   useTables: () => ({ data: undefined }),
+  useUpdateTableStatus: () => ({ mutateAsync: vi.fn() }),
+  useStepTableStatusBack: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock("../hooks/useRefreshingChatStream.js", () => ({
   useRefreshingChatStream: () => vi.fn(),
@@ -73,7 +75,6 @@ vi.mock("../hooks/use-command-palette.js", () => ({
 }));
 vi.mock("./DashboardSidebar.js", () => ({ DashboardSidebar: () => null }));
 vi.mock("./FeedbackControl.js", () => ({ FeedbackControl: () => null }));
-vi.mock("./LocalePicker/index.js", () => ({ LocalePicker: () => null }));
 vi.mock("./SystemHealthBadge.js", () => ({ SystemHealthBadge: () => null }));
 vi.mock("./availability/OnlinePausedPill.js", () => ({ OnlinePausedPill: () => null }));
 
@@ -110,6 +111,8 @@ describe("DashboardLayout when the floor-plans fetch fails", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Floor plans not loaded.");
     expect(screen.queryByTestId("dashboard-layout")).not.toBeInTheDocument();
+
+    expect(screen.getByRole("button", { name: "Sign Out" })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
 

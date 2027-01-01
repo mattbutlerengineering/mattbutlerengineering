@@ -46,11 +46,11 @@
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
   text-decoration: none;
-  transition: color 0.1s ease;
+  transition: color var(--rialto-duration-fast) var(--rialto-ease-precision);
 }
 
 .driverName:hover {
-  color: var(--rialto-accent);
+  text-decoration: underline;
 }
 
 .driverName:focus-visible {

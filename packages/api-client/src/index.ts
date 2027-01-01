@@ -85,12 +85,6 @@ export {
   type UpdateVenueKnowledgeRequest,
 } from "./venue-knowledge.js";
 export {
-  ChatHandoffsClient,
-  type ChatHandoff,
-  type ChatHandoffStatus,
-  type CreateChatHandoffRequest,
-} from "./chat-handoffs.js";
-export {
   AgentAutonomyClient,
   type AgentAutonomyTaskType,
   type AgentAutonomyLevel,
@@ -154,7 +148,6 @@ import { HealthClient } from "./health.js";
 import { FeedbackClient } from "./feedback.js";
 import { ChatConversationsClient } from "./chat-conversations.js";
 import { PreServiceNudgesClient } from "./pre-service-nudges.js";
-import { ChatHandoffsClient } from "./chat-handoffs.js";
 import { AgentMemoryClient } from "./agent-memory.js";
 import { VenueKnowledgeClient } from "./venue-knowledge.js";
 import { AgentAutonomyClient } from "./agent-autonomy.js";
@@ -210,7 +203,6 @@ export function createApiClient(config: {
     feedback: new FeedbackClient(client),
     chatConversations: new ChatConversationsClient(client),
     preServiceNudges: new PreServiceNudgesClient(client),
-    chatHandoffs: new ChatHandoffsClient(client),
     agentMemory: new AgentMemoryClient(client),
     venueKnowledge: new VenueKnowledgeClient(client),
     agentAutonomy: new AgentAutonomyClient(client),

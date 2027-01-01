@@ -68,6 +68,7 @@ import { ruleDate, ruleDates } from "../components/availability/rule-subjects.js
 import { describeV2Refusal, parseV2Conflict } from "../components/availability/v2/conflict-v2.js";
 import { editedSource } from "../components/availability/v2/edited-source.js";
 import { WEEKDAY_ORDER } from "../components/availability/v2/schedule-v2.js";
+import { useUnsavedChanges } from "../hooks/useUnsavedChanges.js";
 import styles from "./AvailabilityV2Pages.module.css";
 
 type Channel = "online" | "phone" | "waitlist";
@@ -489,6 +490,8 @@ export function AvailabilityBlocksPage() {
     }
   };
 
+  const hasUnsavedChanges = useUnsavedChanges(draft, draft !== null);
+
   if (!scope.venueId) {
     return (
       <div>
@@ -738,6 +741,7 @@ export function AvailabilityBlocksPage() {
               setConflictBlock(null);
               clearError();
             }}
+            hasUnsavedChanges={hasUnsavedChanges && !savingNow}
             title={t("availabilityV2.blocks.add")}
             footer={
               <div className={styles.drawerFooter}>

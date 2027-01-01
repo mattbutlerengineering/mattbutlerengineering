@@ -54,7 +54,7 @@ describe("UtilityIcon (control glyphs, ADR-072)", () => {
   it("names only controls by nav id: sign out and the theme toggle, never a concept", () => {
     expect(controlGlyphForNavId("signout")).toBe("signout");
     expect(controlGlyphForNavId("action-toggle-theme")).toBe("theme");
-    for (const concept of ["home", "briefing", "chat", "menus", "events", "admin", "settings"]) {
+    for (const concept of ["home", "briefing", "chat", "menus", "events", "settings"]) {
       expect(controlGlyphForNavId(concept), concept).toBeNull();
     }
   });

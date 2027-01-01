@@ -27,6 +27,8 @@ type CardIdentity =
 export interface CardProps extends HTMLAttributes<HTMLDivElement> {
   /** Surface treatment: `"elevated"` (shadow), `"glass"` (opaque, border and shine), or `"flat"` (no shadow) */
   variant?: "elevated" | "glass" | "flat";
+  /** The whole card is clickable: it lifts and glows on hover. A card that does nothing stays still. */
+  interactive?: boolean;
   /** Enable subtle cursor-tracking 3D tilt on hover. Disabled for `glass` variant. */
   tilt?: boolean;
   title?: string;
@@ -47,6 +49,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
   (
     {
       variant = "elevated",
+      interactive = false,
       tilt = false,
       title,
       headingLevel = 3,
@@ -77,7 +80,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
     const variantStyle =
       variant === "glass" ? styles.glass : variant === "flat" ? styles.flat : styles.card;
 
-    const classes = cn(variantStyle, className);
+    const classes = cn(variantStyle, (interactive || tiltEnabled) && styles.interactive, className);
 
     return (
       <motion.div

@@ -2,10 +2,6 @@ import { createHmac } from "node:crypto";
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import type { FastifyInstance, InjectOptions } from "fastify";
 
-vi.mock("@mbe/agent-core", () => ({
-  extractIssueIntent: vi.fn().mockResolvedValue(null),
-}));
-
 vi.mock("../services/session.js", async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return {
@@ -34,7 +30,6 @@ const mockFetch = vi.mocked(fetch);
 
 import { sessionService } from "../services/session.js";
 import { buildApp } from "../app.js";
-import { extractIssueIntent } from "@mbe/agent-core";
 
 const WEBHOOK_SECRET = "test-webhook-secret";
 const readEnv = () => [process.env.GITHUB_TOKEN, process.env.GITHUB_WEBHOOK_SECRET];
@@ -179,7 +174,6 @@ describe("Webhook Routes", () => {
 
       await new Promise((resolve) => setImmediate(resolve));
       expect(sessionService.create).not.toHaveBeenCalled();
-      expect(extractIssueIntent).not.toHaveBeenCalled();
       expect(mockFetch).not.toHaveBeenCalled();
     });
 

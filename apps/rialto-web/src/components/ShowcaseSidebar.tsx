@@ -336,6 +336,7 @@ export function ShowcaseSidebar({
                           ) : (
                             <NavLink
                               to={item.path}
+                              viewTransition
                               className={({ isActive }) =>
                                 [styles.navLink, isActive ? styles.navLinkActive : ""]
                                   .filter(Boolean)

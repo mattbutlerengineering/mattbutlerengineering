@@ -1,18 +1,15 @@
 .cardInset {
-  padding: var(--rialto-space-lg);
+  padding-block-start: var(--rialto-space-sm);
   min-inline-size: 0;
 }
 
-/* A phone has no width to spare for a second inset inside the card's own padding. */
-@media (max-width: 639px) {
-  .cardInset {
-    padding: 0;
-  }
+/* The card is its own fold (#15402), so its heading is a row a thumb can hit. */
+.fold {
+  background: var(--rialto-surface-elevated);
 }
 
-.heading {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
+.fold h2 > button {
+  min-block-size: 44px;
 }
 
 .form {
@@ -82,7 +79,7 @@
   justify-content: space-between;
   gap: var(--rialto-space-sm);
   padding: var(--rialto-space-sm);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface-elevated);
   min-inline-size: 0;

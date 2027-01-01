@@ -30,6 +30,7 @@
   /* Portaled to <body>, so it competes with rialto's Dialog (10000) and Drawer (9998/9999), whose
      z-index values are literals in rialto, above every --rialto-z-* tier. It must not sit lower
      (GuestLookup.layout.test.ts pins this); it is the one z-index ADR-050 allows to stay raw. */
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- no token clears Dialog */
   z-index: 10000;
   margin: 0;
   padding: var(--rialto-space-2xs);
@@ -38,7 +39,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--rialto-surface-elevated);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   box-shadow: var(--rialto-shadow-md);
   transform-origin: top center;

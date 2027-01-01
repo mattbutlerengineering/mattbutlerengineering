@@ -2,12 +2,12 @@ import { randomUUID } from "node:crypto";
 import type { Prisma, PrismaClient, ScheduledJobStatus } from "../generated/prisma/index.js";
 import { jobOptionsFor } from "../jobs/job-types.js";
 import type { JobPayloadMap, JobType } from "../jobs/job-types.js";
-import type { JobScheduler, ScheduleOptions } from "../jobs/scheduler.js";
+import type { CancelOptions, JobScheduler, ScheduleOptions } from "../jobs/scheduler.js";
 import { assumeAppRole } from "./assume-app-role.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 
-type NotifierScheduler = Pick<JobScheduler, "schedule" | "cancel" | "requeue">;
+type NotifierScheduler = Pick<JobScheduler, "schedule" | "cancel" | "requeue" | "replaceIfPresent">;
 
 export interface PostgresJobSchedulerConfig {
   prisma: PrismaClient;
@@ -76,11 +76,14 @@ export class PostgresJobScheduler implements NotifierScheduler {
     return jobKey;
   }
 
-  async cancel(jobId: string): Promise<boolean> {
-    const venueId = getCurrentVenueId();
-    if (!venueId) {
-      return this.cancelWithoutVenueContext(jobId);
+  async cancel(jobId: string, options?: CancelOptions): Promise<boolean> {
+    const forMove = options?.forMove === true;
+    const currentVenue = getCurrentVenueId();
+    const venueId = currentVenue ?? (forMove ? options?.venueId : undefined);
+    if (forMove && (!venueId?.trim() || (options?.venueId && options.venueId !== venueId))) {
+      return false;
     }
+    if (!venueId) return this.cancelWithoutVenueContext(jobId);
     const now = this.now();
     return inVenueTransaction(this.prisma, venueId, async (tx) => {
       const result = await tx.scheduledJob.updateMany({
@@ -91,12 +94,67 @@ export class PostgresJobScheduler implements NotifierScheduler {
         },
         data: {
           status: "CANCELLED",
+          cancelledForMove: forMove,
           lockedAt: null,
           lockedBy: null,
           updatedAt: now,
         },
       });
-      return result.count > 0;
+      if (result.count > 0) {
+        return true;
+      }
+      if (!forMove) {
+        // Permanent cancellation clears any leftover move-cancel marker so a
+        // later move can never revive a cancelled booking's reminder (#15242).
+        await tx.scheduledJob.updateMany({
+          where: {
+            jobKey: jobId,
+            venueId,
+            status: "CANCELLED",
+            cancelledForMove: true,
+          },
+          data: {
+            cancelledForMove: false,
+            updatedAt: now,
+          },
+        });
+      }
+      return false;
+    });
+  }
+
+  async replaceIfPresent<T extends JobType>(
+    jobType: T,
+    payload: JobPayloadMap[T],
+    delayMs: number,
+    jobId: string
+  ): Promise<boolean> {
+    const venueId = resolvePayloadVenueId(payload);
+    const runAt = new Date(this.now().getTime() + Math.max(0, delayMs));
+    const now = this.now();
+
+    return inVenueTransaction(this.prisma, venueId, async (tx) => {
+      const updated = await tx.scheduledJob.updateMany({
+        where: {
+          jobKey: jobId,
+          venueId,
+          OR: [{ status: "PENDING" }, { status: "CANCELLED", cancelledForMove: true }],
+        },
+        data: {
+          jobType,
+          payload: payload as unknown as Prisma.InputJsonValue,
+          runAt,
+          maxAttempts: jobOptionsFor(jobType).attempts,
+          status: "PENDING",
+          cancelledForMove: false,
+          attempts: 0,
+          lockedAt: null,
+          lockedBy: null,
+          lastError: null,
+          updatedAt: now,
+        },
+      });
+      return updated.count > 0;
     });
   }
 
@@ -130,6 +188,7 @@ export class PostgresJobScheduler implements NotifierScheduler {
       runAt,
       maxAttempts: jobOptionsFor(jobType).attempts,
       status: "PENDING" as const,
+      cancelledForMove: false,
       attempts: 0,
     };
 

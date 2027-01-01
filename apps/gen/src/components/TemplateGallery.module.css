@@ -8,7 +8,7 @@
   align-items: center;
   justify-content: center;
   padding: var(--rialto-space-lg);
-  z-index: 100;
+  z-index: var(--rialto-z-dropdown);
 }
 
 /* ── Panel ────────────────────────────── */
@@ -33,7 +33,7 @@
   justify-content: space-between;
   gap: var(--rialto-space-md);
   padding: var(--rialto-space-md) var(--rialto-space-lg);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   flex-shrink: 0;
 }
 
@@ -66,8 +66,8 @@
   cursor: pointer;
   flex-shrink: 0;
   transition:
-    background 150ms var(--rialto-ease-precision),
-    color 150ms var(--rialto-ease-precision);
+    background var(--rialto-duration-standard) var(--rialto-ease-precision),
+    color var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .closeButton:hover {
@@ -96,7 +96,7 @@
   flex-direction: column;
   gap: var(--rialto-space-xs);
   padding: var(--rialto-space-md);
-  border-inline-end: 1px solid var(--rialto-border);
+  border-inline-end: 1px solid var(--rialto-border-subtle);
   inline-size: 180px;
   flex-shrink: 0;
   overflow-y: auto;
@@ -114,12 +114,12 @@
   color: var(--rialto-text-secondary);
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-sm);
-  font-weight: 400;
+  font-weight: var(--rialto-weight-regular);
   cursor: pointer;
   text-align: start;
   transition:
-    background 150ms var(--rialto-ease-precision),
-    color 150ms var(--rialto-ease-precision);
+    background var(--rialto-duration-standard) var(--rialto-ease-precision),
+    color var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .categoryButton:hover {
@@ -135,7 +135,7 @@
 .categoryButtonActive {
   background: var(--rialto-accent);
   color: var(--rialto-surface);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
 }
 
 .categoryButtonActive:hover {
@@ -163,7 +163,7 @@
 
 .searchBar {
   padding: var(--rialto-space-sm) var(--rialto-space-md);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   flex-shrink: 0;
 }
 
@@ -177,8 +177,8 @@
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-sm);
   transition:
-    border-color 150ms var(--rialto-ease-precision),
-    box-shadow 150ms var(--rialto-ease-precision);
+    border-color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    box-shadow var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .searchInput::placeholder {
@@ -215,9 +215,9 @@
   background: var(--rialto-surface);
   cursor: pointer;
   transition:
-    border-color 150ms var(--rialto-ease-precision),
-    box-shadow 200ms var(--rialto-ease-precision),
-    transform 200ms var(--rialto-ease-smooth);
+    border-color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    box-shadow var(--rialto-duration-slow) var(--rialto-ease-precision),
+    transform var(--rialto-duration-slow) var(--rialto-ease-smooth);
 }
 
 .card:hover {
@@ -239,7 +239,7 @@
 .cardTitle {
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-sm);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
   margin: 0;
 }
@@ -262,7 +262,7 @@
 /* ── Staggered entrance animation ────── */
 
 .cardEnter {
-  animation: cardSlideIn 300ms var(--rialto-ease-smooth) both;
+  animation: cardSlideIn var(--rialto-duration-slow) var(--rialto-ease-smooth) both;
 }
 
 @keyframes cardSlideIn {
@@ -307,7 +307,7 @@
 
 /* ── Responsive: tablet (2 columns) ──── */
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .panel {
     max-inline-size: 100%;
   }
@@ -323,7 +323,7 @@
 
 /* ── Responsive: mobile (1 column) ───── */
 
-@media (max-width: 480px) {
+@media (max-width: 639px) {
   .overlay {
     padding: var(--rialto-space-sm);
   }

@@ -314,18 +314,18 @@ Dashboard › Reservations
 
 ### Error detail by `ApiClientError.category` (plus two non-HTTP cases)
 
-| Category                           | Detail sentence (house voice)                                                                              | Retry?       |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------ |
-| network (fetch threw, no response) | "Can't reach the reservations service. Check the venue's connection, then try again."                      | yes          |
-| timeout (aborted)                  | "That took too long. The service didn't answer in time — try again."                                       | yes          |
-| `serverError` (5xx)                | "The reservations service hit a snag. Try again in a moment."                                              | yes          |
-| `rateLimited` (429)                | "Too many requests at once. Give it a few seconds, then try again."                                        | yes          |
-| `conflict` (409)                   | `problemDetails.detail`, else "Someone got there first — that table or time was just taken. Pick another." | no (edit)    |
-| `validationError` / `badRequest`   | `problemDetails.detail`, else "Something in the form didn't pass. Check party size, time and table."       | no (edit)    |
-| `unauthorized` (401)               | "Your session ended. Sign in again to keep working."                                                       | no (Sign in) |
-| `forbidden` (403)                  | "That's above your role. Ask a manager to make this change."                                               | no           |
-| `notFound` (404)                   | "That reservation's gone — it may have been cancelled or moved. Refreshing the grid."                      | no (refresh) |
-| `unknown` / non-`ApiClientError`   | "Something went wrong. Try again — if it keeps happening, tell your manager."                              | yes          |
+| Category                           | Detail sentence (house voice)                                                                                                                                                                    | Retry?       |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
+| network (fetch threw, no response) | "Can't reach the reservations service. Check the venue's connection, then try again."                                                                                                            | yes          |
+| timeout (aborted)                  | "That took too long. The service didn't answer in time — try again."                                                                                                                             | yes          |
+| `serverError` (5xx)                | "The reservations service hit a snag. Try again in a moment."                                                                                                                                    | yes          |
+| `rateLimited` (429)                | "Too many requests at once. Give it a few seconds, then try again."                                                                                                                              | yes          |
+| `conflict` (409)                   | `problemDetails.detail`, else "Someone else changed this first. Refresh, then try again."; booking screens: "Someone got there first — that table or time was just taken. Pick another."         | no (edit)    |
+| `validationError` / `badRequest`   | `problemDetails.detail`, else "Something you entered didn't pass. Check it, then try again."; booking screens: "Something in the form didn't pass. Check party size, time and table."            | no (edit)    |
+| `unauthorized` (401)               | "Your session ended. Sign in again to keep working."                                                                                                                                             | no (Sign in) |
+| `forbidden` (403)                  | "That's above your role. Ask a manager to make this change."                                                                                                                                     | no           |
+| `notFound` (404)                   | "That's no longer here. It may have been removed or changed. Refresh to see the latest."; booking screens: "That reservation's gone — it may have been cancelled or moved. Refreshing the grid." | no (refresh) |
+| `unknown` / non-`ApiClientError`   | "Something went wrong. Try again — if it keeps happening, tell your manager."                                                                                                                    | yes          |
 
 For load failures the same sentence follows the surface title. Neither row says what happened to the attempt: a 5xx from a gateway, or a response lost on the way back, can follow a write that committed (#8032).
 

@@ -709,22 +709,6 @@ describe("agent command", () => {
         createdAt: new Date().toISOString(),
         startedAt: new Date().toISOString(),
         completedAt: new Date().toISOString(),
-        turnMetrics: [
-          {
-            turnIndex: 1,
-            startedAt: new Date().toISOString(),
-            inputTokens: 10000,
-            outputTokens: 4000,
-            thinkingTokens: 0,
-            costUsd: 0.21,
-            modelId: "claude-sonnet-4-6",
-          },
-        ],
-        toolCallMetrics: [
-          { toolName: "Bash", toolUseId: "tu-1", latencyMs: 250, isError: false },
-          { toolName: "Bash", toolUseId: "tu-2", latencyMs: 150, isError: false },
-          { toolName: "Read", toolUseId: "tu-3", latencyMs: 50, isError: false },
-        ],
       };
 
       globalThis.fetch = vi.fn().mockResolvedValue({
@@ -738,9 +722,10 @@ describe("agent command", () => {
 
       const allOutput = logSpy.mock.calls.flat().join("\n");
       expect(allOutput).toContain("Cost Breakdown");
-      expect(allOutput).toContain("Per-Turn");
-      expect(allOutput).toContain("Tool Call Latency");
-      expect(allOutput).toContain("Bash");
+      expect(allOutput).toContain("Cost:       $0.4200");
+      expect(allOutput).toMatch(/Turns: +12/);
+      expect(allOutput).toMatch(/Tokens: +20,000 in, 8,000 out/);
+      expect(allOutput).not.toContain("per-turn");
       expect(exitSpy).not.toHaveBeenCalled();
     });
 
@@ -762,7 +747,7 @@ describe("agent command", () => {
       expect(allOutput).toContain("No sessions found");
     });
 
-    it("shows 'No per-turn metrics' when session has no turnMetrics", async () => {
+    it("shows dashes for a session that has no cost yet", async () => {
       const session = {
         id: "sess-noturn",
         status: "succeeded",
@@ -772,8 +757,8 @@ describe("agent command", () => {
         maxTurns: 50,
         branchName: null,
         prUrl: null,
-        costUsd: 0.1,
-        numTurns: 2,
+        costUsd: null,
+        numTurns: null,
         durationMs: 5000,
         inputTokens: null,
         outputTokens: null,
@@ -782,8 +767,6 @@ describe("agent command", () => {
         createdAt: new Date().toISOString(),
         startedAt: null,
         completedAt: null,
-        turnMetrics: [],
-        toolCallMetrics: [],
       };
 
       globalThis.fetch = vi.fn().mockResolvedValue({
@@ -796,46 +779,10 @@ describe("agent command", () => {
       await agentCommand.parseAsync(["cost", "sess-noturn"], { from: "user" });
 
       const allOutput = logSpy.mock.calls.flat().join("\n");
-      expect(allOutput).toContain("No per-turn metrics");
+      expect(allOutput).toMatch(/Cost: +-$/m);
+      expect(allOutput).toMatch(/Turns: +-$/m);
+      expect(allOutput).toMatch(/Tokens: +-$/m);
       expect(exitSpy).not.toHaveBeenCalled();
-    });
-
-    it("shows failureCategory in cost breakdown when present", async () => {
-      const session = {
-        id: "sess-failed",
-        status: "failed",
-        taskDescription: "Failed task",
-        model: "claude-sonnet-4-6",
-        maxBudgetUsd: 1.0,
-        maxTurns: 50,
-        branchName: null,
-        prUrl: null,
-        costUsd: 0.05,
-        numTurns: 1,
-        durationMs: 2000,
-        inputTokens: 1000,
-        outputTokens: 200,
-        errors: ["tool error"],
-        resultText: null,
-        createdAt: new Date().toISOString(),
-        startedAt: null,
-        completedAt: null,
-        failureCategory: "tool_error",
-        turnMetrics: [],
-        toolCallMetrics: [],
-      };
-
-      globalThis.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: () => Promise.resolve({ data: session }),
-      });
-
-      const { agentCommand } = await import("../commands/agent.js");
-      await agentCommand.parseAsync(["cost", "sess-failed"], { from: "user" });
-
-      const allOutput = logSpy.mock.calls.flat().join("\n");
-      expect(allOutput).toContain("tool_error");
     });
 
     it("shows '--summary' flag triggers summary mode", async () => {

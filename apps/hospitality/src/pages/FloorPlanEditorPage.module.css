@@ -31,16 +31,13 @@
 .backLink {
   display: inline-block;
   margin-block-start: var(--rialto-space-md);
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
+  text-decoration: underline;
   font-size: var(--rialto-text-sm);
   background: none;
   border: none;
   cursor: pointer;
   padding: 0;
-}
-
-.backLink:hover {
-  text-decoration: underline;
 }
 
 .headerActions {
@@ -88,7 +85,7 @@
 /* Sidebar — table details */
 .sidebar {
   width: 16rem;
-  border-inline-start: 1px solid var(--rialto-border);
+  border-inline-start: 1px solid var(--rialto-border-subtle);
   background: var(--rialto-surface);
   padding: var(--rialto-space-md);
   overflow: auto;
@@ -205,13 +202,14 @@
     flex-shrink: 0;
     overflow: visible;
     border-inline-start: none;
-    border-block-start: 1px solid var(--rialto-border);
+    border-block-start: 1px solid var(--rialto-border-subtle);
   }
 }
 
 .tableListButtonSelected {
   background: color-mix(in srgb, var(--rialto-accent) 10%, transparent);
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
+  font-weight: var(--rialto-weight-medium);
 }
 
 .tableListButtonSelected:hover {

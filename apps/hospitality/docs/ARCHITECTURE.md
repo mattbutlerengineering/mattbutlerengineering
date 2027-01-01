@@ -332,12 +332,11 @@ The vocabulary is owned by `SSE_EVENT_CATALOG` in `packages/types/src/sse-events
 
 ### Users
 
-| Method | Endpoint                        | Used By                   |
-| ------ | ------------------------------- | ------------------------- |
-| `GET`  | `/api/v1/users/me`              | ProfilePage, SettingsPage |
-| `GET`  | `/api/v1/users?page=&limit=`    | AdminPage                 |
-| `PUT`  | `/api/v1/users/:id`             | ProfilePage               |
-| `PUT`  | `/api/v1/users/:id/preferences` | SettingsPage              |
+| Method | Endpoint                        | Used By      |
+| ------ | ------------------------------- | ------------ |
+| `GET`  | `/api/v1/users/me`              | SettingsPage |
+| `PUT`  | `/api/v1/users/:id`             | SettingsPage |
+| `PUT`  | `/api/v1/users/:id/preferences` | SettingsPage |
 
 ### Events
 

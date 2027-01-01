@@ -107,7 +107,7 @@ function renderHub(scope: AvailabilityScope, url = "/availability") {
         children: [
           { index: true, element: <AvailabilityHubPage /> },
           { path: "calendar", element: <div>Today&apos;s page</div> },
-          { path: "special-dates", element: <div>Special dates page</div> },
+          { path: "special-dates", element: <div>Date exceptions page</div> },
           { path: "hours", element: <div>Regular hours page</div> },
           { path: "seasonal/new", element: <div>New seasonal hours page</div> },
         ],
@@ -168,8 +168,8 @@ describe("AvailabilityHubPage", () => {
     expect(rows.map((h) => h.textContent)).toEqual([
       "Regular hours",
       "Seasonal hours",
-      "Special dates and holidays",
-      "Closures and pauses",
+      "Date exceptions and holidays",
+      "Blocks",
       "Booking rules",
     ]);
   });
@@ -186,9 +186,9 @@ describe("AvailabilityHubPage", () => {
       "/availability/seasonal/new"
     );
     expect(
-      hrefOf(within(row(3)).getByRole("link", { name: "Edit Special dates and holidays" }))
+      hrefOf(within(row(3)).getByRole("link", { name: "Edit Date exceptions and holidays" }))
     ).toBe("/availability/special-dates");
-    expect(hrefOf(within(row(4)).getByRole("link", { name: "View Closures and pauses" }))).toBe(
+    expect(hrefOf(within(row(4)).getByRole("link", { name: "View Blocks" }))).toBe(
       "/availability/closures"
     );
     expect(hrefOf(within(row(5)).getByRole("link", { name: "Edit Booking rules" }))).toBe(
@@ -200,7 +200,9 @@ describe("AvailabilityHubPage", () => {
     expect(hrefOf(screen.getByRole("link", { name: "Open calendar" }))).toBe(
       "/availability/calendar?tab=calendar"
     );
-    expect(hrefOf(screen.getByRole("link", { name: "History" }))).toBe("/availability/history");
+    expect(hrefOf(screen.getByRole("link", { name: "History" }))).toBe(
+      "/activity?category=availability&preset=all&venue=venue-1"
+    );
   });
 
   describe("Close or pause (C2.4)", () => {
@@ -284,7 +286,7 @@ describe("AvailabilityHubPage", () => {
     it("puts Resume on row 4 while online booking is paused, and asks once before it resumes", async () => {
       renderHub(paused());
       const resume = within(row(4)).getByRole("button", { name: "Resume online booking" });
-      expect(within(row(4)).getByRole("link", { name: "View Closures and pauses" })).toBeVisible();
+      expect(within(row(4)).getByRole("link", { name: "View Blocks" })).toBeVisible();
       fireEvent.click(resume);
       const dialog = await screen.findByRole("dialog");
       const confirm = within(dialog).getByRole("button", { name: /^Resume/ });
@@ -328,9 +330,9 @@ describe("AvailabilityHubPage", () => {
     renderHub(scopeOf({ isManager: false }));
     expect(screen.queryByRole("link", { name: /^(Edit|Add)/ })).not.toBeInTheDocument();
     expect(
-      within(row(3)).getByRole("link", { name: "View Special dates and holidays" })
+      within(row(3)).getByRole("link", { name: "View Date exceptions and holidays" })
     ).toBeVisible();
-    expect(within(row(4)).getByRole("link", { name: "View Closures and pauses" })).toBeVisible();
+    expect(within(row(4)).getByRole("link", { name: "View Blocks" })).toBeVisible();
     for (const n of [1, 2, 5]) expect(within(row(n)).queryByRole("link")).not.toBeInTheDocument();
     expect(within(row(1)).getByText(/^Dinner 5:00 PM–10:00 PM/)).toBeVisible();
     // Reading is not editing: a Host still checks a date and opens the calendar and the history.
@@ -350,7 +352,7 @@ describe("AvailabilityHubPage", () => {
       expect(screen.queryByText(/^decides/)).not.toBeInTheDocument();
       await type("12/24/2026");
       expect(screen.getByTestId("hub-date-answer")).toHaveTextContent(
-        "Thu, Dec 24: Dinner 4:00 PM–8:00 PM. Decided by your special date, which wins over your regular hours."
+        "Thu, Dec 24: Dinner 4:00 PM–8:00 PM. Decided by your date exception, which wins over your regular hours."
       );
       expect(within(row(3)).getByText("decides Dec 24")).toBeVisible();
       expect(screen.getAllByText(/^decides/)).toHaveLength(1);
@@ -443,7 +445,7 @@ describe("AvailabilityHubPage", () => {
 
   describe("the index's addresses", () => {
     it.each([
-      ["/availability?tab=special", "/availability/special-dates", "Special dates page"],
+      ["/availability?tab=special", "/availability/special-dates", "Date exceptions page"],
       ["/availability?action=addSchedule", "/availability/seasonal/new", "New seasonal hours page"],
     ])("sends the old address %s to %s with a replace", async (old, next, page) => {
       const router = renderHub(scopeOf(), old);

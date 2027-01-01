@@ -16,11 +16,32 @@ export interface ScheduleOptions {
   rerun?: boolean;
 }
 
+export interface CancelOptions {
+  /**
+   * True when cancelling an unsent job because its booking moved inside the
+   * reminder's lead window. Records a durable marker so a later move back out
+   * restores the reminder, without marking already-sent or absent jobs (#15242).
+   */
+  forMove?: boolean;
+  /** Reservation venue for move effects running outside a request context. */
+  venueId?: string;
+}
+
+/** BullMQ states representing a job that has not started or finished running. */
+const UNSENT_JOB_STATES: Record<string, true> = {
+  delayed: true,
+  waiting: true,
+  prioritized: true,
+  paused: true,
+};
+
 export class JobScheduler {
   private readonly queue: Queue;
   private readonly redis: Redis;
+  private readonly queueName: string;
 
   constructor(config: JobSchedulerConfig) {
+    this.queueName = config.queueName ?? DEFAULT_QUEUE_NAME;
     this.redis = new Redis(config.redisUrl, {
       maxRetriesPerRequest: null,
       // Defer the connection to the first command so constructing a JobScheduler
@@ -31,9 +52,29 @@ export class JobScheduler {
       lazyConnect: true,
     });
 
-    this.queue = new Queue(config.queueName ?? DEFAULT_QUEUE_NAME, {
+    this.queue = new Queue(this.queueName, {
       connection: this.redis,
     });
+  }
+
+  private moveCancelMarkerKey(jobId: string): string {
+    return `${this.queueName}:move-cancelled:${jobId}`;
+  }
+
+  private async addJob<T extends JobType>(
+    jobType: T,
+    payload: JobPayloadMap[T],
+    delayMs: number,
+    jobId?: string
+  ): Promise<string> {
+    const job = await this.queue.add(jobType, payload, {
+      delay: delayMs,
+      ...jobOptionsFor(jobType),
+      removeOnComplete: { count: 100 },
+      removeOnFail: { count: 50 },
+      ...(jobId !== undefined ? { jobId } : {}),
+    });
+    return job.id as string;
   }
 
   /**
@@ -52,15 +93,61 @@ export class JobScheduler {
     jobId?: string,
     options?: ScheduleOptions
   ): Promise<string> {
-    if (options?.rerun && jobId !== undefined) await this.cancel(jobId);
-    const job = await this.queue.add(jobType, payload, {
-      delay: delayMs,
-      ...jobOptionsFor(jobType),
-      removeOnComplete: { count: 100 },
-      removeOnFail: { count: 50 },
-      ...(jobId !== undefined ? { jobId } : {}),
-    });
-    return job.id as string;
+    if (options?.rerun && jobId !== undefined) {
+      await this.cancel(jobId);
+    } else if (jobId !== undefined) {
+      await this.redis.del(this.moveCancelMarkerKey(jobId));
+    }
+    return this.addJob(jobType, payload, delayMs, jobId);
+  }
+
+  /**
+   * Replace an unsent job at a new delay, or restore one that was previously
+   * cancelled by a move (`cancel(jobId, { forMove: true })`). Never creates a
+   * job that was never scheduled, permanently cancelled, or already sent/active/failed.
+   * @returns `true` if a job was replaced or restored, `false` otherwise.
+   */
+  async replaceIfPresent<T extends JobType>(
+    jobType: T,
+    payload: JobPayloadMap[T],
+    delayMs: number,
+    jobId: string
+  ): Promise<boolean> {
+    const markerKey = this.moveCancelMarkerKey(jobId);
+    const existing = await this.queue.getJob(jobId);
+    if (existing) {
+      const state = await existing.getState();
+      if (!UNSENT_JOB_STATES[state]) {
+        return false;
+      }
+      let removed: boolean;
+      try {
+        removed = (await this.queue.remove(jobId)) === 1;
+      } catch {
+        return false;
+      }
+      if (!removed) return false;
+      await this.redis.del(markerKey);
+      try {
+        await this.addJob(jobType, payload, delayMs, jobId);
+      } catch (err) {
+        // Preserve a durable marker so a transient enqueue failure does not lose the reminder.
+        await this.redis.set(markerKey, "1").catch(() => {});
+        throw err;
+      }
+      return true;
+    }
+
+    // No live job in BullMQ: atomically claim the durable move-cancel marker if present.
+    const hadMarker = (await this.redis.del(markerKey)) === 1;
+    if (!hadMarker) return false;
+    try {
+      await this.addJob(jobType, payload, delayMs, jobId);
+    } catch (err) {
+      await this.redis.set(markerKey, "1").catch(() => {});
+      throw err;
+    }
+    return true;
   }
 
   /**
@@ -117,11 +204,34 @@ export class JobScheduler {
 
   /**
    * Cancel a scheduled job by its job ID.
-   * Never throws: resolves `true` when a job was removed, `false` when there
-   * was none (or it could not be removed, e.g. it is locked while running).
+   * Never throws when removing a missing/locked job: resolves `true` when a
+   * job was removed, `false` when there was none (or it could not be removed).
+   *
+   * Without `options.forMove`, any durable move-cancel marker for `jobId` is
+   * cleared (permanent cancellation). With `options.forMove`, only an unsent
+   * job is removed and durably marked; already-sent/active/failed or absent
+   * jobs are left untouched (preserving any existing marker across repeated moves).
    * @param jobId The job ID to cancel.
    */
-  async cancel(jobId: string): Promise<boolean> {
+  async cancel(jobId: string, options?: CancelOptions): Promise<boolean> {
+    const markerKey = this.moveCancelMarkerKey(jobId);
+    if (options?.forMove) {
+      const existing = await this.queue.getJob(jobId);
+      if (!existing) return false;
+      const state = await existing.getState();
+      if (!UNSENT_JOB_STATES[state]) return false;
+      let removed: boolean;
+      try {
+        removed = (await this.queue.remove(jobId)) === 1;
+      } catch {
+        return false;
+      }
+      if (!removed) return false;
+      await this.redis.set(markerKey, "1");
+      return true;
+    }
+
+    await this.redis.del(markerKey).catch(() => {});
     try {
       return (await this.queue.remove(jobId)) === 1;
     } catch {

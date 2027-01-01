@@ -36,7 +36,6 @@ const HOSPITALITY_DIR_ROUTES = {
 };
 /** Hospitality page module (pages/<Name>.tsx) -> staff route. */
 const HOSPITALITY_PAGE_ROUTES = {
-  AdminPage: "admin",
   AvailabilityPage: "availability",
   BookingWidgetDemoPage: "booking-widget",
   BriefingPage: "briefing",
@@ -45,7 +44,6 @@ const HOSPITALITY_PAGE_ROUTES = {
   FloorPlansPage: "floor-plans",
   GuestsPage: "guests",
   MenusPage: "menus",
-  ProfilePage: "profile",
   ReservationsPage: "reservations",
   SettingsPage: "settings",
   TimelinePage: "timeline",

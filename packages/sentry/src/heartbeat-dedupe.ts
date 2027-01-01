@@ -10,7 +10,7 @@ type Integration = Parameters<IntegrationsFn>[0][number];
  * Prefix of the `requestId` the daily Sentry heartbeat sends
  * (scripts/sentry-round-trip.mjs MARKER_PREFIX). Keep in sync.
  */
-const HEARTBEAT_REQUEST_ID_PREFIX = "mbe-round-trip";
+export const HEARTBEAT_REQUEST_ID_PREFIX = "mbe-round-trip";
 
 function isHeartbeatEvent(event: { readonly tags?: Record<string, unknown> }): boolean {
   const requestId = event.tags?.requestId;

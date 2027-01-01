@@ -37,10 +37,10 @@ export default defineConfig({
     toHaveScreenshot: {
       // MEASURED, not chosen: scripts/visual-tolerance-rule.mjs's verdict `ok`
       // over the three-leg Linux capture named below
-      // (rialto-visual-noise-floor.yml, artifact 17700421836). An absolute
+      // (rialto-visual-noise-floor.yml, artifact 18348340768). An absolute
       // pixel budget, never a ratio; `threshold` is explicit so Playwright's
       // 0.2 default cannot hide a whole-page shift. Re-measure to re-tune.
-      // noise-floor: run 51422233628 · ubuntu26 20261214.36.1 · playwright 1.65.2
+      // noise-floor: run 53007904152 · ubuntu26 20261220.41.1 · playwright 1.66.1
       // noise-floor-values: threshold=0 maxDiffPixels=4
       threshold: 0,
       maxDiffPixels: 4,

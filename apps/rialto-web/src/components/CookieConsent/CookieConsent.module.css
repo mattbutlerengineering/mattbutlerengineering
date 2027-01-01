@@ -4,6 +4,7 @@
   bottom: 0;
   inset-inline-start: 0;
   inset-inline-end: 0;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- sits just below Rialto's fixed overlay stack (9998-10003) */
   z-index: 9980;
   padding: var(--rialto-space-md);
 }
@@ -24,7 +25,7 @@
 
 .categoryName {
   font-size: var(--rialto-text-sm);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
 }
 
@@ -39,9 +40,9 @@
   color: var(--rialto-text-tertiary);
   text-decoration: underline;
   text-underline-offset: 2px;
-  transition: color 0.15s cubic-bezier(0.2, 0, 0, 1);
+  transition: color var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .privacyLink:hover {
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
 }

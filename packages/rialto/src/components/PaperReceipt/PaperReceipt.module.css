@@ -14,7 +14,7 @@
 .slot {
   block-size: var(--rialto-space-xs);
   border-radius: var(--rialto-space-xs);
-  background: var(--rialto-border);
+  background: var(--rialto-border-subtle);
 }
 
 .feed {
@@ -33,8 +33,10 @@
   padding: var(--rialto-space-lg);
   padding-block-end: calc(var(--rialto-space-lg) + var(--paperreceipt-tooth));
   overflow-wrap: anywhere;
+  /* stylelint-disable color-no-hex -- mask stop: only its alpha counts, it is never painted */
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% /
     var(--paperreceipt-tooth) 100%;
+  /* stylelint-enable color-no-hex */
   transition: transform var(--rialto-duration-cinematic) var(--rialto-ease-precision);
 }
 

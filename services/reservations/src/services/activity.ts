@@ -11,6 +11,7 @@ import {
 } from "@mbe/types";
 import { addDays, serviceDayInstant } from "@mbe/availability";
 import type { Prisma } from "../generated/prisma/index.js";
+import { CHANGE_ENTRY_SELECT, newestInForce, toChangeEntry } from "./availability-changes.js";
 import { prisma } from "./database.js";
 import { getMemberVenueIds } from "./member-venues.js";
 import { actedViaFrom } from "./reservation-events.js";
@@ -527,18 +528,7 @@ async function fetchVenueEvents(
             },
             orderBy: [{ at: "desc" }, { id: "desc" }],
             take,
-            select: {
-              id: true,
-              actorId: true,
-              actorName: true,
-              actedVia: true,
-              at: true,
-              kind: true,
-              summary: true,
-              affectedFrom: true,
-              notifiedGuests: true,
-              revertedById: true,
-            },
+            select: CHANGE_ENTRY_SELECT,
           })
         : Promise.resolve([]),
     ]);
@@ -663,13 +653,12 @@ async function fetchVenueEvents(
       });
     }
 
+    const newestChange = availabilityRows.length > 0 ? await newestInForce(prisma, venue.id) : null;
     for (const row of availabilityRows) {
       const serviceDate = toDateOnlyString(row.affectedFrom);
       const detail: ActivityDetail = {
-        availabilityChangeId: row.id,
         ...(serviceDate ? { serviceDate } : {}),
-        notifiedGuests: row.notifiedGuests,
-        reverted: row.revertedById !== null,
+        change: toChangeEntry(row, newestChange?.id),
       };
 
       items.push({
@@ -693,13 +682,18 @@ async function fetchVenueEvents(
 }
 
 /** The codes a caller can name an entry by (`ActivityQuerySchema.shown`). */
-function searchCodes({ category, kind, detail }: ActivityItem): string[] {
+function searchCodes({ category, kind, detail, actorType, actorName }: ActivityItem): string[] {
   const codes = [`${category}:${kind}`];
+  // A screen names a nameless entry by its actor type ("By Staff").
+  if (!actorName) codes.push(`actor:${actorType}`);
   if (detail?.signal) codes.push(`signal:${detail.signal}`);
   const statusOf = kind === "deposit_transition" ? "deposit" : category;
   if (kind === "status_changed" || kind === "deposit_transition") {
     codes.push(`${statusOf}:${detail?.fromStatus}`, `${statusOf}:${detail?.toStatus}`);
   }
+  const change = detail?.change?.detail;
+  if (change) codes.push(`change:${change.code}`);
+  if (change?.reverted) codes.push("change:reverted");
   return codes;
 }
 

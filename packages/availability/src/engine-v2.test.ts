@@ -481,6 +481,67 @@ describe("V2 availability engine (ADR-041)", () => {
     expect(open.map((m) => m.combinationId)).toEqual(["comb-1"]);
   });
 
+  it("freeCombinationsV2 excludes a combination only when a table closure covers one of its member tables", () => {
+    // Mirrors freeTablesV2's closure handling (resolve-day-v2.ts), but for the
+    // auto-select combination path, which no test previously drove with any
+    // closure present in day.closures (coverage showed its hasTableClosure
+    // check as a zero-hit function).
+    const combo: EngineTableCombination = {
+      id: "combo-24",
+      name: "T2 + T4",
+      tableIds: ["t-2", "t-4"],
+      minSeats: 5,
+      maxSeats: 6,
+      isActive: true,
+    };
+    const dayIso = "2026-12-14"; // Monday
+    const start = new Date(`${dayIso}T18:00:00.000Z`);
+
+    const unrelatedConfig = makeConfig({
+      availabilityBlocks: [
+        {
+          id: "blk-other-table",
+          targetKind: "table",
+          tableIds: ["t-9"],
+          startsOn: dayIso,
+          endsOn: dayIso,
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: null,
+          source: "manual",
+        },
+      ],
+    });
+    const unrelatedSnap = makeSnapshot(unrelatedConfig, { combinations: [combo] });
+    const unrelatedDay = resolveDaySummaryV2(unrelatedSnap, dayIso);
+    expect(
+      freeCombinationsV2(unrelatedSnap, unrelatedDay, 18 * 60, 6, start, now).map(
+        (m) => m.combinationId
+      )
+    ).toEqual(["combo-24"]);
+
+    const memberBlockedConfig = makeConfig({
+      availabilityBlocks: [
+        {
+          id: "blk-member-table",
+          targetKind: "table",
+          tableIds: ["t-2"],
+          startsOn: dayIso,
+          endsOn: dayIso,
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: null,
+          source: "manual",
+        },
+      ],
+    });
+    const memberBlockedSnap = makeSnapshot(memberBlockedConfig, { combinations: [combo] });
+    const memberBlockedDay = resolveDaySummaryV2(memberBlockedSnap, dayIso);
+    expect(freeCombinationsV2(memberBlockedSnap, memberBlockedDay, 18 * 60, 6, start, now)).toEqual(
+      []
+    );
+  });
+
   it("enforces DateException.bookingOpensAt (not_released) on online channel and skips it on phone", () => {
     const config = makeConfig({
       dateExceptions: [

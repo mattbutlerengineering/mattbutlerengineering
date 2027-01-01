@@ -32,7 +32,7 @@ describe("the demo dev server", () => {
 });
 
 describe("typedChristmasEve", () => {
-  it("is the demo venue's special date as a manager types it", () => {
+  it("is the demo venue's date exception as a manager types it", () => {
     const iso = nextChristmasEve();
     expect(typedChristmasEve()).toBe(`12/24/${iso.slice(0, 4)}`);
   });

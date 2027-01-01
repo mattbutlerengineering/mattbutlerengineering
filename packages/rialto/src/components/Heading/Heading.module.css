@@ -10,6 +10,8 @@
   letter-spacing: var(--rialto-tracking-tight);
   color: var(--rialto-text-primary);
   margin: 0;
+  /* Shares the words out over the lines, so no last word sits alone. */
+  text-wrap: balance;
 }
 
 /* ── Sizes (decoupled from semantic level) ─────
@@ -34,6 +36,7 @@
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-lg);
   font-weight: var(--rialto-weight-medium);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- no tracking token at this value */
   letter-spacing: -0.01em;
 }
 .size6 {
@@ -55,7 +58,7 @@
   color: var(--rialto-text-tertiary);
 }
 .colorAccent {
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
 }
 .colorSuccess {
   color: var(--rialto-success);

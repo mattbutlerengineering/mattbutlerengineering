@@ -59,7 +59,10 @@ export const TONIGHT_NOTE_MAX_LENGTH = 200;
 /** Upper bound on deposit amount in minor units (safely within Postgres INT4). */
 export const MAX_DEPOSIT_AMOUNT_CENTS = 100_000_000;
 
+const BookingLengthSchema = z.number().int().min(15).max(480);
+
 const VenueSettingsBodySchema = z.looseObject({
+  defaultReservationDuration: BookingLengthSchema.optional(),
   goldenHourExperiences: experiencesSchema.optional(),
   profile: VenueProfileSchema.optional(),
   theme: VenueThemeSchema.optional(),
@@ -84,6 +87,7 @@ const VenueSettingsBodySchema = z.looseObject({
 });
 
 const VenueSettingsPatchBodySchema = z.looseObject({
+  defaultReservationDuration: BookingLengthSchema.nullable().optional(),
   goldenHourExperiences: experiencesSchema.nullable().optional(),
   profile: VenueProfileSchema.nullable().optional(),
   theme: VenueThemeSchema.nullable().optional(),
@@ -560,6 +564,10 @@ export const UpdateTableStatusBodySchema = z
   .object({
     status: TableStatusSchema.describe("New table status"),
     reservationId: z.string().min(1).optional(),
+    stepBack: z
+      .boolean()
+      .describe("Take the latest change back: status is the one it was before")
+      .optional(),
   })
   .describe("Table status update payload");
 

@@ -1,7 +1,7 @@
 .skipLink {
   position: absolute;
   inset-inline-start: -9999px;
-  z-index: 1000;
+  z-index: var(--rialto-z-overlay);
   padding: var(--rialto-space-sm) var(--rialto-space-md);
   background: var(--rialto-surface);
   color: var(--rialto-text-primary);
@@ -50,21 +50,22 @@
 }
 
 .logoButton:hover .logoText {
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
 }
 
 .logoAccent {
   font-size: var(--rialto-text-xs);
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- part of the wordmark */
   color: var(--rialto-accent);
   line-height: 1;
 }
 
 .logoText {
   font-size: var(--rialto-text-sm);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
   font-family: var(--rialto-font-sans);
-  transition: color 150ms var(--rialto-ease-precision);
+  transition: color var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .shortcutHint {
@@ -88,9 +89,9 @@
   font-family: var(--rialto-font-sans);
   cursor: pointer;
   transition:
-    background-color 150ms var(--rialto-ease-precision),
-    color 150ms var(--rialto-ease-precision),
-    border-color 150ms var(--rialto-ease-precision);
+    background-color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    border-color var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .panelToggle:hover {
@@ -176,9 +177,9 @@
 .backdrop {
   position: absolute;
   inset: 0;
-  z-index: 10;
+  z-index: var(--rialto-z-sticky);
   background-color: var(--rialto-overlay);
-  animation: fadeIn 200ms var(--rialto-ease-smooth);
+  animation: fadeIn var(--rialto-duration-slow) var(--rialto-ease-smooth);
 }
 
 @keyframes fadeIn {
@@ -195,7 +196,7 @@
 .overlayPanel {
   position: absolute;
   inset-block: 0;
-  z-index: 11;
+  z-index: calc(var(--rialto-z-sticky) + 1);
   inline-size: min(320px, 85vw);
   background-color: var(--rialto-surface);
   box-shadow: var(--rialto-shadow-lg);
@@ -206,12 +207,12 @@
 
 .overlayStart {
   inset-inline-start: 0;
-  animation: slideInStart 250ms var(--rialto-ease-smooth);
+  animation: slideInStart var(--rialto-duration-slow) var(--rialto-ease-smooth);
 }
 
 .overlayEnd {
   inset-inline-end: 0;
-  animation: slideInEnd 250ms var(--rialto-ease-smooth);
+  animation: slideInEnd var(--rialto-duration-slow) var(--rialto-ease-smooth);
 }
 
 @keyframes slideInStart {

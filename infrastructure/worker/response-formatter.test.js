@@ -131,7 +131,7 @@ describe("response-formatter", () => {
     it("returns Permissions-Policy with camera, microphone, geolocation, payment", () => {
       const headers = buildSecurityHeaders("abc123", null);
       expect(headers["Permissions-Policy"]).toContain("camera=()");
-      expect(headers["Permissions-Policy"]).toContain("microphone=()");
+      expect(headers["Permissions-Policy"]).toContain("microphone=(self)");
       expect(headers["Permissions-Policy"]).toContain("geolocation=()");
       expect(headers["Permissions-Policy"]).toContain("payment=()");
     });

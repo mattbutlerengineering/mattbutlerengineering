@@ -101,6 +101,69 @@ describe.skipIf(!DATABASE_URL)("a party that leaves early frees its table (real 
     });
   });
 
+  it("puts a joined party back at the tables nobody else has sat at since (#15480)", async () => {
+    await inVenue(async () => {
+      const [main, joined, taken] = [
+        await newTable("J1"),
+        await newTable("J2"),
+        await newTable("J3"),
+      ];
+      const tables = [main, joined, taken];
+      const combination = await prisma.tableCombination.create({
+        data: {
+          venueId,
+          name: "J1-3",
+          minSeats: 2,
+          maxSeats: 12,
+          members: { create: tables.map((tableId) => ({ venueId, tableId })) },
+        },
+      });
+      const start = new Date();
+      const { id: partyId } = await prisma.reservation.create({
+        data: {
+          venueId,
+          tableId: main,
+          combinationId: combination.id,
+          date: new Date(start.toISOString().slice(0, 10)),
+          startTime: start,
+          endTime: new Date(start.getTime() + 90 * 60_000),
+          partySize: 10,
+          guestName: "Mo",
+          status: "CONFIRMED",
+        },
+      });
+      const sat = (tableId: string, reservationId: string | null, minutesAgo: number) => ({
+        venueId,
+        tableId,
+        fromStatus: "AVAILABLE" as const,
+        toStatus: "OCCUPIED" as const,
+        actorType: "staff",
+        reservationId,
+        createdAt: new Date(start.getTime() - minutesAgo * 60_000),
+      });
+      // An older sitting at each table, then the party, then someone else at the third.
+      await prisma.tableEvent.createMany({
+        data: [
+          ...tables.map((id) => sat(id, null, 300)),
+          ...tables.map((id) => sat(id, partyId, 60)),
+          sat(taken, null, 10),
+          // The clear by mistake: newer than the sitting, and not one itself.
+          { ...sat(joined, null, 5), fromStatus: "OCCUPIED" as const, toStatus: "DIRTY" as const },
+        ],
+      });
+      await prisma.table.updateMany({ where: { id: { in: tables } }, data: { status: "DIRTY" } });
+
+      await tableService.updateStatus(main, "OCCUPIED", "user-1", null, partyId);
+
+      const now = await prisma.table.findMany({ where: { id: { in: tables } } });
+      expect(Object.fromEntries(now.map(({ id, status }) => [id, status]))).toEqual({
+        [main]: "OCCUPIED",
+        [joined]: "OCCUPIED",
+        [taken]: "DIRTY",
+      });
+    });
+  });
+
   it("seats nobody at a table in use without a booking, or not cleared yet (#14731)", async () => {
     await inVenue(async () => {
       const table = await newTable("T14731");

@@ -1,10 +1,12 @@
 import type { TFunction } from "i18next";
 import type { ActivityDetail, ActivityItem, ReservationStatus } from "@mbe/types";
+import { changeSummaryText } from "../components/availability/change-summary-text.js";
 import {
   DEPOSIT_STATUS_KEYS,
   depositStatusWord,
   RESERVATION_STATUS_KEYS,
 } from "../components/timeline/status-keys.js";
+import type { VenueFormat } from "../hooks/useVenueFormat.js";
 import { searchText } from "./search-text.js";
 
 const K = "activity.summary";
@@ -85,22 +87,26 @@ function tableText(detail: ActivityDetail, t: TFunction): string | null {
 }
 
 /**
- * One Activity entry in the reader's language, worded from its kind and facts. An availability
- * change keeps the text saved with it, and so does an entry this build cannot word.
+ * One Activity entry in the reader's language, worded from its kind and facts. An entry this
+ * build cannot word keeps the text saved with it.
  */
-export function activitySummary(item: ActivityItem, t: TFunction): string {
+export function activitySummary(item: ActivityItem, t: TFunction, format: VenueFormat): string {
   const detail = item.detail ?? {};
   const text =
     item.category === "reservation"
       ? reservationText(item.kind, detail, t)
       : item.category === "table"
         ? tableText(detail, t)
-        : null;
+        : detail.change
+          ? changeSummaryText(detail.change, format, t)
+          : null;
   return text ?? item.summary;
 }
 
 const codesFor = <Key extends string>(group: string, keys: Readonly<Record<string, Key>>) =>
   Object.entries<Key>(keys).map(([status, key]) => [`${group}:${status}`, key] as const);
+
+const CHANGE = "availability.history";
 
 /** The code the API knows an entry by, with a catalog text the page shows on such an entry. */
 const SHOWN_TEXTS = [
@@ -121,13 +127,43 @@ const SHOWN_TEXTS = [
   ...codesFor("reservation", RESERVATION_STATUS_KEYS),
   ...codesFor("deposit", DEPOSIT_STATUS_KEYS),
   ...codesFor("table", TABLE_STATUS_KEYS),
+  ["change:config_saved", `${CHANGE}.summary.configSaved`],
+  ["change:regular_week_changed", `${CHANGE}.summary.regularWeekChanged`],
+  ["change:tonight_pause_online", `${CHANGE}.summary.tonightPauseOnline`],
+  ["change:tonight_close_early", `${CHANGE}.summary.tonightCloseEarly`],
+  ["change:tonight_stop_window", `${CHANGE}.summary.tonightStopWindow`],
+  ["change:tonight_ended", `${CHANGE}.summary.tonightEnded`],
+  ["change:tonight_block_tables", `${CHANGE}.summary.tonightBlockTables`],
+  ["change:tonight_pacing", `${CHANGE}.summary.tonightPacing`],
+  ["change:section_closure_materialised", `${CHANGE}.summary.sectionClosureMaterialised`],
+  ["change:reverted", `${CHANGE}.summary.reverted`],
+  ["change:closure_saved", `${CHANGE}.entry.closed`],
+  ["change:close_early_saved", `${CHANGE}.entry.closedEarly`],
+  ["change:closure_reopened", `${CHANGE}.entry.reopened`],
+  // Rows saved before changes had codes are worded from their kind.
+  ["availability:closure", `${CHANGE}.entry.closed`],
+  ["availability:reopen", `${CHANGE}.entry.reopened`],
+  // `ActivityPage` shows these on an entry with no actor name.
+  ["actor:staff", "activity.actors.staff"],
+  ["actor:guest", "activity.actors.guest"],
+  ["actor:system", "activity.actors.system"],
 ] as const;
+
+/** Fills no placeholder: what stands in one is on some entries only. `count` picks the plural. */
+const BLANKS = {
+  count: 2,
+  replace: Object.fromEntries(
+    [
+      ..."from to minutes table when outcome summary days".split(" "),
+      ..."added changed removed count".split(" "),
+    ].map((name) => [name, ""])
+  ),
+};
 
 /** What the API should also match for a search: the entries whose words on this page hold it. */
 export function activitySearchCodes(typed: string, t: TFunction): string {
   const wanted = searchText(typed.trim());
   if (!wanted) return "";
-  const blanks = { from: "", to: "", minutes: "", table: "" };
-  const codes = SHOWN_TEXTS.filter(([, key]) => searchText(t(key, blanks)).includes(wanted));
+  const codes = SHOWN_TEXTS.filter(([, key]) => searchText(t(key, BLANKS)).includes(wanted));
   return [...new Set(codes.map(([code]) => code))].join(",");
 }

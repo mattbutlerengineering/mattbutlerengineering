@@ -50,7 +50,6 @@
 .calendarLink:hover,
 .callLink:hover {
   border-color: var(--rialto-accent);
-  color: var(--rialto-accent);
 }
 
 /* The Special Requests card: token inset, the guest's line breaks kept */
@@ -91,7 +90,7 @@
   gap: var(--rialto-space-md);
   margin: 0;
   padding-block-start: var(--rialto-space-md);
-  border-block-start: 1px solid var(--rialto-border);
+  border-block-start: 1px solid var(--rialto-border-subtle);
 }
 
 .ticketFacts dd {
