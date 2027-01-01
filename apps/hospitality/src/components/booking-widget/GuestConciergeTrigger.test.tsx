@@ -105,7 +105,7 @@ describe("GuestConciergeTrigger (#12949)", () => {
               date: "2026-12-25",
               timeSlot: "2026-12-25T19:00:00",
               partySize: 2,
-              label: "7:00 PM · 2",
+              label: "7:00 PM",
             },
           ],
           citations: [],
@@ -134,7 +134,7 @@ describe("GuestConciergeTrigger (#12949)", () => {
     await user.type(input, "Any openings?");
     await user.click(screen.getByRole("button", { name: "Ask" }));
 
-    const chip = await screen.findByRole("button", { name: "7:00 PM · 2" });
+    const chip = await screen.findByRole("button", { name: "7:00 PM · 2 guests" });
     await user.click(chip);
 
     expect(onSelectSlotChip).toHaveBeenCalledWith(
