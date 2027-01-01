@@ -31,11 +31,20 @@ export type NightWaitlistEntry = Pick<WaitlistEntry, "id" | "partySize"> & {
   label?: string;
 };
 
+/** An active joining table combination as the autopilot rules see it. */
+export interface NightTableCombination {
+  minSeats: number;
+  maxSeats: number;
+  tableIds: readonly string[];
+}
+
 /** Snapshot of the floor at one instant. Never mutated; each event yields a new one. */
 export interface NightState {
   tables: readonly NightTable[];
   reservations: readonly NightReservation[];
   waitlist: readonly NightWaitlistEntry[];
+  /** Active joining table combinations for the venue. */
+  combinations?: readonly NightTableCombination[];
 }
 
 /** Events a night is made of. `at` is minutes since doors opened and must be non-decreasing. */
