@@ -4,6 +4,7 @@ import {
   computeWaitlistStats,
   computeDepositStats,
 } from "./useDashboardStatsQuery.js";
+import { EVENT_HOLD_RELEASE_REASONS } from "@mbe/types";
 import type { Reservation, WaitlistEntry, Deposit } from "@mbe/types";
 
 /* ── Helpers ─────────────────────────────────────────── */
@@ -91,6 +92,24 @@ describe("computeStatsFromReservations", () => {
     expect(stats.cancellationRate).toBe(4);
     expect(stats.cancellationTrend).toBe("down");
   });
+
+  it.each(EVENT_HOLD_RELEASE_REASONS)(
+    "leaves tables let go with %s out of the cancellation rate",
+    (cancellationReason) => {
+      const released = Array.from({ length: 4 }, (_, i) =>
+        makeReservation({ id: `hold-${i}`, status: "CANCELLED", cancellationReason })
+      );
+
+      const stats = computeStatsFromReservations([
+        makeReservation({ id: "booked" }),
+        makeReservation({ id: "guest-cancelled", status: "CANCELLED" }),
+        ...released,
+      ]);
+
+      expect(stats.cancellationRate).toBe(50);
+      expect(computeStatsFromReservations(released).cancellationTrend).toBe("neutral");
+    }
+  );
 
   it("counts upcoming reservations when startTime is a full ISO datetime within 2 hours", () => {
     const now = new Date();

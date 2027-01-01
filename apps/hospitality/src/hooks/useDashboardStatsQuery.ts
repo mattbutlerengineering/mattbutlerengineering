@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { EVENT_HOLD_RELEASE_REASONS } from "@mbe/types";
 import type { Reservation, WaitlistEntry, Deposit } from "@mbe/types";
 import { dayTotals } from "../utils/reservation-service-groups.js";
 import type { ListReservationsParams } from "@mbe/api-client";
@@ -80,6 +81,8 @@ const FALLBACK_DEPOSIT_STATS: DepositStats = {
   noShowExposureCents: 0,
 };
 
+const RELEASED_HOLDS: readonly (string | null | undefined)[] = EVENT_HOLD_RELEASE_REASONS;
+
 function computeUpcoming(reservations: readonly Reservation[]): number {
   const now = new Date();
   const twoHoursLater = new Date(now.getTime() + 2 * 60 * 60 * 1000);
@@ -94,17 +97,18 @@ function computeUpcoming(reservations: readonly Reservation[]): number {
 export function computeStatsFromReservations(
   reservations: readonly Reservation[]
 ): ReservationStats {
-  if (reservations.length === 0) return FALLBACK_RESERVATION_STATS;
+  // Tables held for a Big Table event and let go were never booked, so nobody cancelled them.
+  const booked = reservations.filter((r) => !RELEASED_HOLDS.includes(r.cancellationReason));
+  if (booked.length === 0) return FALLBACK_RESERVATION_STATS;
 
-  const { bookings, covers } = dayTotals(reservations);
-  const cancelled = reservations.filter((r) => r.status === "CANCELLED");
-  const rate =
-    reservations.length > 0 ? Math.round((cancelled.length / reservations.length) * 100) : 0;
+  const { bookings, covers } = dayTotals(booked);
+  const cancelled = booked.filter((r) => r.status === "CANCELLED");
+  const rate = Math.round((cancelled.length / booked.length) * 100);
 
   return {
     totalReservations: bookings,
     expectedCovers: covers,
-    upcomingCount: computeUpcoming(reservations),
+    upcomingCount: computeUpcoming(booked),
     cancellationRate: rate,
     cancellationTrend: rate > 10 ? "up" : rate < 5 ? "down" : "neutral",
   };
