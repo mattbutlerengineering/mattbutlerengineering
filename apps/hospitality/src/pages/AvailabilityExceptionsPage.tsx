@@ -649,7 +649,8 @@ export function AvailabilityExceptionsPage() {
     }
   };
 
-  const hasUnsavedChanges = useUnsavedChanges(draft, draft !== null);
+  // Closing a set of holidays opens the next one as this one saves, so each request is its own form.
+  const hasUnsavedChanges = useUnsavedChanges(draft, draft && (holidayRequest ?? "own"));
 
   if (!scope.venueId) {
     return (

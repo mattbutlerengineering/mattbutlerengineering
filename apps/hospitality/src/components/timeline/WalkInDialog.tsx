@@ -314,6 +314,8 @@ export function WalkInDialog({
 
   const hasUnsavedChanges = useUnsavedChanges({
     guestName,
+    // Only a pick counts: the dialog chooses a table by itself.
+    table: chosen.byHost ? chosen.id : undefined,
     partySize,
     otherPartySize,
     occasion,

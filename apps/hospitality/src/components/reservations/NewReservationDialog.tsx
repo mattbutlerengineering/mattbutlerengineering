@@ -99,7 +99,12 @@ export function NewReservationDialog({
   const [chatGuestCache] = useState(() => new Map<string, Guest>());
   const [partySize, setPartySize] = useState(2);
   const [otherPartySize, setOtherPartySize] = useState("");
-  const [tableId, setTableId] = useState<string>(() => findBestTable(tables, 2));
+  // `byHost` tells a pick from the dialog's own choice.
+  const [{ id: tableId, byHost: tablePicked }, setChosenTable] = useState(() => ({
+    id: findBestTable(tables, 2),
+    byHost: false,
+  }));
+  const setTableId = useCallback((id: string) => setChosenTable({ id, byHost: true }), []);
   const [occasion, setOccasion] = useState<Occasion>("none");
   const [seatingPreference, setSeatingPreference] = useState<SeatingPreference>("no_preference");
   const [isLoading, setIsLoading] = useState(false);
@@ -288,7 +293,7 @@ export function NewReservationDialog({
   const handlePartySizeChange = useCallback(
     (size: number) => {
       setPartySize(size);
-      setTableId(findBestTable(tables, size));
+      setChosenTable({ id: findBestTable(tables, size), byHost: false });
     },
     [tables]
   );
@@ -424,6 +429,7 @@ export function NewReservationDialog({
     guestEmailValue,
     guestPhoneValue,
     startTime,
+    table: tablePicked ? tableId : undefined,
     // The date moves by itself once the service day is known.
     date: dirtyFields.date ? date : undefined,
     partySize,
