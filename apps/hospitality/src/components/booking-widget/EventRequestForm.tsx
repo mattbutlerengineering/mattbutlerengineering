@@ -9,7 +9,7 @@ import {
   Text,
   TextArea,
 } from "@mattbutlerengineering/rialto";
-import { EVENT_REQUEST_BUDGET_BANDS, eventEndMinute } from "@mbe/types/schemas";
+import { EVENT_REQUEST_BUDGET_BANDS, eventEndMinute, isValidGuestPhone } from "@mbe/types/schemas";
 import type { EventRequestBody } from "@mbe/types/schemas";
 import { describeGuestApiError } from "../../lib/describe-api-error.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
@@ -81,6 +81,7 @@ export function EventRequestForm({
   const emailRef = useRef<HTMLInputElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
   const partySizeRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
   const startTimeRef = useRef<HTMLInputElement>(null);
   const endTimeRef = useRef<HTMLInputElement>(null);
   const submittingRef = useRef(false);
@@ -93,6 +94,7 @@ export function EventRequestForm({
 
   const validate = useCallback((): FieldErrors => {
     const trimmedEmail = email.trim();
+    const trimmedPhone = phone.trim();
     const partySizeOk =
       enteredPartySize >= minPartySize && enteredPartySize <= MAX_EVENT_PARTY_SIZE;
     const trimmedStart = startTime.trim();
@@ -112,6 +114,9 @@ export function EventRequestForm({
         : !isValidGuestEmail(trimmedEmail)
           ? { email: t("bookingWidget.eventRequest.emailInvalid") }
           : {}),
+      ...(trimmedPhone !== "" && !isValidGuestPhone(trimmedPhone)
+        ? { phone: t("bookingWidget.eventRequest.phoneInvalid") }
+        : {}),
       ...(requestedDate === ""
         ? { date: t("bookingWidget.eventRequest.dateRequired") }
         : requestedDate < today
@@ -126,7 +131,18 @@ export function EventRequestForm({
         ? { endTime: t("bookingWidget.eventRequest.endTimeAfterStart") }
         : {}),
     };
-  }, [name, email, requestedDate, today, enteredPartySize, minPartySize, startTime, endTime, t]);
+  }, [
+    name,
+    email,
+    phone,
+    requestedDate,
+    today,
+    enteredPartySize,
+    minPartySize,
+    startTime,
+    endTime,
+    t,
+  ]);
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
@@ -138,6 +154,7 @@ export function EventRequestForm({
       if (errors.name) return nameRef.current?.focus();
       if (errors.email) return emailRef.current?.focus();
       if (errors.partySize) return partySizeRef.current?.focus();
+      if (errors.phone) return phoneRef.current?.focus();
       if (errors.date) return dateRef.current?.focus();
       if (errors.startTime) return startTimeRef.current?.focus();
       if (errors.endTime) return endTimeRef.current?.focus();
@@ -291,6 +308,7 @@ export function EventRequestForm({
               onChange={(e) => setPartySizeDraft(e.target.value)}
             />
             <Input
+              ref={phoneRef}
               label={t("bookingWidget.eventRequest.phone")}
               type="tel"
               error={Boolean(fieldErrors.phone)}

@@ -238,6 +238,17 @@ describe("EventRequestForm", () => {
     expect(screen.getByRole("button", { name: copy.submit })).toBeDefined();
   });
 
+  it("flags a malformed phone inline and sends nothing", () => {
+    renderForm();
+    fill(copy.name, "Ada");
+    fill(copy.email, "ada@example.com");
+    fill(copy.phone, "call me");
+    fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+
+    expect(screen.getByTestId("field-error").textContent).toBe(copy.phoneInvalid);
+    expect(requestEvent).not.toHaveBeenCalled();
+  });
+
   it("asks the guest to retry after a 429, keeping the form", async () => {
     requestEvent.mockRejectedValue(apiError(429));
     renderForm();
