@@ -76,7 +76,7 @@ export const floorPlanEndpoints = {
     method: "POST",
     path: `${PLAN_PATH}/activate`,
     params: planParams,
-    responses: { 200: { body: planBody }, 404: problem() },
+    responses: { 200: { body: planBody }, 404: problem(), 409: problem() },
   }),
   updateTablePositions: defineEndpoint({
     method: "POST",

@@ -31,7 +31,7 @@ vi.mock("./section-closure-materialise.js", () => ({
   materialiseSectionBlocks: materialise,
 }));
 
-import { floorPlanService } from "./floor-plan.js";
+import { FloorPlanActivationConflictError, floorPlanService } from "./floor-plan.js";
 import { prisma } from "./database.js";
 
 const NOW = new Date("2026-05-01T12:00:00Z");
@@ -605,25 +605,153 @@ describe("floorPlanService", () => {
   });
 
   describe("setActive", () => {
-    it("deactivates all then activates the target", async () => {
-      const activated = makePrismaFloorPlan({ isActive: true });
+    function makeActivateTx({
+      target,
+      activePlans = [],
+      reservations = [],
+      holds = [],
+      combinations = [],
+    }: {
+      target: ReturnType<typeof makePrismaFloorPlan> | null;
+      activePlans?: ReturnType<typeof makePrismaFloorPlan>[];
+      reservations?: Array<{
+        id: string;
+        tableId: string;
+        combinationId: string | null;
+        combination?: { members: Array<{ tableId: string }> } | null;
+      }>;
+      holds?: Array<{ id: string; tableId: string }>;
+      combinations?: Array<{ id: string; members: Array<{ tableId: string }> }>;
+    }) {
+      const activated = target ? { ...target, isActive: true } : null;
+      const tx = {
+        $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+        $executeRaw: vi.fn().mockResolvedValue(0),
+        floorPlan: {
+          findFirst: vi.fn().mockResolvedValue(target),
+          findMany: vi.fn().mockResolvedValue(activePlans),
+          updateMany: vi.fn().mockResolvedValue({ count: activePlans.length }),
+          update: vi.fn().mockResolvedValue(activated),
+        },
+        reservation: {
+          findMany: vi.fn().mockResolvedValue(reservations),
+          updateMany: vi.fn().mockResolvedValue({ count: reservations.length }),
+          update: vi.fn().mockResolvedValue({}),
+        },
+        reservationHold: {
+          findMany: vi.fn().mockResolvedValue(holds),
+          updateMany: vi.fn().mockResolvedValue({ count: holds.length }),
+        },
+        tableCombination: {
+          findMany: vi.fn().mockResolvedValue(combinations),
+        },
+      };
       vi.mocked(prisma.$transaction).mockImplementationOnce(
-        async (fn: (tx: any) => Promise<unknown>) => {
-          const tx = {
-            $executeRawUnsafe: vi.fn().mockResolvedValue(0),
-            $executeRaw: vi.fn().mockResolvedValue(0),
-            floorPlan: {
-              updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-              update: vi.fn().mockResolvedValue(activated),
-            },
-          };
-          return fn(tx);
-        }
+        async (fn: (client: never) => Promise<unknown>) => fn(tx as never)
       );
+      return tx;
+    }
+
+    it("deactivates all then activates the target", async () => {
+      makeActivateTx({ target: makePrismaFloorPlan({ id: "fp-1", isActive: false }) });
 
       const result = await floorPlanService.setActive("fp-1", "venue-1");
 
       expect(result!.isActive).toBe(true);
+    });
+
+    it("moves upcoming bookings, holds, and joined-table bookings onto matching tableNumber copies (#15646)", async () => {
+      const oldT1 = makePrismaTable({
+        id: "t-old-1",
+        name: "T1",
+        tableNumber: "1",
+        floorPlanId: "fp-old",
+      });
+      const oldT2 = makePrismaTable({
+        id: "t-old-2",
+        name: "T2",
+        tableNumber: "2",
+        floorPlanId: "fp-old",
+      });
+      const newT1 = makePrismaTable({
+        id: "t-new-1",
+        name: "T1-2",
+        tableNumber: "1",
+        floorPlanId: "fp-copy",
+      });
+      const newT2 = makePrismaTable({
+        id: "t-new-2",
+        name: "T2-2",
+        tableNumber: "2",
+        floorPlanId: "fp-copy",
+      });
+      const tx = makeActivateTx({
+        target: makePrismaFloorPlan({ id: "fp-copy", isActive: false, tables: [newT1, newT2] }),
+        activePlans: [
+          makePrismaFloorPlan({ id: "fp-old", isActive: true, tables: [oldT1, oldT2] }),
+        ],
+        reservations: [
+          { id: "res-1", tableId: "t-old-1", combinationId: null, combination: null },
+          {
+            id: "res-combo",
+            tableId: "t-old-1",
+            combinationId: "combo-old",
+            combination: { members: [{ tableId: "t-old-1" }, { tableId: "t-old-2" }] },
+          },
+        ],
+        holds: [{ id: "hold-1", tableId: "t-old-2" }],
+        combinations: [
+          { id: "combo-new", members: [{ tableId: "t-new-1" }, { tableId: "t-new-2" }] },
+        ],
+      });
+
+      const result = await floorPlanService.setActive("fp-copy", "venue-1");
+
+      expect(result!.isActive).toBe(true);
+      expect(tx.reservation.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ["res-1"] }, venueId: "venue-1" },
+        data: { tableId: "t-new-1" },
+      });
+      expect(tx.reservation.update).toHaveBeenCalledWith({
+        where: { id: "res-combo" },
+        data: { tableId: "t-new-1", combinationId: "combo-new" },
+      });
+      expect(tx.reservationHold.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ["hold-1"] }, venueId: "venue-1" },
+        data: { tableId: "t-new-2" },
+      });
+    });
+
+    it("refuses activation when an upcoming booking or hold has no matching tableNumber in the target plan (#15646)", async () => {
+      const oldT1 = makePrismaTable({
+        id: "t-old-1",
+        name: "T1",
+        tableNumber: "1",
+        floorPlanId: "fp-old",
+      });
+      const newT9 = makePrismaTable({
+        id: "t-new-9",
+        name: "T9",
+        tableNumber: "9",
+        floorPlanId: "fp-new",
+      });
+      const tx = makeActivateTx({
+        target: makePrismaFloorPlan({ id: "fp-new", isActive: false, tables: [newT9] }),
+        activePlans: [makePrismaFloorPlan({ id: "fp-old", isActive: true, tables: [oldT1] })],
+        reservations: [{ id: "res-1", tableId: "t-old-1", combinationId: null, combination: null }],
+      });
+
+      await expect(floorPlanService.setActive("fp-new", "venue-1")).rejects.toThrow(
+        FloorPlanActivationConflictError
+      );
+      expect(tx.floorPlan.updateMany).not.toHaveBeenCalled();
+      expect(tx.floorPlan.update).not.toHaveBeenCalled();
+    });
+
+    it("returns null when the target plan does not exist", async () => {
+      makeActivateTx({ target: null });
+
+      expect(await floorPlanService.setActive("missing", "venue-1")).toBeNull();
     });
 
     it("returns null for P2025", async () => {

@@ -690,6 +690,36 @@ describe("Floor Plan Routes", () => {
 
       expect(response.statusCode).toBe(404);
     });
+
+    it("returns 409 when upcoming bookings sit on tables missing from the target plan (#15646)", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: mockJWTPayload,
+        protectedHeader: { alg: "RS256" },
+      } as never);
+      vi.mocked(floorPlanService.getById).mockResolvedValueOnce(mockFloorPlan);
+      vi.mocked(floorPlanService.setActive).mockRejectedValueOnce(
+        Object.assign(
+          new Error(
+            "Cannot activate this floor plan: upcoming bookings or holds sit on tables with no matching table number in the new plan (1)."
+          ),
+          { code: "FLOOR_PLAN_ACTIVATION_CONFLICT" }
+        )
+      );
+
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/v1/floor-plans/floor-plan-123/activate",
+        headers: {
+          "x-auth-bypass": "true",
+        },
+        payload: {
+          venueId: "venue-123",
+        },
+      });
+
+      expect(response.statusCode).toBe(409);
+      expect(JSON.parse(response.body).detail).toContain("matching table number");
+    });
   });
 
   describe("POST /api/v1/floor-plans/:id/proposal", () => {

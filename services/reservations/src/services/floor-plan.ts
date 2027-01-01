@@ -104,6 +104,162 @@ export function venueUniqueNames(
 export type FloorPlanDeleteOutcome =
   "deleted" | "archived" | "active" | "has_upcoming" | "in_use" | "not_found";
 
+export class FloorPlanActivationConflictError extends Error {
+  readonly code = "FLOOR_PLAN_ACTIVATION_CONFLICT";
+  readonly unmatchedTables: readonly string[];
+
+  constructor(unmatchedTables: readonly string[]) {
+    super(
+      `Cannot activate this floor plan: upcoming bookings or holds sit on tables with no matching table number in the new plan (${unmatchedTables.join(", ")}).`
+    );
+    this.name = "FloorPlanActivationConflictError";
+    this.unmatchedTables = unmatchedTables;
+  }
+}
+
+/**
+ * Moves upcoming reservations and active holds from the currently active plan's
+ * tables onto matching active tables (by `tableNumber`) in the target plan, or
+ * throws {@link FloorPlanActivationConflictError} if any booked/held table or
+ * joined-table combination has no unambiguous match (#15646).
+ */
+async function moveUpcomingBookingsToTargetPlan(
+  tx: Prisma.TransactionClient,
+  venueId: string,
+  oldTables: readonly PrismaTable[],
+  targetTables: readonly PrismaTable[]
+): Promise<void> {
+  if (oldTables.length === 0) return;
+
+  const now = new Date();
+  const oldTableIds = oldTables.map((t) => t.id);
+  const oldById = new Map(oldTables.map((t) => [t.id, t]));
+
+  const [upcomingReservations, activeHolds] = await Promise.all([
+    tx.reservation.findMany({
+      where: { venueId, ...upcomingReservationWhere(oldTableIds, now) },
+      select: {
+        id: true,
+        tableId: true,
+        combinationId: true,
+        combination: { select: { members: { select: { tableId: true } } } },
+      },
+    }),
+    tx.reservationHold.findMany({
+      where: { venueId, tableId: { in: oldTableIds }, expiresAt: { gt: now } },
+      select: { id: true, tableId: true },
+    }),
+  ]);
+
+  if (upcomingReservations.length === 0 && activeHolds.length === 0) return;
+
+  const numberCounts = new Map<string, number>();
+  for (const t of targetTables) {
+    const key = t.isActive ? t.tableNumber?.trim() : undefined;
+    if (key) numberCounts.set(key, (numberCounts.get(key) ?? 0) + 1);
+  }
+  const targetByNumber = new Map<string, string>();
+  for (const t of targetTables) {
+    const key = t.isActive ? t.tableNumber?.trim() : undefined;
+    if (key && numberCounts.get(key) === 1) targetByNumber.set(key, t.id);
+  }
+
+  const unmatched = new Set<string>();
+  const resolveTable = (tableId: string): string | null => {
+    const old = oldById.get(tableId);
+    if (!old) return tableId;
+    const key = old.tableNumber?.trim();
+    const mapped = key ? targetByNumber.get(key) : undefined;
+    if (!mapped) {
+      unmatched.add(key || old.name);
+      return null;
+    }
+    return mapped;
+  };
+
+  const needsCombos = upcomingReservations.some(
+    (r) => r.combinationId !== null && r.combination?.members.some((m) => oldById.has(m.tableId))
+  );
+  const comboByMemberKey = new Map<string, string>();
+  if (needsCombos) {
+    const combos = await tx.tableCombination.findMany({
+      where: { venueId, isActive: true },
+      include: { members: { select: { tableId: true } } },
+    });
+    for (const c of combos) {
+      if (c.members.length === 0) continue;
+      const memberKey = [...c.members.map((m) => m.tableId)].sort().join(",");
+      if (!comboByMemberKey.has(memberKey)) comboByMemberKey.set(memberKey, c.id);
+    }
+  }
+
+  const holdUpdates = new Map<string, string[]>();
+  for (const hold of activeHolds) {
+    const mapped = resolveTable(hold.tableId);
+    if (mapped && mapped !== hold.tableId) {
+      const list = holdUpdates.get(mapped) ?? [];
+      list.push(hold.id);
+      holdUpdates.set(mapped, list);
+    }
+  }
+
+  const plainResUpdates = new Map<string, string[]>();
+  const comboResUpdates: Array<{ id: string; tableId: string; combinationId: string }> = [];
+
+  for (const res of upcomingReservations) {
+    const mappedTableId = resolveTable(res.tableId);
+    const hasOldCombo =
+      res.combinationId !== null && res.combination?.members.some((m) => oldById.has(m.tableId));
+
+    if (hasOldCombo && res.combination) {
+      const mappedMembers = res.combination.members.map((m) => resolveTable(m.tableId));
+      if (mappedTableId && mappedMembers.every((id): id is string => id !== null)) {
+        const comboKey = [...mappedMembers].sort().join(",");
+        const mappedComboId = comboByMemberKey.get(comboKey);
+        if (!mappedComboId) {
+          for (const m of res.combination.members) {
+            const old = oldById.get(m.tableId);
+            if (old) unmatched.add(old.tableNumber?.trim() || old.name);
+          }
+        } else {
+          comboResUpdates.push({
+            id: res.id,
+            tableId: mappedTableId,
+            combinationId: mappedComboId,
+          });
+        }
+      }
+    } else if (mappedTableId && mappedTableId !== res.tableId) {
+      const list = plainResUpdates.get(mappedTableId) ?? [];
+      list.push(res.id);
+      plainResUpdates.set(mappedTableId, list);
+    }
+  }
+
+  if (unmatched.size > 0) {
+    throw new FloorPlanActivationConflictError([...unmatched].sort());
+  }
+
+  for (const [newTableId, ids] of plainResUpdates) {
+    await tx.reservation.updateMany({
+      where: { id: { in: ids }, venueId },
+      data: { tableId: newTableId },
+    });
+  }
+  for (const move of comboResUpdates) {
+    await tx.reservation.update({
+      where: { id: move.id },
+      data: { tableId: move.tableId, combinationId: move.combinationId },
+    });
+  }
+  for (const [newTableId, ids] of holdUpdates) {
+    await tx.reservationHold.updateMany({
+      where: { id: { in: ids }, venueId },
+      data: { tableId: newTableId },
+    });
+  }
+}
+
 /**
  * Turns the venue's active plan off, so the caller can turn another on. Locks the venue first: two
  * people switching at once would otherwise not see each other's change, leave both plans active and
@@ -506,14 +662,36 @@ export const floorPlanService = {
   async setActive(id: string, venueId: string): Promise<FloorPlan | null> {
     try {
       const floorPlan = await inVenueTransaction(prisma, venueId, async (tx) => {
-        await deactivatePlans(tx, venueId);
+        await tx.$executeRaw`SELECT 1 FROM venues WHERE id = ${venueId} FOR NO KEY UPDATE`;
+        const target = await tx.floorPlan.findFirst({
+          where: { id, venueId, archivedAt: null },
+          include: { tables: true },
+        });
+        if (!target) return null;
+        if (target.isActive) return target;
+
+        const activePlans = await tx.floorPlan.findMany({
+          where: { venueId, isActive: true, id: { not: id } },
+          include: { tables: true },
+        });
+        await moveUpcomingBookingsToTargetPlan(
+          tx,
+          venueId,
+          activePlans.flatMap((p) => p.tables),
+          target.tables
+        );
+
+        await tx.floorPlan.updateMany({
+          where: { venueId, isActive: true, id: { not: id } },
+          data: { isActive: false },
+        });
         return tx.floorPlan.update({
           where: { id, archivedAt: null },
           data: { isActive: true },
           include: { tables: true },
         });
       });
-      return mapPrismaFloorPlan(floorPlan);
+      return floorPlan ? mapPrismaFloorPlan(floorPlan) : null;
     } catch (err: unknown) {
       if (isPrismaNotFound(err)) return null;
       throw err;
