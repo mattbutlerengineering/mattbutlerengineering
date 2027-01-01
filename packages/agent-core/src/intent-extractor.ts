@@ -121,6 +121,7 @@ export async function extractIssueIntent(
     // The SDK is available at runtime when called from the agent service.
     // Using a variable prevents TypeScript from resolving the module at compile time.
     const sdkModuleName = "@anthropic-ai/sdk";
+    // @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
     const sdkModule: AnthropicSDKModule = await import(sdkModuleName);
     const client = new sdkModule.default();
 

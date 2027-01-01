@@ -29,6 +29,7 @@ export async function loadSourceClassifier() {
   let hooks;
   try {
     hooks = nodeModule.registerHooks({ resolve: resolveTsSibling });
+    // @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
     const { qualifiesForLowRiskFastPath, reviewersForDiff } = await import(
       `${SRC}pr-risk-classifier.ts`
     );
