@@ -11,6 +11,7 @@ import { motion } from "framer-motion";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
 import { searchText } from "../../utils/search-text";
+import { findTypeaheadMatch } from "../../utils/typeahead";
 import styles from "./Tree.module.css";
 
 /**
@@ -394,19 +395,17 @@ export const Tree = forwardRef<HTMLDivElement, TreeProps>(
               clearTimeout(typeAheadTimerRef.current);
               typeAheadRef.current += searchText(e.key);
 
-              const search = typeAheadRef.current;
-              const startIdx = search.length === 1 ? currentIndex + 1 : currentIndex;
-              const len = visibleNodes.length;
-
-              for (let offset = 0; offset < len; offset++) {
-                const idx = (startIdx + offset) % len;
-                const entry = visibleNodes[idx]!;
-                const label = searchText(entry.node.label);
-                if (label.startsWith(search) && !entry.node.disabled) {
-                  focusNode(entry.node.id);
-                  break;
+              const match = findTypeaheadMatch(
+                typeAheadRef.current,
+                currentIndex,
+                visibleNodes.length,
+                (idx, prefix) => {
+                  const { node } = visibleNodes[idx]!;
+                  return !node.disabled && searchText(node.label).startsWith(prefix);
                 }
-              }
+              );
+              const found = visibleNodes[match];
+              if (found) focusNode(found.node.id);
 
               typeAheadTimerRef.current = setTimeout(() => {
                 typeAheadRef.current = "";
