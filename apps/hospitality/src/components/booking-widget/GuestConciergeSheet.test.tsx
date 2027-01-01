@@ -32,7 +32,7 @@ describe("GuestConciergeSheet (#12949)", () => {
               partySize: 4,
               sectionId: "sec-patio",
               sectionName: "Patio",
-              label: "7:00 PM · Patio · 4",
+              label: "7:00 PM · Patio",
             },
           ],
           citations: [{ kind: "menu", title: "Dinner" }],
@@ -79,7 +79,7 @@ describe("GuestConciergeSheet (#12949)", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Dinner")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "7:00 PM · Patio · 4" }));
+    await user.click(screen.getByRole("button", { name: "7:00 PM · Patio · 4 guests" }));
     expect(onSelectSlotChip).toHaveBeenCalledWith(
       expect.objectContaining({
         date: "2026-12-25",
