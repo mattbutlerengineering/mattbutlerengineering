@@ -151,6 +151,9 @@ function tableSortKey(table: SuggestTableCandidate): string {
   return (table.tableNumber || table.name || table.id).toLowerCase();
 }
 
+/** Orders table labels the way staff count them: T2 before T10. */
+const TABLE_LABEL_COLLATOR = new Intl.Collator("en-US", { numeric: true });
+
 function compareStrings(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
@@ -454,7 +457,7 @@ export function suggestTables(input: SuggestTablesInput): TableSuggestion[] {
       Math.abs(a.wastedSeats) - Math.abs(b.wastedSeats) ||
       b.wastedSeats - a.wastedSeats ||
       (b.table.priority ?? 0) - (a.table.priority ?? 0) ||
-      compareStrings(tableSortKey(a.table), tableSortKey(b.table)) ||
+      TABLE_LABEL_COLLATOR.compare(tableSortKey(a.table), tableSortKey(b.table)) ||
       compareStrings(a.table.id, b.table.id)
   );
 

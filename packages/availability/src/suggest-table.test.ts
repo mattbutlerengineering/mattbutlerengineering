@@ -376,6 +376,16 @@ describe("suggestTables", () => {
     });
   });
 
+  describe("tie-breaking by table number", () => {
+    it("orders equal tables the way staff count them: T2 before T10", () => {
+      const tables = ["t10", "t2", "t1"].map((id) => makeTable({ id }));
+
+      const suggestions = suggestTables({ tables, partySize: 4, at: AT, limit: 3 });
+
+      expect(suggestions.map((s) => s.tableId)).toEqual(["t1", "t2", "t10"]);
+    });
+  });
+
   describe("combination occupancy and preservation", () => {
     it("excludes secondary member tables occupied by a TableCombination booking", () => {
       const tables = [
