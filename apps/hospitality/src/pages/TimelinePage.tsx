@@ -110,7 +110,7 @@ import {
 } from "./timeline-sentences.js";
 import { RehearsalTimelinePage } from "./RehearsalTimelinePage.js";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "./timeline-icons.js";
-import { useClearUndo } from "../hooks/useClearUndo.js";
+import { useTableStatusUndo } from "../hooks/useTableStatusUndo.js";
 import styles from "./TimelinePage.module.css";
 import { availabilityPath } from "../components/availability/availability-address.js";
 
@@ -586,19 +586,19 @@ function LiveTimelinePage() {
     });
   };
 
-  const offerClearUndo = useClearUndo();
+  const offerStatusUndo = useTableStatusUndo();
   const handleTableStatusChange = async (tableId: string, next: TableStatus) => {
     setTableStatusFailure(null);
     setPendingTableId(tableId);
     try {
-      const { undo } = await updateTableStatus(tableId, next);
-      if (undo) offerClearUndo(tableId, tableName(tableId) ?? t("timeline.announce.aTable"), undo);
-      announce(
-        t("timeline.announce.tableNow", {
-          table: tableName(tableId) ?? t("timeline.announce.aTable"),
-          status: tableStatusInline(next, t, fmt.locale),
-        })
-      );
+      const change = await updateTableStatus(tableId, next);
+      const name = tableName(tableId) ?? t("timeline.announce.aTable");
+      const message = t("timeline.announce.tableNow", {
+        table: name,
+        status: tableStatusInline(next, t, fmt.locale),
+      });
+      offerStatusUndo({ id: tableId, name }, message, change);
+      announce(message);
     } catch (err) {
       setTableStatusFailure({ tableId, next, error: describeApiError(err) });
     } finally {

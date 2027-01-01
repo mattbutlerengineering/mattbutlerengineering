@@ -8,7 +8,7 @@ import { CommandPalette, parseQuickCommand } from "./CommandPalette.js";
 
 const mockApi = {
   reservations: { list: vi.fn() },
-  tables: { list: vi.fn(), updateStatus: vi.fn() },
+  tables: { list: vi.fn(), changeStatus: vi.fn(), stepStatusBack: vi.fn() },
   waitlist: { list: vi.fn() },
   availability: { getConfigV2: vi.fn(), setTonight: vi.fn() },
   menus: { list: vi.fn(), getById: vi.fn(), updateItem: vi.fn() },
@@ -109,7 +109,9 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
         { id: "t4", name: "T4", tableNumber: "4", status: "DIRTY", capacity: 4 },
       ],
     });
-    mockApi.tables.updateStatus.mockResolvedValue({ id: "t4", name: "T4", status: "READY" });
+    mockApi.tables.changeStatus.mockResolvedValue({
+      table: { id: "t4", name: "T4", status: "READY" },
+    });
     mockApi.waitlist.list.mockResolvedValue([
       { id: "w1", guestName: "Grace", partySize: 3, status: "waiting", position: 1 },
     ]);
@@ -257,7 +259,7 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     const option = await screen.findByRole("option", { name: /clean T4/i });
     await user.click(option);
 
-    expect(mockApi.tables.updateStatus).toHaveBeenCalledWith("t4", "READY");
+    expect(mockApi.tables.changeStatus).toHaveBeenCalledWith("t4", "READY");
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(await screen.findByText(/Table T4 marked ready/i)).toBeInTheDocument();
   });
@@ -278,15 +280,30 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     await cleanT4(user);
 
     expect(await screen.findByText(/Table T4 marked ready/i)).toBeInTheDocument();
-    expect(mockApi.tables.updateStatus.mock.calls).toEqual([
+    expect(mockApi.tables.changeStatus.mock.calls).toEqual([
       ["t4", "READY"],
       ["t4", "AVAILABLE"],
     ]);
   });
 
+  it("offers to take the change back (ADR-099)", async () => {
+    mockApi.tables.changeStatus.mockResolvedValue({
+      table: { id: "t4", status: "AVAILABLE" },
+      stepBack: { status: "READY", forMs: 300_000 },
+    });
+    const user = userEvent.setup();
+    renderPalette();
+
+    await cleanT4(user);
+    expect(await screen.findByText(/Table T4 marked ready/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+
+    await waitFor(() => expect(mockApi.tables.stepStatusBack).toHaveBeenCalledWith("t4", "READY"));
+  });
+
   it("finishes the AVAILABLE write on a retry after it failed", async () => {
-    mockApi.tables.updateStatus
-      .mockResolvedValueOnce({ id: "t4", status: "READY" })
+    mockApi.tables.changeStatus
+      .mockResolvedValueOnce({ table: { id: "t4", status: "READY" } })
       .mockRejectedValueOnce(new Error("boom"));
     const user = userEvent.setup();
     renderPalette();
@@ -297,16 +314,16 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
 
     // The first write landed, so the retry finds the table READY.
     mockApi.tables.list.mockResolvedValue(tableT4("READY"));
-    mockApi.tables.updateStatus.mockClear();
+    mockApi.tables.changeStatus.mockClear();
     await user.clear(screen.getByRole("combobox"));
     await cleanT4(user);
 
     expect(await screen.findByText(/Table T4 marked ready/i)).toBeInTheDocument();
-    expect(mockApi.tables.updateStatus.mock.calls).toEqual([["t4", "AVAILABLE"]]);
+    expect(mockApi.tables.changeStatus.mock.calls).toEqual([["t4", "AVAILABLE"]]);
   });
 
   it("reads the tables again when the change fails (#14731)", async () => {
-    mockApi.tables.updateStatus.mockRejectedValueOnce(new Error("boom"));
+    mockApi.tables.changeStatus.mockRejectedValueOnce(new Error("boom"));
     const user = userEvent.setup();
     const { queryClient } = renderPalette();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
@@ -325,7 +342,7 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     await cleanT4(user);
 
     expect(await screen.findByText(/Table T4 marked ready/i)).toBeInTheDocument();
-    expect(mockApi.tables.updateStatus).not.toHaveBeenCalled();
+    expect(mockApi.tables.changeStatus).not.toHaveBeenCalled();
   });
 
   it("tells the host what to do when the table to clean is occupied (ADR-044)", async () => {
@@ -339,7 +356,7 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     await user.click(await screen.findByRole("option", { name: /clean T4/i }));
 
     expect(await screen.findByText(/T4 is occupied.*Mark needs bussing/i)).toBeInTheDocument();
-    expect(mockApi.tables.updateStatus).not.toHaveBeenCalled();
+    expect(mockApi.tables.changeStatus).not.toHaveBeenCalled();
   });
 
   it("matches a lettered table number case-insensitively, the same as a table name", async () => {
@@ -352,7 +369,7 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     await user.type(screen.getByRole("combobox"), "clean b1");
     await user.click(await screen.findByRole("option", { name: /clean b1/i }));
 
-    expect(mockApi.tables.updateStatus).toHaveBeenCalledWith("tb1", "READY");
+    expect(mockApi.tables.changeStatus).toHaveBeenCalledWith("tb1", "READY");
   });
 
   it("fails closed when 'clean Unknown' does not match a venue table with actionable next step", async () => {
@@ -363,7 +380,7 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     await user.click(await screen.findByRole("option", { name: /clean Patio99/i }));
 
     expect(await screen.findByText(/Check Floor plans/i)).toBeInTheDocument();
-    expect(mockApi.tables.updateStatus).not.toHaveBeenCalled();
+    expect(mockApi.tables.changeStatus).not.toHaveBeenCalled();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
@@ -438,7 +455,7 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     await user.click(await screen.findByRole("option", { name: /clean balcon/i }));
 
     await waitFor(() =>
-      expect(mockApi.tables.updateStatus).toHaveBeenCalledWith("t9", "AVAILABLE")
+      expect(mockApi.tables.changeStatus).toHaveBeenCalledWith("t9", "AVAILABLE")
     );
   });
 
@@ -644,7 +661,7 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
         expect(await screen.findByRole("button", { name: /confirm/i })).toBeInTheDocument();
       } else if (typed.includes("clean")) {
         await waitFor(() =>
-          expect(mockApi.tables.updateStatus).toHaveBeenCalledWith("t4", "READY")
+          expect(mockApi.tables.changeStatus).toHaveBeenCalledWith("t4", "READY")
         );
       } else if (typed.includes("86")) {
         await waitFor(() =>

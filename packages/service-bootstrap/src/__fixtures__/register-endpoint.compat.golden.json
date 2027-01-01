@@ -1508,12 +1508,12 @@
     "url": "/api/v1/tables/:id/status",
     "request": {
       "params": ["id"],
-      "body": ["reservationId", "status"]
+      "body": ["reservationId", "status", "stepBack"]
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "3c00885bb00314be00c4764a88a47687bbd1eacce325df3780640e4ccbebe11d",
-    "responseSha256": "4cfaf0fdf6b66510c16ce1a50d2306c973585ded5800b5c995a1ea2a352ed978"
+    "requestSha256": "b310303bda53553ab0d0a68f5347957b828cab05c7e9b63675a3eebd798898f6",
+    "responseSha256": "2e7ac00b6db4b92eb68f1a1f7b98fa990f8d1b299145b2b965f913377a6cf118"
   },
   "tableEndpoints.delete": {
     "method": "DELETE",

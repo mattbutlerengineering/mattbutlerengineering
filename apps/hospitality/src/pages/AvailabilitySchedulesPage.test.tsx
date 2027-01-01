@@ -6,6 +6,7 @@ import type { AvailabilityConfigV2State } from "@mbe/types";
 import { formatLocalTime } from "../utils/format.js";
 
 const saveMutate = vi.fn();
+const offerUndo = vi.hoisted(() => vi.fn());
 const previewMutate = vi.fn();
 const useConfigV2 = vi.fn();
 const scopeVenue = vi.hoisted(() => ({ id: "venue-1" }));
@@ -16,6 +17,8 @@ vi.mock("../hooks/useAvailabilityV2.js", () => ({
   useSaveAvailabilityConfigV2: () => ({ mutateAsync: saveMutate, isPending: saving.now }),
   usePreviewAvailabilityV2: () => ({ mutateAsync: previewMutate, isPending: false }),
 }));
+
+vi.mock("../hooks/useAvailabilityUndo.js", () => ({ useAvailabilityUndo: () => offerUndo }));
 
 vi.mock("../hooks/useAvailabilityScope.js", () => ({
   useAvailabilityScope: () => ({
@@ -161,6 +164,26 @@ describe("AvailabilitySchedulesPage", () => {
     renderPage();
     expect(screen.getByText("In use by 1 date exception")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+  });
+
+  it("offers to undo the delete of an alternate schedule (ADR-099)", async () => {
+    useConfigV2.mockReturnValue({
+      data: { ...BASE_V2, config: { ...BASE_V2.config, dateExceptions: [] } },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    const saved = { version: 8, changeId: "ch-1" };
+    saveMutate.mockResolvedValueOnce(saved);
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() =>
+      expect(offerUndo).toHaveBeenCalledWith({
+        venueId: scopeVenue.id,
+        title: expect.any(String),
+        saved,
+      })
+    );
   });
 
   it("switches to Compare services view across schedules", () => {

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { goAhead } from "../../test/answer-question.js";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Table, TableCombination } from "@mbe/types";
 import { TableCombinationsPanel } from "./TableCombinationsPanel.js";
@@ -133,6 +134,7 @@ describe("TableCombinationsPanel", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: /delete/i }));
+    goAhead("Delete");
     await waitFor(() => {
       expect(mockDelete).toHaveBeenCalledWith("v1", "comb-1");
     });
@@ -151,6 +153,7 @@ describe("TableCombinationsPanel", () => {
     await screen.findByText("T1 + T2");
 
     fireEvent.click(screen.getByRole("button", { name: new RegExp(action, "i") }));
+    if (action === "delete") goAhead(/delete/i);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(detail);
   });

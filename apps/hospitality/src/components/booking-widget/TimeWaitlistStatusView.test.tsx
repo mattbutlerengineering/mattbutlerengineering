@@ -8,6 +8,8 @@ import { TimeWaitlistStatusView } from "./TimeWaitlistStatusView.js";
 
 vi.mock("@mattbutlerengineering/rialto", async () => ({
   Button: (await vi.importActual<typeof RialtoModule>("@mattbutlerengineering/rialto")).Button,
+  ConfirmDialog: (await vi.importActual<typeof RialtoModule>("@mattbutlerengineering/rialto"))
+    .ConfirmDialog,
   Alert: ({ children, title }: any) => (
     <div data-testid="alert">
       {title}

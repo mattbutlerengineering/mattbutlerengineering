@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   floorPlanSections: vi.fn(),
   tables: vi.fn(),
   updateTableStatus: vi.fn(),
+  stepTableStatusBack: vi.fn(),
   waitlist: vi.fn(),
   reservations: vi.fn(),
   serviceDate: { current: null as string | null },
@@ -74,6 +75,7 @@ vi.mock("../hooks/useTableCombinations.js", () => ({
 vi.mock("../hooks/useTables.js", () => ({
   useTables: h.tables,
   useUpdateTableStatus: () => ({ mutateAsync: h.updateTableStatus, isPending: false }),
+  useStepTableStatusBack: () => ({ mutateAsync: h.stepTableStatusBack }),
 }));
 vi.mock("../hooks/useWaitlist.js", () => ({
   useWaitlist: h.waitlist,
@@ -1277,6 +1279,21 @@ describe("HostStandPage", () => {
         status: "OCCUPIED",
         reservationId: "r1",
       });
+    });
+
+    it("offers to take any other change back (ADR-099)", async () => {
+      h.updateTableStatus.mockResolvedValue({
+        table: { ...table, status: "READY" },
+        stepBack: { status: "DIRTY", forMs: 300_000 },
+      });
+      h.tables.mockReturnValue(ok([{ ...table, status: "DIRTY" as const }]));
+      renderPage();
+      await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
+      await userEvent.click(screen.getByRole("button", { name: /mark ready/i }));
+
+      expect(h.toast).toHaveBeenCalledOnce();
+      await act(async () => h.toast.mock.calls[0]![0].action.onClick());
+      expect(h.stepTableStatusBack).toHaveBeenCalledWith({ tableId: "t1", status: "DIRTY" });
     });
 
     describe("seating the guest it shows (#14365)", () => {

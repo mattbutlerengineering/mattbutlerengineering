@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { goAhead } from "../../test/answer-question.js";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BookingWidget } from "./BookingWidget.js";
 import { ApiClientError } from "@mbe/api-client";
@@ -62,6 +63,22 @@ type MockTextAreaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement> & {
 };
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  ConfirmDialog: ({
+    open,
+    title,
+    confirmLabel,
+    onConfirm,
+  }: {
+    open: boolean;
+    title: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+  }) =>
+    open ? (
+      <div role="alertdialog" aria-label={title}>
+        <button onClick={onConfirm}>{confirmLabel}</button>
+      </div>
+    ) : null,
   PaperLoader: (props: { "aria-label": string }) => (
     <div role="img" aria-label={props["aria-label"]} />
   ),
@@ -1753,6 +1770,7 @@ describe("BookingWidget", () => {
 
       // Failing to leave surfaces an error alert instead of swallowing the rejection
       fireEvent.click(screen.getByRole("button", { name: "Leave waitlist" }));
+      goAhead("Leave waitlist");
       const alert = await screen.findByTestId("alert");
       expect(alert).toHaveTextContent(/Could not leave waitlist/i);
 

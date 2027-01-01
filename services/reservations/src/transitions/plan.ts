@@ -136,11 +136,11 @@ function reservationEvent(
 /** All a reminder needs to know about a reservation. */
 type ReminderSubject = Pick<Reservation, "id" | "venueId" | "startTime">;
 
-function cancelReminders(reservationId: string, forMove = false): JobOp[] {
+function cancelReminders(reservationId: string, moveVenueId?: string): JobOp[] {
   return REMINDERS.map(({ jobType }) => ({
     op: "cancel" as const,
     jobId: reminderJobId(jobType, reservationId),
-    ...(forMove ? { forMove: true as const } : {}),
+    ...(moveVenueId ? { moveVenueId } : {}),
   }));
 }
 
@@ -178,7 +178,7 @@ function reminderOps(
       const op = { op: mode, jobType, jobId, delayMs, payload };
       return [rerun && mode === "schedule" ? { ...op, op: mode, rerun: true } : op];
     }
-    return mode === "replace-if-present" ? [{ op: "cancel", jobId, forMove: true }] : [];
+    return mode === "replace-if-present" ? [{ op: "cancel", jobId, moveVenueId: venueId }] : [];
   });
 }
 
@@ -269,9 +269,11 @@ function planForFact(fact: TransitionFact, now: Date): PlannedEffect[] {
 
     case "guest-modified":
       return [
-        ...(fact.timeChanged
+        ...(fact.timeChanged && fact.after.venueId
           ? [
-              ...cancelReminders(fact.after.id, true).map((op) => background(job(op), "log")),
+              ...cancelReminders(fact.after.id, fact.after.venueId).map((op) =>
+                background(job(op), "log")
+              ),
               // The modified email below carries the new details: no second confirmation.
               ...reminderOps(fact.after, now, "schedule", true).map((op) =>
                 background(job(op), "log")

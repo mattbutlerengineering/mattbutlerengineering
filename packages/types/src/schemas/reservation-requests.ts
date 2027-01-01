@@ -564,6 +564,10 @@ export const UpdateTableStatusBodySchema = z
   .object({
     status: TableStatusSchema.describe("New table status"),
     reservationId: z.string().min(1).optional(),
+    stepBack: z
+      .boolean()
+      .describe("Take the latest change back: status is the one it was before")
+      .optional(),
   })
   .describe("Table status update payload");
 

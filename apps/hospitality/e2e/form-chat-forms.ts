@@ -187,7 +187,7 @@ export const FORMS: FormUnderTest[] = [
     open: openCloseDialog,
     firstField: (form) => form.getByTestId("close-fields"),
     actions: (form) => [
-      form.getByRole("button", { name: "Cancel" }),
+      form.getByRole("button", { name: "Don't close" }),
       form.getByTestId("close-primary"),
     ],
     save: (form) => form.getByTestId("close-primary"),

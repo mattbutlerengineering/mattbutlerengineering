@@ -52,6 +52,8 @@ vi.mock("../hooks/useIsAdmin.js", () => ({ useIsAdmin: () => false }));
 vi.mock("../hooks/useTables.js", () => ({
   TABLES_QUERY_KEY: "tables",
   useTables: () => ({ data: undefined }),
+  useUpdateTableStatus: () => ({ mutateAsync: vi.fn() }),
+  useStepTableStatusBack: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock("../hooks/useRefreshingChatStream.js", () => ({
   useRefreshingChatStream: () => vi.fn(),

@@ -9,7 +9,7 @@
 import { z } from "zod";
 import { defineEndpoint, problem } from "./define.js";
 import { paginatedResponseSchema } from "../schemas/common.js";
-import { TableSchema } from "../schemas/floor-plan.js";
+import { TableSchema, TableStatusSchema } from "../schemas/floor-plan.js";
 import {
   CreateTableBodySchema,
   ListTablesQuerySchema,
@@ -88,6 +88,8 @@ export const tableEndpoints = {
           // Clearing the table is about to complete its party's booking. For this long,
           // setting it OCCUPIED for that booking takes the clear back (#14683).
           undo: z.object({ reservationId: z.string(), forMs: z.number().int() }).optional(),
+          // For this long, sending this status with `stepBack` takes the change back (ADR-099).
+          stepBack: z.object({ status: TableStatusSchema, forMs: z.number().int() }).optional(),
         }),
       },
       400: problem("Invalid status value"),

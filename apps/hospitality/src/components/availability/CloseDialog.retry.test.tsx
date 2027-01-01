@@ -491,7 +491,7 @@ describe("CloseDialog: a retried or interrupted close (#7975)", () => {
       fireEvent.click(within(dialog).getByTestId("close-primary"));
       await within(dialog).findByText("Couldn't close");
 
-      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Don't close" }));
 
       expect(screen.getByRole("alertdialog", { name: "Leave this closure?" })).toBeTruthy();
       expect(onClose).not.toHaveBeenCalled();
@@ -620,7 +620,7 @@ describe("CloseDialog: a retried or interrupted close (#7975)", () => {
       setImpact(NO_BOOKINGS);
       const { onClose, dialog } = await startSave(false);
       await waitFor(() =>
-        expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled()
+        expect(within(dialog).getByRole("button", { name: "Don't close" })).toBeDisabled()
       );
 
       fireEvent.keyDown(document, { key: "Escape" });
@@ -633,7 +633,7 @@ describe("CloseDialog: a retried or interrupted close (#7975)", () => {
       setImpact(NO_BOOKINGS);
       const { onClose, dialog } = await startSave(false);
       await waitFor(() =>
-        expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled()
+        expect(within(dialog).getByRole("button", { name: "Don't close" })).toBeDisabled()
       );
 
       fireEvent.click(dialog.parentElement!);

@@ -77,6 +77,10 @@ test("guest connects, copies and revokes an AI assistant link", async ({ browser
   await expect(card.getByLabel("Access token")).toHaveCount(0);
 
   await card.getByRole("button", { name: "Revoke Claude Desktop" }).click();
+  await page
+    .getByRole("alertdialog", { name: "Revoke Claude Desktop?" })
+    .getByRole("button", { name: "Revoke" })
+    .click();
   await expect(card.getByText("Revoked Claude Desktop.")).toBeVisible();
   await expect(card.getByRole("button", { name: "Revoke Claude Desktop" })).toHaveCount(0);
   expect(calls).toContain("POST");

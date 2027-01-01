@@ -33,6 +33,7 @@ import { useFormOffer } from "../form-chat/useFormOffer.js";
 import { createWalkInChatAdapter } from "./walk-in-chat-adapter.js";
 import { TableSuggestionList } from "../seating/TableSuggestionList.js";
 import { toSuggestBookings } from "../seating/suggestion-reason.js";
+import { useUnsavedChanges } from "../../hooks/useUnsavedChanges.js";
 import styles from "./WalkInDialog.module.css";
 
 interface WalkInDialogProps {
@@ -311,6 +312,16 @@ export function WalkInDialog({
     }
   };
 
+  const hasUnsavedChanges = useUnsavedChanges({
+    guestName,
+    // Only a pick counts: the dialog chooses a table by itself.
+    table: chosen.byHost ? chosen.id : undefined,
+    partySize,
+    otherPartySize,
+    occasion,
+    seatingPreference,
+  });
+
   return (
     <Dialog
       open
@@ -319,6 +330,7 @@ export function WalkInDialog({
       // before a slow block renders, or out of the palette.
       returnFocus={false}
       onClose={dismiss}
+      hasUnsavedChanges={hasUnsavedChanges && !isLoading}
       title={t("timeline.walkInDialog.title")}
       footer={
         <>

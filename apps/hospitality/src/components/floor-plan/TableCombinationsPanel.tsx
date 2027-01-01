@@ -10,6 +10,7 @@ import {
 } from "../../hooks/useTableCombinations.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { ConfirmButton } from "../ConfirmButton.js";
 import styles from "./TableCombinationsPanel.module.css";
 
 export interface TableCombinationsPanelProps {
@@ -185,18 +186,24 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
                       : "floorPlan.combinations.enable"
                   )}
                 </Button>
-                <Button
+                <ConfirmButton
                   size="sm"
                   variant="ghost"
                   disabled={deleteMutation.isPending}
-                  onClick={() =>
+                  ask={{
+                    title: t("floorPlan.combinations.deleteAsk.title", { name: combo.name }),
+                    description: t("floorPlan.combinations.deleteAsk.description"),
+                    confirmLabel: t("floorPlan.combinations.deleteAsk.confirm"),
+                    keepLabel: t("floorPlan.combinations.deleteAsk.keep"),
+                  }}
+                  onConfirm={() =>
                     void runRowAction(() =>
                       deleteMutation.mutateAsync({ venueId, combinationId: combo.id })
                     )
                   }
                 >
                   {t("floorPlan.combinations.delete")}
-                </Button>
+                </ConfirmButton>
               </Stack>
             </li>
           ))}

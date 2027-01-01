@@ -22,6 +22,10 @@ test.describe("Regulars Club (#9626)", () => {
     await expect(panel.getByText("Cara Nguyen")).toBeVisible();
 
     await panel.getByRole("button", { name: "Revoke Cara Nguyen" }).click();
+    await mockedPage
+      .getByRole("alertdialog", { name: "Remove Cara Nguyen from the club?" })
+      .getByRole("button", { name: "Revoke" })
+      .click();
     await expect(panel.getByText("Revoked")).toBeVisible();
     await expect(panel.getByRole("button", { name: "Revoke Cara Nguyen" })).toHaveCount(0);
   });

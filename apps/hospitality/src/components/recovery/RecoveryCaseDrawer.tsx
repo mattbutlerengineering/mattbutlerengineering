@@ -30,6 +30,7 @@ import {
   visitLine,
   waitlistWord,
 } from "./evidence-words.js";
+import { ConfirmButton } from "../ConfirmButton.js";
 import styles from "./RecoveryCaseDrawer.module.css";
 
 export interface RecoveryCaseDrawerProps {
@@ -288,6 +289,7 @@ function CaseDrawerBody({
   };
 
   const previewing = reply !== null;
+  const suggestedReply = recoveryCase.resolutionNote ?? buildDraftReply(recoveryCase, t);
   // The server refuses every change to a closed case, so it is there to read.
   const closed = recoveryCase.status === "RESOLVED" || recoveryCase.status === "DISMISSED";
 
@@ -313,25 +315,37 @@ function CaseDrawerBody({
     </Stack>
   ) : closed ? undefined : (
     <Stack direction="row" gap="sm" justify="end" className={styles.footer}>
-      <Button
+      <ConfirmButton
         variant="ghost"
         aria-disabled={pending}
-        onClick={() => void apply({ status: "DISMISSED" }, true)}
+        ask={{
+          title: t("recovery.drawer.dismissAsk.title"),
+          description: t("recovery.drawer.dismissAsk.description"),
+          confirmLabel: t("recovery.drawer.dismissAsk.confirm"),
+          keepLabel: t("recovery.drawer.dismissAsk.keep"),
+        }}
+        onConfirm={() => void apply({ status: "DISMISSED" }, true)}
       >
         {t("recovery.drawer.dismiss")}
-      </Button>
-      <Button
+      </ConfirmButton>
+      <ConfirmButton
         variant="secondary"
         aria-disabled={pending}
-        onClick={() => void apply({ status: "RESOLVED" }, true)}
+        ask={{
+          title: t("recovery.drawer.resolveAsk.title"),
+          description: t("recovery.drawer.resolveAsk.description"),
+          confirmLabel: t("recovery.drawer.resolveAsk.confirm"),
+          keepLabel: t("recovery.drawer.resolveAsk.keep"),
+        }}
+        onConfirm={() => void apply({ status: "RESOLVED" }, true)}
       >
         {t("recovery.drawer.resolve")}
-      </Button>
+      </ConfirmButton>
       <Button
         variant="primary"
         aria-disabled={pending}
         onClick={() => {
-          if (!pending) setReply(recoveryCase.resolutionNote ?? buildDraftReply(recoveryCase, t));
+          if (!pending) setReply(suggestedReply);
         }}
       >
         {t("recovery.drawer.draftReply")}
@@ -345,6 +359,7 @@ function CaseDrawerBody({
       onClose={() => {
         if (!pending) onClose();
       }}
+      hasUnsavedChanges={previewing && reply !== suggestedReply && !pending}
       title={t("recovery.drawer.title")}
       side="right"
       footer={footer}

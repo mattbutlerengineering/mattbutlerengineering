@@ -20,6 +20,7 @@ import { useApiClient } from "../hooks/useApiClient.js";
 import { fetchRows } from "../hooks/fetch-all-pages.js";
 import { computeStatsFromReservations } from "../hooks/useDashboardStatsQuery.js";
 import { RESERVATIONS_QUERY_KEY } from "../hooks/useReservations.js";
+import { useTableStatusUndo } from "../hooks/useTableStatusUndo.js";
 import { TABLES_QUERY_KEY } from "../hooks/useTables.js";
 import { currentServiceDate } from "../utils/current-service-date.js";
 import { describeApiError } from "../lib/describe-api-error.js";
@@ -143,6 +144,7 @@ export function CommandPalette({
   const api = useApiClient();
   const { selectedVenue } = useVenue();
   const { toast } = useToast();
+  const offerStatusUndo = useTableStatusUndo();
 
   const [query, setQuery] = useState("");
   const [activeCard, setActiveCard] = useState<ActiveCard>(null);
@@ -254,14 +256,14 @@ export function CommandPalette({
           return;
         }
         if (matched.table.status === "DIRTY") {
-          await api.tables.updateStatus(matched.table.id, "READY");
+          await api.tables.changeStatus(matched.table.id, "READY");
         }
-        await api.tables.updateStatus(matched.table.id, "AVAILABLE");
+        const change = await api.tables.changeStatus(matched.table.id, "AVAILABLE");
         void queryClient.invalidateQueries();
-        toast({
-          title: t("commandPalette.tableCleanedStatus", { table: tableLabel }),
-          variant: "success",
-        });
+        const title = t("commandPalette.tableCleanedStatus", { table: tableLabel });
+        if (!offerStatusUndo({ id: matched.table.id, name: tableLabel }, title, change)) {
+          toast({ title, variant: "success" });
+        }
       } catch (err) {
         // Another host moved the table on, or only the first of the two writes landed.
         void queryClient.invalidateQueries({ queryKey: [TABLES_QUERY_KEY] });
@@ -269,7 +271,7 @@ export function CommandPalette({
         toast({ title: describeApiError(err, t).detail, variant: "error" });
       }
     },
-    [api, queryClient, selectedVenue, t, toast]
+    [api, offerStatusUndo, queryClient, selectedVenue, t, toast]
   );
 
   const runEightySix = useCallback(

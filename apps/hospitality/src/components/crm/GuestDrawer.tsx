@@ -297,6 +297,17 @@ export function GuestDrawer({
   // eslint-disable-next-line mbe-local/no-early-return-before-open-prop
   if (!guest) return null;
 
+  const opened = seed ?? guest;
+  // What a save would send. Values the chat filled in count too.
+  const hasUnsavedChanges = [
+    patchValue(fields.name, opened.name),
+    patchValue(fields.email, opened.email),
+    patchValue(fields.phone, opened.phone),
+    patchValue(fields.notes, opened.notes),
+    patchList(tagsWithTyped(extras), opened.tags),
+    patchList(extras.dietaryRestrictions, opened.dietaryRestrictions),
+  ].some((value) => value !== undefined);
+
   // The assistant can save any restriction: one outside the standard list must be removable too.
   const dietaryOptions = [
     ...new Set<string>([
@@ -321,6 +332,7 @@ export function GuestDrawer({
       onClose={() => {
         if (!isPending) onClose();
       }}
+      hasUnsavedChanges={isEditing && hasUnsavedChanges && !isPending}
       title={isEditing ? t("crm.drawer.editTitle", { name: guest.name }) : guest.name}
       side="right"
       size={chatOpen ? "wide" : "default"}

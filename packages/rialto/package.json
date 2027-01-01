@@ -815,7 +815,7 @@
         "dist/lib/components/Dialog/index.js",
         "dist/lib/chunks/Dialog-*.js"
       ],
-      "limit": "1.9 kB"
+      "limit": "2.1 kB"
     },
     {
       "name": "Select (subpath)",

@@ -46,6 +46,7 @@ import {
 } from "./edit-slot-options.js";
 import { useEditDates } from "./useEditDates.js";
 import { useEditSlots } from "./useEditSlots.js";
+import { useUnsavedChanges } from "../../hooks/useUnsavedChanges.js";
 import styles from "./EditReservationDrawer.module.css";
 
 interface EditReservationDrawerProps {
@@ -328,10 +329,18 @@ export function EditReservationDrawer({
     if (!isLoading) onClose();
   };
 
+  const hasUnsavedChanges = useUnsavedChanges({
+    ...watch(),
+    tableId,
+    occasion,
+    seatingPreference,
+  });
+
   return (
     <Drawer
       open={true}
       onClose={dismiss}
+      hasUnsavedChanges={hasUnsavedChanges && !isLoading}
       title={t("timeline.edit.title")}
       size={chat.open ? "wide" : "default"}
     >

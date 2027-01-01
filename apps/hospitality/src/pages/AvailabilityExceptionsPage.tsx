@@ -93,6 +93,7 @@ import { ruleDates } from "../components/availability/rule-subjects.js";
 import { describeV2Refusal, parseV2Conflict } from "../components/availability/v2/conflict-v2.js";
 import { editedSource } from "../components/availability/v2/edited-source.js";
 import { getAlternateSchedules } from "../components/availability/v2/schedule-v2.js";
+import { useUnsavedChanges } from "../hooks/useUnsavedChanges.js";
 import styles from "./AvailabilityV2Pages.module.css";
 
 interface ExceptionRequest extends HolidaySheetRequest {
@@ -648,6 +649,9 @@ export function AvailabilityExceptionsPage() {
     }
   };
 
+  // Closing a set of holidays opens the next one as this one saves, so each request is its own form.
+  const hasUnsavedChanges = useUnsavedChanges(draft, draft && (holidayRequest ?? "own"));
+
   if (!scope.venueId) {
     return (
       <div>
@@ -883,6 +887,7 @@ export function AvailabilityExceptionsPage() {
           <Drawer
             open
             onClose={closeDrawer}
+            hasUnsavedChanges={hasUnsavedChanges && !savingNow}
             title={t("availabilityV2.exceptions.add")}
             footer={
               <div className={styles.drawerFooter}>
