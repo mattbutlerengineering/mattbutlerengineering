@@ -152,7 +152,9 @@ describe("ClaudeCliAdapter", () => {
       if (!bash) return false;
       const pattern = bash[1]!;
       const prefix = pattern.replace(/(\s\*|:\*)$/, "");
-      return pattern === command || (prefix !== pattern && command.startsWith(prefix));
+      if (pattern === command) return true;
+      // The prefix ends at a word: `Bash(pnpm test:*)` does not permit `pnpm test:unit`.
+      return prefix !== pattern && (command === prefix || command.startsWith(`${prefix} `));
     }
 
     it("as root: acceptEdits + --allowedTools, never bypassPermissions", async () => {
@@ -220,6 +222,17 @@ describe("ClaudeCliAdapter", () => {
           `${id} declares it needs \`${command}\`, which ROOT_ALLOWED_TOOLS does not permit`
         ).toBe(true);
       }
+    });
+
+    it("reads an allowlist entry's wildcard as the CLI does, to the word", () => {
+      // The CLI denies `pnpm test:unit` under `Bash(pnpm test:*)`; a matcher without the
+      // boundary would call that allowed and let the check above miss its own class.
+      expect(allows("Bash(pnpm test:*)", "pnpm test")).toBe(true);
+      expect(allows("Bash(pnpm install:*)", "pnpm install")).toBe(true);
+      expect(allows("Bash(pnpm view *)", "pnpm view")).toBe(true);
+      expect(allows("Bash(pnpm test:*)", "pnpm test:unit")).toBe(false);
+      expect(allows("Bash(pnpm view *)", "pnpm viewer")).toBe(false);
+      expect(allows("Read", "pnpm install")).toBe(false);
     });
 
     it("as non-root: keeps bypassPermissions and passes no --allowedTools", async () => {
