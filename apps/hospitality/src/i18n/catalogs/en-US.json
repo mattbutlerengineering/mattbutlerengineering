@@ -1143,7 +1143,9 @@
     "undo": "Undo",
     "undone": "The party is back at {{table}}",
     "undoFailed": "{{table}} could not be put back",
-    "undoFailedDetail": "Its booking may already be completed, or the table is in use again."
+    "undoFailedDetail": "Its booking may already be completed, or the table is in use again.",
+    "steppedBack": "{{table}} is back to how it was",
+    "stepBackFailedDetail": "It was changed since, or too much time has passed."
   },
   "timeline": {
     "page": {

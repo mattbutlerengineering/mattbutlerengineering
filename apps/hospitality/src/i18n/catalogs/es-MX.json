@@ -1173,7 +1173,9 @@
     "undo": "Deshacer",
     "undone": "{{table}}: el grupo está de vuelta en la mesa",
     "undoFailed": "{{table}}: no se pudo deshacer",
-    "undoFailedDetail": "Es posible que la reservación ya se haya completado o que la mesa esté en uso de nuevo."
+    "undoFailedDetail": "Es posible que la reservación ya se haya completado o que la mesa esté en uso de nuevo.",
+    "steppedBack": "{{table}}: se deshizo el cambio",
+    "stepBackFailedDetail": "Ya se cambió de nuevo o pasó demasiado tiempo."
   },
   "timeline": {
     "page": {

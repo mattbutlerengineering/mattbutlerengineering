@@ -1173,7 +1173,9 @@
     "undo": "Annuler",
     "undone": "{{table}} : le groupe est de retour à la table",
     "undoFailed": "{{table}} : impossible d’annuler",
-    "undoFailedDetail": "La réservation est peut-être déjà terminée, ou la table est de nouveau occupée."
+    "undoFailedDetail": "La réservation est peut-être déjà terminée, ou la table est de nouveau occupée.",
+    "steppedBack": "{{table}} : changement annulé",
+    "stepBackFailedDetail": "Elle a été modifiée depuis, ou trop de temps s’est écoulé."
   },
   "timeline": {
     "page": {

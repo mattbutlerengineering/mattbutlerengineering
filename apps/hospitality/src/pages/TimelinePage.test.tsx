@@ -390,8 +390,10 @@ vi.mock("../components/timeline/WalkInDialog", async () => {
 });
 
 const mockToast = vi.hoisted(() => vi.fn());
-const offerClearUndo = vi.hoisted(() => vi.fn());
-vi.mock("../hooks/useClearUndo.js", () => ({ useClearUndo: () => offerClearUndo }));
+const offerStatusUndo = vi.hoisted(() => vi.fn());
+vi.mock("../hooks/useTableStatusUndo.js", () => ({
+  useTableStatusUndo: () => offerStatusUndo,
+}));
 vi.mock("@mattbutlerengineering/rialto", async () => {
   const { useLayoutEffect, useRef } = await vi.importActual<typeof React>("react");
   return {
@@ -1942,16 +1944,20 @@ describe("TimelinePage", () => {
       });
     });
 
-    it("offers to undo a clear that ends the party's visit (#14683)", async () => {
-      const undo = { reservationId: "r1", forMs: 300_000 };
-      const updateTableStatus = vi.fn().mockResolvedValue({ table: makeTable(), undo });
+    it("offers to take the change back (#14683, ADR-099)", async () => {
+      const change = { table: makeTable(), stepBack: { status: "AVAILABLE", forMs: 300_000 } };
+      const updateTableStatus = vi.fn().mockResolvedValue(change);
       vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ updateTableStatus }));
 
       renderPage();
       fireEvent.click(await screen.findByTestId("table-status-t1"));
 
       await waitFor(() =>
-        expect(offerClearUndo).toHaveBeenCalledExactlyOnceWith("t1", expect.any(String), undo)
+        expect(offerStatusUndo).toHaveBeenCalledExactlyOnceWith(
+          { id: "t1", name: expect.any(String) },
+          expect.any(String),
+          change
+        )
       );
     });
 
