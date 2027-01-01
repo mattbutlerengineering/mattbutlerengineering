@@ -316,13 +316,13 @@ const makeAlice = (overrides: Partial<Guest> = {}): Guest => ({
   ...overrides,
 });
 
-/** Scopes card queries to waitlist entry rows, excluding the add-to-waitlist form's own Card. */
 /** Presses a row's Remove button, then confirms in the dialog that names the party. */
 function removeParty(index = 0) {
   fireEvent.click(screen.getAllByRole("button", { name: "Remove" })[index]!);
   fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove" }));
 }
 
+/** Scopes card queries to waitlist entry rows, excluding the add-to-waitlist form's own Card. */
 function getRowCards(container: HTMLElement) {
   const cardsList = container.querySelector(".cards");
   if (!cardsList) return [];

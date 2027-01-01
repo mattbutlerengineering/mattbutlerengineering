@@ -21,6 +21,13 @@
   }
 }
 
+/* A transform makes the card the containing block of a fixed overlay, which would squeeze an open
+   dialog into the card. No transition either: the lift has to be gone before the dialog paints. */
+.card:has([data-rialto-dialog-overlay]) {
+  transform: none;
+  transition: none;
+}
+
 /* ── Identity edge ───────────────────────────────
    A 4px inline-start strip painted by the nearest [data-identity] scope (the card's own `identity`
    prop, else the page's). A pseudo-element, not a border or inset shadow: it is absolutely
