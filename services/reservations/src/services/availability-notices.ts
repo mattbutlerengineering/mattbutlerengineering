@@ -113,7 +113,9 @@ export function openHoursV2(
 ): readonly OpenWindow[] | undefined {
   const day = resolveDayV2(snapshot, serviceDate);
   if (isShutAllDay(day, unconfigured)) return [];
-  return unconfigured ? undefined : openWindowsOf(day.services, day.closures);
+  return unconfigured
+    ? undefined
+    : openWindowsOf(day.services, day.closures, { splitBetweenServices: true });
 }
 
 /**

@@ -33,11 +33,13 @@ const without = (
 
 /**
  * When the venue is open on a day: its services, less what is closed. The time between two
- * services counts as open, as in the weekly hours, unless closing a service made it.
+ * services counts as open, unless closing a service made it. With `splitBetweenServices` it is
+ * closed, as in the `periods` of the public weekly hours.
  */
 export function openWindowsOf(
   services: readonly ServiceHours[],
-  closures: readonly DayClosure[]
+  closures: readonly DayClosure[],
+  { splitBetweenServices = false }: { readonly splitBetweenServices?: boolean } = {}
 ): readonly OpenWindow[] {
   const running = services.map((service) => {
     const span = { from: service.opensAt, to: service.closesAt };
@@ -61,7 +63,9 @@ export function openWindowsOf(
     .reduce<readonly OpenWindow[]>((windows, next) => {
       const last = windows.at(-1);
       const gap = last && { from: last.to, to: next.from };
-      if (!last || !gap || (gap.from < gap.to && serviceClosures.some((c) => overlaps(c, gap)))) {
+      const shut = (g: OpenWindow) =>
+        splitBetweenServices || serviceClosures.some((c) => overlaps(c, g));
+      if (!last || !gap || (gap.from < gap.to && shut(gap))) {
         return [...windows, next];
       }
       return [...windows.slice(0, -1), { from: last.from, to: Math.max(last.to, next.to) }];
