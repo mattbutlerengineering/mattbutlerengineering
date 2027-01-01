@@ -5,7 +5,7 @@
 
 .header {
   padding: var(--rialto-space-lg) var(--rialto-space-xl);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -46,7 +46,7 @@
   letter-spacing: var(--rialto-tracking-tight);
   margin-block-end: var(--rialto-space-lg);
   padding-block-end: var(--rialto-space-xs);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
 }
 
 .subsection {

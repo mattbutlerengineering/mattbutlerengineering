@@ -17,9 +17,9 @@
   height: 1px;
   background: linear-gradient(
     90deg,
-    var(--rialto-border) 0%,
+    var(--rialto-border-subtle) 0%,
     var(--rialto-border-strong) 50%,
-    var(--rialto-border) 100%
+    var(--rialto-border-subtle) 100%
   );
 }
 
@@ -45,9 +45,9 @@
   width: 1px;
   background: linear-gradient(
     180deg,
-    var(--rialto-border) 0%,
+    var(--rialto-border-subtle) 0%,
     var(--rialto-border-strong) 50%,
-    var(--rialto-border) 100%
+    var(--rialto-border-subtle) 100%
   );
 }
 

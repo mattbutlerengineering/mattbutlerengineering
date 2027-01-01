@@ -25,7 +25,7 @@
 
 .block {
   padding-inline-start: var(--rialto-space-md);
-  border-inline-start: 2px solid var(--rialto-border);
+  border-inline-start: 2px solid var(--rialto-border-subtle);
 }
 
 .legend {

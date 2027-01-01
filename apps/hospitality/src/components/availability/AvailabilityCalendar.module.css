@@ -33,7 +33,7 @@
   gap: var(--rialto-space-xs);
   min-height: 5.5rem;
   padding: var(--rialto-space-sm);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface-elevated);
   color: var(--rialto-text-primary);

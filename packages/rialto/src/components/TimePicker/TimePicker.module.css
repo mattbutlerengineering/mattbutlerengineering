@@ -64,6 +64,7 @@
 /* ── Check mark for the selected option ──────── */
 .check {
   flex-shrink: 0;
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- a check mark, not text */
   color: var(--rialto-accent);
   opacity: 0;
 }

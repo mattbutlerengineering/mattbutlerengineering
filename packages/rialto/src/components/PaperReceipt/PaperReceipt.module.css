@@ -14,7 +14,7 @@
 .slot {
   block-size: var(--rialto-space-xs);
   border-radius: var(--rialto-space-xs);
-  background: var(--rialto-border);
+  background: var(--rialto-border-subtle);
 }
 
 .feed {

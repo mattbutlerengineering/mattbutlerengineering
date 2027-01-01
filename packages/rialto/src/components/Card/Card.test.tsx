@@ -63,6 +63,23 @@ describe("Card", () => {
     });
   });
 
+  describe("movement on hover (ADR-097)", () => {
+    const css = readFileSync(join(__dirname, "Card.module.css"), "utf8");
+
+    it("is styled only for a card marked interactive", () => {
+      const hovered = [...css.matchAll(/^\s*([^\s{}][^{}]*:hover)\s*\{/gm)].map(([, s]) => s);
+      expect(new Set(hovered)).toEqual(new Set([".interactive:hover"]));
+    });
+
+    it("is off unless the card is clickable or tilts", () => {
+      const classOf = (card: React.ReactElement) =>
+        render(card).container.firstElementChild?.className ?? "";
+      expect(classOf(<Card>Still</Card>)).not.toContain("interactive");
+      expect(classOf(<Card interactive>Clickable</Card>)).toContain("interactive");
+      expect(classOf(<Card tilt>Tilts</Card>)).toContain("interactive");
+    });
+  });
+
   describe("tilt prop", () => {
     it("does not set data-tilt when tilt is false (default)", () => {
       const { container } = render(<Card>No tilt</Card>);

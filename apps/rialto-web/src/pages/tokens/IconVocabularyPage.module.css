@@ -13,7 +13,7 @@
   gap: var(--rialto-space-sm);
   padding: var(--rialto-space-sm);
   background-color: var(--rialto-surface-elevated);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   box-shadow: var(--rialto-shadow-xs);
   min-width: 0;
@@ -26,6 +26,7 @@
   flex-shrink: 0;
   inline-size: 24px;
   block-size: 24px;
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- an icon, not text */
   color: var(--rialto-accent);
 }
 

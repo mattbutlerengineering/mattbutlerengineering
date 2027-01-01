@@ -164,7 +164,7 @@
   /* Sizes */
   --rialto-badge-sm-padding-x: 6px;
   --rialto-badge-sm-padding-y: 2px;
-  --rialto-badge-sm-font-size: 11px;
+  --rialto-badge-sm-font-size: var(--rialto-text-xs);
   --rialto-badge-md-padding-x: 8px;
   --rialto-badge-md-padding-y: 2px;
   --rialto-badge-md-font-size: 12px;

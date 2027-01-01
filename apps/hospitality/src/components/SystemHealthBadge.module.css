@@ -69,5 +69,5 @@
 .footer {
   margin-top: var(--rialto-space-xs);
   padding-top: calc(var(--rialto-space-2xs) * 1.5);
-  border-top: 1px solid var(--rialto-border);
+  border-top: 1px solid var(--rialto-border-subtle);
 }

@@ -13,7 +13,7 @@
 /* Action buttons */
 .actionsDivider {
   padding-block-start: var(--rialto-space-md);
-  border-block-start: 1px solid var(--rialto-border);
+  border-block-start: 1px solid var(--rialto-border-subtle);
   display: flex;
   flex-direction: column;
   gap: var(--rialto-space-xs);

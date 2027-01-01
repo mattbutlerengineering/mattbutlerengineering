@@ -7,7 +7,7 @@
   inline-size: 100%;
   min-block-size: 44px;
   padding: var(--rialto-space-sm) var(--rialto-space-md);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface-elevated);
   color: var(--rialto-text-primary);
@@ -56,7 +56,7 @@
 
 .fields {
   padding: var(--rialto-space-md);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-block-start: 0;
   border-end-start-radius: var(--rialto-radius-default);
   border-end-end-radius: var(--rialto-radius-default);

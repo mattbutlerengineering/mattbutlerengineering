@@ -9,13 +9,13 @@
   /* Scales down to the narrowest supported viewport without overflowing. */
   width: 100%;
   height: auto;
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface-recessed);
 }
 
 .gridline {
-  stroke: var(--rialto-border);
+  stroke: var(--rialto-border-subtle);
   stroke-width: 1;
 }
 

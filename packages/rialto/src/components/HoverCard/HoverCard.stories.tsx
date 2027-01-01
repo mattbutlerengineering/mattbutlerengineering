@@ -95,7 +95,10 @@ export const Default: Story = {
     openDelay: 0,
     placement: "bottom",
     children: (
-      <a href="/preview" style={{ color: "var(--rialto-accent)", textDecoration: "underline" }}>
+      <a
+        href="/preview"
+        style={{ color: "var(--rialto-text-primary)", textDecoration: "underline" }}
+      >
         @mattbutler
       </a>
     ),
@@ -117,7 +120,10 @@ export const PlacementTop: Story = {
     placement: "top",
     openDelay: 0,
     children: (
-      <a href="/preview" style={{ color: "var(--rialto-accent)", textDecoration: "underline" }}>
+      <a
+        href="/preview"
+        style={{ color: "var(--rialto-text-primary)", textDecoration: "underline" }}
+      >
         Hover (top)
       </a>
     ),
@@ -130,7 +136,10 @@ export const PlacementBottom: Story = {
     placement: "bottom",
     openDelay: 0,
     children: (
-      <a href="/preview" style={{ color: "var(--rialto-accent)", textDecoration: "underline" }}>
+      <a
+        href="/preview"
+        style={{ color: "var(--rialto-text-primary)", textDecoration: "underline" }}
+      >
         Table reservation
       </a>
     ),
@@ -143,7 +152,10 @@ export const WithCustomDelays: Story = {
     openDelay: 600,
     closeDelay: 400,
     children: (
-      <a href="/preview" style={{ color: "var(--rialto-accent)", textDecoration: "underline" }}>
+      <a
+        href="/preview"
+        style={{ color: "var(--rialto-text-primary)", textDecoration: "underline" }}
+      >
         Slow open, slow close
       </a>
     ),

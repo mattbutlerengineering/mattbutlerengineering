@@ -3,7 +3,7 @@
  * places a panel cannot be one (a list, a strip, a row of its own).
  */
 .panel {
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   background: var(--rialto-surface-elevated);
   box-shadow: var(--rialto-shadow-sm);
@@ -11,7 +11,7 @@
 
 /* ADR-091: a tile or row inside a list or grid. Outlined, and flat so the list reads as one. */
 .row {
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface-elevated);
 }

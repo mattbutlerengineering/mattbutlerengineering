@@ -6,7 +6,7 @@
   padding: var(--rialto-space-xs);
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface-recessed);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
 }
 
 .vertical {
@@ -16,7 +16,7 @@
 
 .separator {
   flex-shrink: 0;
-  background: var(--rialto-border);
+  background: var(--rialto-border-subtle);
 }
 
 .separatorVertical {

@@ -59,6 +59,6 @@
 
 .divider {
   border: 0;
-  border-block-start: 1px solid var(--rialto-border);
+  border-block-start: 1px solid var(--rialto-border-subtle);
   margin: 0;
 }

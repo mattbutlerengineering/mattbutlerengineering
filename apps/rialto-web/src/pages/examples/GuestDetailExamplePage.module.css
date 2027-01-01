@@ -24,7 +24,7 @@
   gap: var(--rialto-space-md);
   margin-block-start: var(--rialto-space-lg);
   padding-block-start: var(--rialto-space-md);
-  border-block-start: 1px solid var(--rialto-border);
+  border-block-start: 1px solid var(--rialto-border-subtle);
 }
 
 .panelGrid {

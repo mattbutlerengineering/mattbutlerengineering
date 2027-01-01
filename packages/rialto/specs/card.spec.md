@@ -58,6 +58,7 @@ Card uses Framer Motion to enable optional cursor-tracking 3D tilt (`tilt` prop)
 | Prop           | Type                              | Default      | Required | Description                                                |
 | -------------- | --------------------------------- | ------------ | -------- | ---------------------------------------------------------- |
 | `variant`      | `"elevated" \| "glass" \| "flat"` | `"elevated"` | No       | Surface treatment                                          |
+| `interactive`  | `boolean`                         | `false`      | No       | The whole card is clickable: it lifts and glows on hover   |
 | `tilt`         | `boolean`                         | `false`      | No       | Enable 3D cursor-tracking tilt — ignored for glass variant |
 | `title`        | `string`                          | `undefined`  | No       | Card heading rendered as `<h3>`                            |
 | `subtitle`     | `string`                          | `undefined`  | No       | Supporting text below title                                |

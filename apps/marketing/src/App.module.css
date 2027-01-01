@@ -14,7 +14,7 @@
 }
 
 .footer {
-  border-top: 1px solid var(--rialto-border);
+  border-top: 1px solid var(--rialto-border-subtle);
   padding-inline: var(--rialto-space-lg);
   padding-block: var(--rialto-space-md);
   color: var(--rialto-text-secondary);

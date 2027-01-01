@@ -180,7 +180,7 @@
 .divider {
   height: 1px;
   margin: var(--rialto-space-2xs) 0;
-  background: var(--rialto-border);
+  background: var(--rialto-border-subtle);
 }
 
 /* Touch devices: menu items meet the 44px WCAG 2.5.8 target-size floor

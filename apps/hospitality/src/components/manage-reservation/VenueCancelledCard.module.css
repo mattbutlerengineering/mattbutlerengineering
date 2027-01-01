@@ -15,7 +15,7 @@
   justify-content: center;
   min-height: 2.75rem;
   padding: var(--rialto-space-xs) var(--rialto-space-md);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-sm);

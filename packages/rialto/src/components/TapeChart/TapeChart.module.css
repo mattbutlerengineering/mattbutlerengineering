@@ -41,7 +41,7 @@
   padding-inline: var(--rialto-space-sm);
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface-elevated);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   font-size: var(--rialto-text-xs);
   color: var(--rialto-text-secondary);
 }
@@ -84,7 +84,7 @@
   overflow-y: hidden;
   border-radius: var(--rialto-radius-soft);
   background: var(--rialto-surface);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   max-block-size: 70vh;
   overscroll-behavior-x: contain;
 }
@@ -110,7 +110,7 @@
   position: sticky;
   inset-block-start: 0;
   background: var(--rialto-surface-elevated);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   z-index: calc(var(--rialto-z-local) + 1);
 }
 
@@ -121,7 +121,7 @@
   justify-content: center;
   padding-block: var(--rialto-space-xs);
   padding-inline: var(--rialto-space-2xs);
-  border-inline-end: 1px solid var(--rialto-border);
+  border-inline-end: 1px solid var(--rialto-border-subtle);
   font-variant-numeric: tabular-nums;
   font-size: var(--rialto-text-xs);
   color: var(--rialto-text-secondary);
@@ -162,8 +162,7 @@
   padding-inline: var(--rialto-space-2xs);
   border-radius: var(--rialto-radius-sharp);
   font-variant-numeric: tabular-nums;
-  /* stylelint-disable-next-line declaration-property-value-allowed-list -- between type tokens: the nearest one would resize it */
-  font-size: 10px;
+  font-size: var(--rialto-text-xs);
   line-height: 16px;
   min-inline-size: 18px;
   text-align: center;
@@ -187,7 +186,7 @@
   flex-direction: column;
   justify-content: center;
   padding-inline: var(--rialto-space-sm);
-  border-inline-end: 1px solid var(--rialto-border);
+  border-inline-end: 1px solid var(--rialto-border-subtle);
   background: var(--rialto-surface-elevated);
   position: sticky;
   inset-inline-start: 0;
@@ -235,7 +234,7 @@
   grid-template-columns:
     var(--tapechart-room-col-width)
     calc(var(--tapechart-day-count, 7) * var(--tapechart-day-width));
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   contain: layout style;
   content-visibility: auto;
   contain-intrinsic-size: auto
@@ -251,8 +250,8 @@
     to right,
     transparent 0,
     transparent calc(var(--tapechart-day-width) - 1px),
-    var(--rialto-border) calc(var(--tapechart-day-width) - 1px),
-    var(--rialto-border) var(--tapechart-day-width)
+    var(--rialto-border-subtle) calc(var(--tapechart-day-width) - 1px),
+    var(--rialto-border-subtle) var(--tapechart-day-width)
   );
 }
 
@@ -393,13 +392,13 @@
   justify-content: space-between;
   padding-block: var(--rialto-space-2xs);
   padding-inline: var(--rialto-space-xs);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
 }
 
 .listDayHeader[data-today="true"] {
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
   border-block-end-color: var(--rialto-accent);
 }
 
@@ -418,7 +417,7 @@
   padding-inline: var(--rialto-space-sm);
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface-elevated);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   cursor: pointer;
 }
 
@@ -498,7 +497,7 @@
   padding: var(--rialto-space-sm);
   border-radius: var(--rialto-radius-soft);
   background: var(--rialto-surface-elevated);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
 }
 
 .mobileDayCard[data-today="true"] {
@@ -524,7 +523,7 @@
   display: grid;
   grid-template-columns: var(--tapechart-room-col-width) 1fr;
   gap: 1px;
-  background: var(--rialto-border);
+  background: var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   overflow: hidden;
 }

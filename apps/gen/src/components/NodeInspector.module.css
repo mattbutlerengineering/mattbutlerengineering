@@ -6,7 +6,7 @@
   gap: var(--rialto-space-sm);
   padding: var(--rialto-space-md);
   overflow-y: auto;
-  border-inline-start: 1px solid var(--rialto-border);
+  border-inline-start: 1px solid var(--rialto-border-subtle);
   background-color: var(--rialto-surface-recessed);
 }
 

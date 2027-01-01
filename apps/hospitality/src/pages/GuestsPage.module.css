@@ -92,7 +92,7 @@
 }
 
 .tbody tr {
-  border-block-start: 1px solid var(--rialto-border);
+  border-block-start: 1px solid var(--rialto-border-subtle);
 }
 
 .tableRow {
@@ -175,7 +175,7 @@
   gap: var(--rialto-space-xs);
   padding: var(--rialto-space-md);
   background: var(--rialto-surface-elevated);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   cursor: pointer;
   width: 100%;

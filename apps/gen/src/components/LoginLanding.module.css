@@ -27,7 +27,7 @@
   gap: var(--rialto-space-md);
   width: 100%;
   padding: var(--rialto-space-xl);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   background: var(--rialto-surface-recessed);
 }
@@ -53,7 +53,7 @@
   gap: var(--rialto-space-2xs);
   padding: var(--rialto-space-md);
   text-align: center;
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface-elevated);
   /* Decorative, not a status loop — WCAG 2.2.2 requires it to pause rather
@@ -101,7 +101,7 @@
   0%,
   35%,
   100% {
-    border-color: var(--rialto-border);
+    border-color: var(--rialto-border-subtle);
     box-shadow: none;
     transform: translateY(0);
   }

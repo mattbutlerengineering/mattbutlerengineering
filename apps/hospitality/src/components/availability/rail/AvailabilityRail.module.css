@@ -42,7 +42,7 @@
   margin-block-start: calc(var(--rialto-space-2xs) * 0.5);
   margin-inline-start: var(--rialto-space-sm);
   padding-inline-start: var(--rialto-space-xs);
-  border-inline-start: 1px solid var(--rialto-border);
+  border-inline-start: 1px solid var(--rialto-border-subtle);
 }
 
 .link {

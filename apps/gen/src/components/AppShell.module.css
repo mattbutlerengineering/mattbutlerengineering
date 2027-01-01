@@ -50,11 +50,12 @@
 }
 
 .logoButton:hover .logoText {
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
 }
 
 .logoAccent {
   font-size: var(--rialto-text-xs);
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- part of the wordmark */
   color: var(--rialto-accent);
   line-height: 1;
 }

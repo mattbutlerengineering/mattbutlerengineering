@@ -1163,6 +1163,13 @@
           ]
         },
         {
+          "name": "interactive",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "The whole card is clickable: it lifts and glows on hover. A card that does nothing stays still.",
+          "default": "false"
+        },
+        {
           "name": "tilt",
           "type": "boolean | undefined",
           "required": false,

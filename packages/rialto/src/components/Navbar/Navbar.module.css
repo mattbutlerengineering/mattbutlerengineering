@@ -10,7 +10,7 @@
   height: 100%;
   min-height: 0;
   background: var(--rialto-surface-elevated);
-  border-inline-end: 1px solid var(--rialto-border);
+  border-inline-end: 1px solid var(--rialto-border-subtle);
 }
 
 /* ── Header Section ───────────────────────── */
@@ -21,7 +21,7 @@
   flex-shrink: 0;
   gap: var(--rialto-space-md);
   padding: var(--rialto-space-md);
-  border-bottom: 1px solid var(--rialto-border);
+  border-bottom: 1px solid var(--rialto-border-subtle);
 }
 
 .logo {
@@ -85,8 +85,7 @@
   /* stylelint-disable-next-line declaration-property-value-allowed-list -- no radius token at this size */
   border-radius: 4px;
   font-family: var(--rialto-font-mono);
-  /* stylelint-disable-next-line declaration-property-value-allowed-list -- between type tokens: the nearest one would resize it */
-  font-size: 10px;
+  font-size: var(--rialto-text-xs);
   color: var(--rialto-text-tertiary);
 }
 
@@ -217,8 +216,7 @@
   background: var(--rialto-accent);
   border-radius: var(--rialto-radius-soft);
   font-family: var(--rialto-font-sans);
-  /* stylelint-disable-next-line declaration-property-value-allowed-list -- between type tokens: the nearest one would resize it */
-  font-size: 10px;
+  font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-on-accent);
 }
@@ -260,7 +258,7 @@
 .footer {
   flex-shrink: 0;
   padding: var(--rialto-space-md);
-  border-top: 1px solid var(--rialto-border);
+  border-top: 1px solid var(--rialto-border-subtle);
 }
 
 /* ── Responsive ───────────────────────────── */

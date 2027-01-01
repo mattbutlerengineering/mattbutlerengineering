@@ -97,6 +97,7 @@
 }
 
 .trigger[data-open="true"] .chevron {
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- an icon, not text */
   color: var(--rialto-accent);
 }
 
@@ -178,6 +179,7 @@
 .check {
   width: 14px;
   flex-shrink: 0;
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- a check mark, not text */
   color: var(--rialto-accent);
   opacity: 0;
 }

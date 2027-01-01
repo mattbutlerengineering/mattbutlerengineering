@@ -7,7 +7,7 @@
   flex: 1;
   min-height: 0;
   background: var(--rialto-surface-elevated);
-  border-inline-end: 1px solid var(--rialto-border);
+  border-inline-end: 1px solid var(--rialto-border-subtle);
   overflow: hidden;
 }
 
@@ -27,7 +27,7 @@
 
 .footer {
   padding: var(--rialto-space-sm);
-  border-block-start: 1px solid var(--rialto-border);
+  border-block-start: 1px solid var(--rialto-border-subtle);
 }
 
 .footer:empty {
@@ -35,7 +35,7 @@
 }
 
 .section {
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
 }
 
 .section:last-child {

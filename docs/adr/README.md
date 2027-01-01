@@ -98,6 +98,11 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-090](ADR-090-stylesheets-are-linted-with-stylelint.md)                              | Stylesheets Are Linted With Stylelint                                                            | active                                          | 2026-12-31 |
 | [ADR-091](ADR-091-surfaces-share-one-outline-and-docked-chrome-one-row.md)               | Surfaces Share One Outline and Docked Chrome One Row                                             | active                                          | 2026-12-31 |
 | [ADR-092](ADR-092-one-status-has-one-tone-everywhere.md)                                 | One Status Has One Tone Everywhere                                                               | active                                          | 2027-01-01 |
+| [ADR-093](ADR-093-gold-is-never-text.md)                                                 | Gold Is Never Text                                                                               | active                                          | 2027-01-01 |
+| [ADR-094](ADR-094-text-is-at-least-12px.md)                                              | Text Is at Least 12px                                                                            | active                                          | 2027-01-01 |
+| [ADR-095](ADR-095-three-text-levels-you-can-tell-apart.md)                               | Three Text Levels You Can Tell Apart                                                             | active                                          | 2027-01-01 |
+| [ADR-096](ADR-096-decorative-lines-are-lighter-than-control-edges.md)                    | Decorative Lines Are Lighter Than Control Edges                                                  | active                                          | 2027-01-01 |
+| [ADR-097](ADR-097-only-clickable-cards-move.md)                                          | Only Clickable Cards Move                                                                        | active                                          | 2027-01-01 |
 
 ## Format
 

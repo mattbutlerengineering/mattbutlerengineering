@@ -36,7 +36,7 @@
   justify-content: space-between;
   gap: var(--rialto-space-sm);
   padding: var(--rialto-space-xs) var(--rialto-space-md);
-  border-bottom: 1px solid var(--rialto-border);
+  border-bottom: 1px solid var(--rialto-border-subtle);
   background: var(--rialto-surface-elevated);
 }
 
