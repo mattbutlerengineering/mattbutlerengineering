@@ -194,6 +194,38 @@ describe("live snapshot to proposals", () => {
     expect(offers(["T1", "T2"])).toMatchObject([{ entryId: "bob", tableId: "T2" }]);
   });
 
+  it("moves no booking onto the table held for a called party", () => {
+    const table = (id: string, capacity: number) => ({
+      id,
+      name: id,
+      capacity,
+      minCovers: 1,
+      maxCovers: capacity,
+      isActive: true,
+      status: "AVAILABLE" as const,
+    });
+    const entry = (id: string, status: "waiting" | "notified", partySize: number) => ({
+      id,
+      status,
+      partySize,
+      guestName: id,
+      createdAt: "2026-11-24T18:35:00.000Z",
+    });
+    const moves = (called: ReturnType<typeof entry>[]) => {
+      const { state, at } = buildLiveSnapshot(
+        input({
+          tables: [table("T2", 2), table("T4", 4)],
+          reservations: [reservation("r", "CONFIRMED", "T4", "2026-11-24T20:00:00.000Z")],
+          waitlist: [...called, entry("bob", "waiting", 4)],
+        })
+      );
+      return proposeMoves(state, at);
+    };
+
+    expect(moves([])).toMatchObject([{ kind: "reseat", toTableId: "T2" }]);
+    expect(moves([entry("alice", "notified", 2)])).toEqual([]);
+  });
+
   it("blocks waitlist offers on secondary member tables of a table-combination reservation", () => {
     const { state, at } = buildLiveSnapshot({
       now: NOW,

@@ -6,6 +6,7 @@ import { bookableTableWhere } from "./bookable-tables.js";
 import { currentServiceDay, serviceDayStart } from "./current-service-day.js";
 import { prisma } from "./database.js";
 import { pausedTableIds } from "./paused-tables.js";
+import { LINE_ORDER } from "./waitlist.js";
 
 /**
  * Read-only: the moves the rule-based engine (#9491) would suggest for a service date, shaped
@@ -73,6 +74,7 @@ async function getProposals(params: GetProposalsParams): Promise<AutopilotPropos
         status: { in: ["waiting", "notified"] },
         createdAt: { gte: listBegan },
       },
+      orderBy: LINE_ORDER,
       select: { id: true, status: true, partySize: true, guestName: true, createdAt: true },
     }),
     pausedTableIds(venueId, now),

@@ -209,7 +209,7 @@ async function stillAtTables(
 }
 
 /** A called party keeps its old position, so it can share one with a waiting party (#15150). */
-const LINE_ORDER = [
+export const LINE_ORDER = [
   { position: "asc" },
   { createdAt: "asc" },
 ] satisfies Prisma.WaitlistEntryOrderByWithRelationInput[];
