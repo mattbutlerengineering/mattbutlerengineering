@@ -417,7 +417,7 @@
   padding-inline: var(--rialto-space-sm);
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface-elevated);
-  border: 1px solid var(--rialto-border-subtle);
+  border: 1px solid var(--rialto-border);
   cursor: pointer;
 }
 

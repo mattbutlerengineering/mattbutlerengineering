@@ -31,12 +31,28 @@ const theme = (tokens: typeof light | typeof dark) => ({
   subtle: tokens.border.subtle.$value,
 });
 
+/** `.darkSurface` is dark in both themes and sets its tokens in CSS, not in the token JSON. */
+const darkSurface = () => {
+  const css = readFileSync(join(SRC, "styles/surfaces.module.css"), "utf8");
+  const body = /\n\.darkSurface \{([^}]*)\}/.exec(css)?.[1] ?? "";
+  const value = (name: string) =>
+    new RegExp(`(?:^|\\s)${name}:\\s*([^;]+);`).exec(body)?.[1] ?? `missing ${name}`;
+  return {
+    surface: value("background"),
+    secondary: value("--rialto-text-secondary"),
+    tertiary: value("--rialto-text-tertiary"),
+    border: value("--rialto-border"),
+    subtle: value("--rialto-border-subtle"),
+  };
+};
+
 const SCOPES = [
   ["light", theme(light)],
   ["dark", theme(dark)],
   ["tinted", scope(tinted.light)],
   ["velvet", scope(velvet.light)],
   ["dark velvet", scope(velvet.dark)],
+  ["darkSurface", darkSurface()],
 ] as const;
 
 describe.each(SCOPES)("levels on %s", (_name, t) => {

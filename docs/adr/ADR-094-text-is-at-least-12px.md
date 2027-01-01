@@ -16,7 +16,7 @@ Accepted by the Owner on 2027-01-01 from the [December 2026 UI audit](../audits/
 ## Decision
 
 1. `--rialto-text-xs` is `0.75rem`, and it is the smallest text size.
-2. A raw size below it is not allowed. `Kbd` is the exception: a key cap is a picture of a key.
+2. A raw size below it is not allowed. Pictures are the exception: a `Kbd` key cap and the labels inside a floor plan thumbnail.
 
 ## Consequences
 

@@ -21,7 +21,7 @@
   gap: var(--rialto-space-md);
   min-height: 2.75rem;
   padding: var(--rialto-space-sm) var(--rialto-space-md);
-  border: 1px solid var(--rialto-border-subtle);
+  border: 1px solid var(--rialto-border);
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface-elevated);
   color: var(--rialto-text-primary);

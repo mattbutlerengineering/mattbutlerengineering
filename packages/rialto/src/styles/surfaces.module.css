@@ -98,8 +98,9 @@
   --rialto-surface-recessed: rgb(30 28 26);
   --rialto-surface-matte: rgb(58 54 51); /* dark-theme matte; AvatarGroup "+N" sits on it */
   --rialto-text-primary: rgb(253 252 250 / 0.92);
-  --rialto-text-secondary: rgb(253 252 250 / 0.6);
-  --rialto-text-tertiary: rgb(253 252 250 / 0.38);
+  --rialto-text-secondary: rgb(253 252 250 / 0.72);
+  --rialto-text-tertiary: rgb(253 252 250 / 0.5);
+  --rialto-border-subtle: rgb(255 255 255 / 0.18);
   --rialto-border: rgb(255 255 255 / 0.35); /* 3.24:1 on #1a1918 — WCAG AA UI */
   --rialto-border-strong: rgb(255 255 255 / 0.5); /* 5.24:1 on #1a1918 — WCAG AA UI */
 }

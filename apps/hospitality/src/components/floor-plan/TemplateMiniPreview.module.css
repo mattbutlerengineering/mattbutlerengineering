@@ -39,7 +39,7 @@
   top: 1px;
   inset-inline-start: 3px;
   font-family: var(--rialto-font-sans);
-  /* The scale bottoms out at --rialto-text-xs (~11px), which fills this
+  /* The scale bottoms out at --rialto-text-xs (12px), which fills this
      thumbnail; derive the sub-scale size from it rather than hardcoding
      one, so a change to the scale still carries. */
   font-size: calc(var(--rialto-text-xs) * 0.72);

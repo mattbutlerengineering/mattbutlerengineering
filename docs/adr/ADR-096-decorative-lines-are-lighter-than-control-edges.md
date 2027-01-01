@@ -24,7 +24,7 @@ This amends [ADR-091](ADR-091-surfaces-share-one-outline-and-docked-chrome-one-r
 
 ## Consequences
 
-- Stylelint rejects `--rialto-border` on a one-sided line, which is always a divider. A full outline can be either, so that choice is for review.
+- Stylelint rejects `--rialto-border` on a one-sided line, which is always a divider. A full outline can be either: `subtle-border-operable.test.mjs` fails when a class outlined with subtle also takes a hover, focus or pointer style.
 - `text-and-line-levels.test.ts` in rialto keeps subtle visible and keeps it lighter than the control edge in every scope.
 
 ## Alternatives

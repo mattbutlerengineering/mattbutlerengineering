@@ -4,7 +4,7 @@
  * Tier 3: Component-scoped tokens
  * These tokens are scoped to specific components and reference semantic tokens.
  * Each one is read by a stylesheet; one nothing reads promises theming that
- * does not happen (ADR-098, component-tokens.unread.test.ts).
+ * does not happen (ADR-098, component-tokens-unread.test.mjs).
  * 
  * Tier Reference:
  * - Tier 1 (Primitive): src/tokens/colors.css - Raw values like #fdfcfa

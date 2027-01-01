@@ -11,7 +11,7 @@ Accepted by the Owner on 2027-01-01 from the [December 2026 UI audit](../audits/
 
 ## Context
 
-`component-tokens.css` declared 140 component tokens, and 114 of them were read by nothing. `packages/rialto/docs/ai-usage.md` told people to theme a button through `--rialto-button-primary-bg`, which had no effect. Tests asserted values of tokens that never reached a screen.
+`component-tokens.css` declared 140 component tokens, and 115 of them were read by nothing. `packages/rialto/docs/ai-usage.md` told people to theme a button through `--rialto-button-primary-bg`, which had no effect. Tests asserted values of tokens that never reached a screen.
 
 ## Decision
 
@@ -21,7 +21,7 @@ Accepted by the Owner on 2027-01-01 from the [December 2026 UI audit](../audits/
 
 ## Consequences
 
-- `component-tokens.unread.test.ts` in rialto fails on a token nothing reads.
+- `scripts/__tests__/component-tokens-unread.test.mjs` fails on a token nothing reads.
 - The unread `--rialto-*` names are gone. Rialto is workspace-only, so the repo's own apps were the only possible readers.
 - `--rialto-link-color` is gone too: it painted link text gold, which [ADR-093](ADR-093-gold-is-never-text.md) rules out.
 
