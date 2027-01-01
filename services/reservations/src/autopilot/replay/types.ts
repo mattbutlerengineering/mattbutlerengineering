@@ -31,9 +31,18 @@ export type NightWaitlistEntry = Pick<WaitlistEntry, "id" | "partySize"> & {
   label?: string;
 };
 
+/** Tables that join to seat one party of `minSeats` to `maxSeats`. */
+export interface NightCombination {
+  minSeats: number;
+  maxSeats: number;
+  tableIds: readonly string[];
+}
+
 /** Snapshot of the floor at one instant. Never mutated; each event yields a new one. */
 export interface NightState {
   tables: readonly NightTable[];
+  /** Absent means no tables join. */
+  combinations?: readonly NightCombination[];
   reservations: readonly NightReservation[];
   waitlist: readonly NightWaitlistEntry[];
 }

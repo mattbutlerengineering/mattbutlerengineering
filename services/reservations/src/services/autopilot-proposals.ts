@@ -42,7 +42,7 @@ async function getProposals(params: GetProposalsParams): Promise<AutopilotPropos
   const { venueId, now = new Date() } = params;
   const date = params.date ?? (await currentServiceDay(venueId, now));
   const listBegan = await serviceDayStart(venueId, now);
-  const [tables, reservations, waitlist, paused] = await Promise.all([
+  const [tables, reservations, waitlist, paused, combinations] = await Promise.all([
     prisma.table.findMany({
       where: bookableTableWhere(venueId),
       select: {
@@ -78,6 +78,10 @@ async function getProposals(params: GetProposalsParams): Promise<AutopilotPropos
       select: { id: true, status: true, partySize: true, guestName: true, createdAt: true },
     }),
     pausedTableIds(venueId, now),
+    prisma.tableCombination.findMany({
+      where: { venueId, isActive: true },
+      select: { minSeats: true, maxSeats: true, members: { select: { tableId: true } } },
+    }),
   ]);
 
   const arrived = await arrivedReservationIds(
@@ -101,6 +105,10 @@ async function getProposals(params: GetProposalsParams): Promise<AutopilotPropos
     now,
     // The engine never proposes an inactive table; one staff paused is the same to it (#14412).
     tables: tables.map((t) => (paused.has(t.id) ? { ...t, isActive: false } : t)),
+    combinations: combinations.map(({ members, ...seats }) => ({
+      ...seats,
+      tableIds: members.map((m) => m.tableId),
+    })),
     reservations: live.map((r) => ({ ...r, hasLeft: departures.get(r)?.kept.length === 0 })),
     waitlist,
     arrivedReservationIds: arrived,

@@ -1,4 +1,4 @@
-import { fits, harmReason, tableBlocker } from "./replay/rules.js";
+import { fits, harmReason, notFreeReason, tableBlocker } from "./replay/rules.js";
 import type {
   NightReservation,
   NightState,
@@ -113,16 +113,24 @@ function needsTable(
 
 /**
  * One table for each called party, in line order, so no other party is offered it or moved onto it:
- * the smallest free one that fits, as `waitlistService.listSeatableNow` does (#14368).
+ * the smallest free one that fits, as `waitlistService.listSeatableNow` does (#14368). A party that
+ * fits no single free table gets every table of the smallest free combination instead (#15713).
  */
 function tablesForCalled(state: NightState): Set<string> {
   const claimed = new Set<string>();
   const bySize = [...state.tables].sort((a, b) => a.capacity - b.capacity);
+  const joins = [...(state.combinations ?? [])].sort((a, b) => a.maxSeats - b.maxSeats);
   for (const called of state.waitlist.filter((w) => w.called)) {
     const table = bySize.find(
       (t) => !claimed.has(t.id) && tableBlocker(state, t.id, called.partySize) === null
     );
-    if (table) claimed.add(table.id);
+    const join = joins.find(
+      (c) =>
+        c.minSeats <= called.partySize &&
+        called.partySize <= c.maxSeats &&
+        c.tableIds.every((id) => !claimed.has(id) && notFreeReason(state, id) === null)
+    );
+    for (const id of table ? [table.id] : (join?.tableIds ?? [])) claimed.add(id);
   }
   return claimed;
 }

@@ -9,6 +9,7 @@ vi.mock("./database.js", async () => {
       waitlistEntry: { findMany: vi.fn() },
       reservationEvent: { findMany: vi.fn() },
       tableEvent: { findMany: vi.fn(async () => []) },
+      tableCombination: { findMany: vi.fn(async () => []) },
     },
   });
 });
@@ -207,6 +208,36 @@ describe("autopilotProposalsService.getProposals", () => {
     await autopilotProposalsService.getProposals({ venueId: "v1", date: "2026-06-19", now: NOW });
     expect(prisma.waitlistEntry.findMany).toHaveBeenLastCalledWith(
       expect.objectContaining({ orderBy: [{ position: "asc" }, { createdAt: "asc" }] })
+    );
+  });
+
+  it("keeps the venue's joining tables for a called party that needs both (#15713)", async () => {
+    vi.mocked(prisma.reservation.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.table.findMany).mockResolvedValue([
+      table("a", "A", 2),
+      table("b", "B", 2),
+    ] as never);
+    const party = { guestName: "Kim", createdAt: new Date("2026-06-19T00:30:00Z") };
+    vi.mocked(prisma.waitlistEntry.findMany).mockResolvedValue([
+      { ...party, id: "w1", status: "notified", partySize: 4 },
+      { ...party, id: "w2", status: "waiting", partySize: 2 },
+    ] as never);
+    const moves = async () =>
+      (
+        await autopilotProposalsService.getProposals({
+          venueId: "v1",
+          date: "2026-06-19",
+          now: NOW,
+        })
+      ).moves;
+    expect(await moves()).toHaveLength(1);
+
+    vi.mocked(prisma.tableCombination.findMany).mockResolvedValueOnce([
+      { minSeats: 3, maxSeats: 4, members: [{ tableId: "a" }, { tableId: "b" }] },
+    ] as never);
+    expect(await moves()).toEqual([]);
+    expect(prisma.tableCombination.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ where: { venueId: "v1", isActive: true } })
     );
   });
 

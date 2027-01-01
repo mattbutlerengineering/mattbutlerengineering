@@ -226,6 +226,87 @@ describe("live snapshot to proposals", () => {
     expect(moves([entry("alice", "notified", 2)])).toEqual([]);
   });
 
+  describe("a called party that only fits tables that join (#15713)", () => {
+    const table = (
+      id: string,
+      capacity: number,
+      status: "AVAILABLE" | "OCCUPIED" = "AVAILABLE"
+    ) => ({
+      id,
+      name: id,
+      capacity,
+      minCovers: 1,
+      maxCovers: capacity,
+      isActive: true,
+      status,
+    });
+    const entry = (id: string, status: "waiting" | "notified", partySize: number) => ({
+      id,
+      status,
+      partySize,
+      guestName: id,
+      createdAt: "2026-11-24T18:35:00.000Z",
+    });
+    const pair = { minSeats: 3, maxSeats: 4, tableIds: ["A", "B"] };
+    const moves = (overrides: Partial<LiveSnapshotInput>) => {
+      const { state, at } = buildLiveSnapshot(
+        input({
+          tables: [table("A", 2), table("B", 2)],
+          combinations: [pair],
+          waitlist: [entry("alice", "notified", 4), entry("bob", "waiting", 2)],
+          ...overrides,
+        })
+      );
+      return proposeMoves(state, at);
+    };
+
+    it("keeps every table of the pair from the rest of the line", () => {
+      expect(moves({})).toEqual([]);
+      expect(moves({ tables: [table("A", 2), table("B", 2), table("C", 2)] })).toMatchObject([
+        { entryId: "bob", tableId: "C" },
+      ]);
+    });
+
+    it("moves no booking onto either table of the pair", () => {
+      const floor = {
+        tables: [table("A", 2), table("B", 2), table("T6", 6)],
+        reservations: [
+          {
+            ...reservation("r", "CONFIRMED", "T6", "2026-11-24T20:00:00.000Z"),
+            partySize: 2,
+          },
+        ],
+      };
+      const cat = entry("cat", "waiting", 6);
+      expect(moves({ ...floor, waitlist: [cat] })).toMatchObject([{ kind: "reseat" }]);
+      expect(moves({ ...floor, waitlist: [entry("alice", "notified", 4), cat] })).toEqual([]);
+    });
+
+    it("offers the pair's tables when the called party has a single table that fits", () => {
+      const tables = [table("A", 2), table("B", 2), table("T4", 4)];
+      expect(moves({ tables })).toMatchObject([{ entryId: "bob", tableId: "A" }]);
+    });
+
+    it("holds nothing when one table of the pair is taken, or the pair is the wrong size", () => {
+      const free = [{ entryId: "bob", tableId: "A" }];
+      expect(moves({ tables: [table("A", 2), table("B", 2, "OCCUPIED")] })).toMatchObject(free);
+      expect(moves({ combinations: [{ ...pair, maxSeats: 3 }] })).toMatchObject(free);
+    });
+
+    it("holds a second pair for the second called party, smallest first", () => {
+      const tables = ["A", "B", "C", "D", "E"].map((id) => table(id, 2));
+      const combinations = [{ ...pair, maxSeats: 6, tableIds: ["C", "D"] }, pair];
+      const [alice, ann] = ["alice", "ann"].map((id) => entry(id, "notified", 4));
+      const bob = entry("bob", "waiting", 2);
+      expect(moves({ tables, combinations, waitlist: [alice!, bob] })).toMatchObject([
+        { entryId: "bob", tableId: "C" },
+      ]);
+      expect(moves({ tables, combinations, waitlist: [alice!, ann!, bob] })).toMatchObject([
+        { entryId: "bob", tableId: "E" },
+      ]);
+    });
+  });
+
   it("blocks waitlist offers on secondary member tables of a table-combination reservation", () => {
     const { state, at } = buildLiveSnapshot({
       now: NOW,
