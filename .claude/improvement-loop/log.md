@@ -1,48 +1,3 @@
-## 2026-12-13 — mbe-learning-loop
-
-**Sensors:** 20/20 available — ✅ Healthy (acmm L5 74/83, ciHealth 100% (11/11), mutationScore 98.21% PASS, 1 flaky (1417796 runs, 85 SHAs), metricsFreshness 0 unhealthy, e2eStability 0 consecutive failures on non-frontend runs (4/30), queueEfficiency composite 0.893).
-**Regressions:** 0 detected (`metrics/sensor-report.json` regressions array empty, exit 0). 0 issues created, 0 fix PRs opened — nothing for `docs/routines/fix-protocol.md` to root-cause this fire.
-**Sentry triage:** skipped — MCP token still expired (`whoami` → Authorization Expired), same as prior fires.
-**Verifications:** 4 checked (48h window). 3 verified (#11958, #11954, #11953 — CI pass rate on main 100%, 9/9 recent runs), 0 failed/reopened, 1 skipped (#11871, no automated security verifier for the MCP OAuth issue — flagged for a manual `cors-audit.mjs` run).
-**AI issue feedback:** 8 categories collected, 0 over the 40%-rejected threshold (audit highest at 31%); all budgets stay at default 3.
-**Skill proposals:** 0 — today is Sunday, not the Friday extraction day.
-**Threshold notes:** in-run auto-tuner (`verify-fixes.mjs`'s threshold-tuner) reported "No threshold adjustments needed." No loosening or tightening indicated.
-
-## 2026-12-14 — mbe-evening
-
-### Metrics
-
-| Metric                                                     | Value                                                                                              | Status                   |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------ |
-| Created (7d, audit+ci-fix)                                 | 36                                                                                                 | -                        |
-| Closed (7d, audit+ci-fix)                                  | 35                                                                                                 | -                        |
-| Closure Rate                                               | 97.2% (35/36)                                                                                      | Green (>80%)             |
-| Time-to-Close (mean)                                       | 12.0h                                                                                              | Green (<24h)             |
-| Agent Success (has-pr/(has-pr+failed), open)               | 100% (5/5)                                                                                         | Green (>70%)             |
-| CI Pass (main, last 23 non-skipped/cancelled/pending runs) | 100% (23/23)                                                                                       | Green (>95%)             |
-| Queue (ready)                                              | 7                                                                                                  | Yellow (5-10)            |
-| Stale (ready>7d)                                           | 0                                                                                                  | Green                    |
-| Blocked (agent-failed)                                     | 0                                                                                                  | Green                    |
-| Skipped (agent-skip)                                       | 0                                                                                                  | Green                    |
-| Daily Spend (attributed)                                   | $0 today, 8 `mbe agent run` sessions (7d)                                                          | Green (<$10), incomplete |
-| 7d Spend (attributed)                                      | $1.11 (recordSpend) + 14 queue-worker sessions, 1,948,699 tokens, cost unknown (173 rows no usage) | Green (<$50), incomplete |
-| Cost/Issue (7d spend / 7d closed, attributed)              | ≈$0.032 (known-attributed only)                                                                    | Green, but see Patterns  |
-
-### Patterns
-
-- **Cost attribution is structurally incomplete, not actually near-zero** (recurring note): `agentCost` shows 14 queue-worker sessions in the 7d window totalling 1,948,699 tokens with cost unknown — `.metrics-data/queue-telemetry.jsonl`'s `cost_usd` is null by design (#5885). The Green $1.11/$0.032 cells above measure only the `mbe agent run`/`eval` sink, not the queue workers this routine itself dispatched tonight.
-- **Queue depth (7 ready) sits in Yellow, all under 1 day old (0 stale)** — a snapshot effect, not an aging backlog. Includes one issue this same `mbe-evening` fire filed (#12163, deferred Alert-title work from #11946's review) plus others filed independently today (#12151, #12167, #12083, #12057, #11996, #11925).
-- **This fire's own `/idea-to-prod:implement-queue` iteration (Phase 0-4) claimed 3 issues (#11946, #11917, #12085) and gated 8 PRs total (those 3 plus 5 pre-existing open ones)** — every PR that passed review (7 of 8; the 8th, #12142, was a failed duplicate of #12124/#12139 flagged `needs-review`) is sitting **reviewed, green, parked for a human merge**: `gh pr merge` was denied by this session's auto-mode classifier on every attempt (session-wide, not PR-specific — matches the known `[Merge Without Review]` #6125 pattern). None of tonight's work is reflected in Closed(7d) yet, and `has-pr` (5 open) will keep growing each fire until a human merges the backlog. Also surfaced: PRs #12149, #12145 and #12158 each independently added a `docs/adr/ADR-060-*.md` — a 3-way ADR-number collision flagged on all three PRs for whichever human merges them in sequence.
-
-### Recommendations
-
-- No new `meta-improvement` issue filed this fire — every metric is Green or a known/explained Yellow; nothing meets the "3+ days consistent" bar.
-- Flagging for the Owner (not a meta-improvement issue, since this is a one-session capability fact, not a repo pattern): the growing pile of reviewed-green-parked PRs is a `gh pr merge` policy question, not a code problem. A periodic human merge pass on `has-pr` PRs with a `<!-- merge-denied: ... -->` marker would keep this from silently accumulating.
-
-### Skipped Issues
-
-None open (`agent-skip`: 0).
-
 ## 2026-12-14
 
 **queueEfficiency:** composite 0.884 (baseline n/a) — healthy
@@ -1372,3 +1327,13 @@ none this run (0 `agent-skip`).
 **Not done.** Three copies of the two-line `RELEASED_HOLDS` constant now exist (`recent-visits.ts`, `useDashboardStatsQuery.ts`, `useReservationDisplay.ts`). Extracting a shared helper would have meant editing two files the finding does not otherwise touch; the lint rule, not the constant's location, guards the invariant.
 
 **Environment note.** `packages/agent-core`'s `src/__tests__/tool-enforcement.integration.test.ts` fails 3 tests in this sandbox (`Claude Code returned an error result`); verified identical on a clean `origin/main` checkout, so pre-existing and environmental, not this fire's.
+## 2027-01-01 — mbe-learning-loop
+
+**Sensors:** sensor-report.mjs did NOT complete this fire — see Regressions below; no fresh `sensor-report.json` to report sensor counts from.
+**Regressions:** 1 confirmed and fixed in-fire per `docs/routines/fix-protocol.md` — `scripts/sensor-report.mjs` hung indefinitely (RSS >3.7GB, killed) on every invocation, root-caused to `packages/gh-client/src/rest-search-filters.ts`'s `paginate()`: its live-list re-read loop (added 2026-12-31, #15583) never converges under this repo's continuous automation churn. Fixed with a `MAX_REQUESTS=200` request budget + regression test, reviewed (pass, 8/10), merged: #15690. Two follow-ups filed and left `ready` (not fixable in-context this fire): #15691 (paginate()'s budget-truncation is silent and can defeat fetchDayRange's short-count guard) and #15692 (even post-fix, the `issues` sensor still didn't finish in a reasonable time/memory in this session — RSS reached 4.3GB over ~7min before I stopped it rather than let it run unsupervised; root cause not yet distinguished between "legitimately slow under heavy churn" and "a second unbounded path").
+**Sentry triage:** skipped — `mcp__sentry__whoami` still refuses with "Authorization Expired", same as 2026-12-31.
+**Verifications:** 5 checked (48h window: #15686, #15685, #15682, #15675, #15671), all 5 verified (CI green on main after each fix), 0 failed/reopened.
+**AI issue feedback:** 8 categories collected (audit, dependencies, ci-fix, sentry, meta-improvement, feature, acmm, agent-failed), 0 over the 40%-rejected threshold (meta-improvement highest at 11%); all budgets stay at default 3.
+**Skill proposals:** 0 — today is Friday (the extraction day), but only 2 session-log entries exist (both from this session, today only); no 7-day history to find a 3+-session repeated pattern in.
+**Threshold notes:** in-run auto-tuner (`verify-fixes.mjs`'s threshold-tuner) computed two headroom adjustments (`ci-fix` ~1.465→~1.47, `bug` 0.943→0.973), but the `.github/auto-qa-tuning.json` write was dropped from this fire's metrics PR (#15693) — the tier-classifier correctly flagged that file T3 (fix-protocol hold list), out of scope for an auto-merging metrics PR. Recomputes next time something runs the tuner on `main`.
+**Fix-effectiveness / false-positive:** not recomputed this fire (depends on `process-metrics.mjs`'s own read of verifications.jsonl, already refreshed post-verification; no new signal beyond the usual 30-day rolling stats).

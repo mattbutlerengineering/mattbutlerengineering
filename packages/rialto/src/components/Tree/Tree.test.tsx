@@ -233,6 +233,20 @@ describe("Tree", () => {
   });
 });
 
+describe("Tree type-ahead", () => {
+  it("repeating a letter steps through every item that starts with it (#15671)", async () => {
+    const user = userEvent.setup();
+    render(<Tree data={["Bar", "Patio", "Private room"].map((label) => ({ id: label, label }))} />);
+    await user.tab();
+    const visited: (string | null | undefined)[] = [];
+    for (let press = 0; press < 3; press++) {
+      await user.keyboard("p");
+      visited.push(document.activeElement?.textContent);
+    }
+    expect(visited).toEqual(["Patio", "Private room", "Patio"]);
+  });
+});
+
 describe("Tree caller event handlers", () => {
   it("keeps arrow-key navigation when the caller passes onKeyDown", () => {
     const onKeyDown = vi.fn();

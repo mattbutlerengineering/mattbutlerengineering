@@ -21,6 +21,9 @@ vi.mock("node:child_process", async () => {
 });
 
 import { execFile } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { ClaudeCliAdapter } from "../claude-cli-adapter.js";
 import type { AdapterConfig } from "../../cli-adapter.js";
 
@@ -140,6 +143,20 @@ describe("ClaudeCliAdapter", () => {
       return call![1] as string[];
     }
 
+    const args2Tools = (args: string[]): string[] =>
+      args[args.indexOf("--allowedTools") + 1]!.split(",");
+
+    /** Does one `Bash(...)` allowlist entry permit this command? `*` / `:*` are prefixes. */
+    function allows(entry: string, command: string): boolean {
+      const bash = /^Bash\((.*)\)$/.exec(entry);
+      if (!bash) return false;
+      const pattern = bash[1]!;
+      const prefix = pattern.replace(/(\s\*|:\*)$/, "");
+      if (pattern === command) return true;
+      // The prefix ends at a word: `Bash(pnpm test:*)` does not permit `pnpm test:unit`.
+      return prefix !== pattern && (command === prefix || command.startsWith(`${prefix} `));
+    }
+
     it("as root: acceptEdits + --allowedTools, never bypassPermissions", async () => {
       vi.spyOn(process, "getuid").mockReturnValue(0);
       setupExecFileMock({ claude: [{ stdout: "" }], "git-status": [{ stdout: "" }] });
@@ -164,6 +181,58 @@ describe("ClaudeCliAdapter", () => {
       const tools = args[args.indexOf("--allowedTools") + 1]!.split(",");
       expect(tools).toContain("Bash(pnpm view *)");
       expect(tools).toContain("Bash(npm view *)");
+    });
+
+    it("as root: allows pnpm install, which eval-dep-bump-js-yaml's prompt requires", async () => {
+      vi.spyOn(process, "getuid").mockReturnValue(0);
+      setupExecFileMock({ claude: [{ stdout: "" }], "git-status": [{ stdout: "" }] });
+
+      await adapter.dispatch(makeConfig());
+
+      const args = claudeArgs();
+      const tools = args[args.indexOf("--allowedTools") + 1]!.split(",");
+      // Without it the agent cannot regenerate pnpm-lock.yaml and hand-edits it instead,
+      // which the judge fails for changing another package's resolution.
+      expect(tools).toContain("Bash(pnpm install)");
+      expect(tools).toContain("Bash(pnpm install:*)");
+    });
+
+    it("as root: allows every command an eval-suite task declares it needs (#11777)", async () => {
+      vi.spyOn(process, "getuid").mockReturnValue(0);
+      setupExecFileMock({ claude: [{ stdout: "" }], "git-status": [{ stdout: "" }] });
+
+      await adapter.dispatch(makeConfig());
+
+      const suiteDir = fileURLToPath(new URL("../../../eval-suite/", import.meta.url));
+      const required = readdirSync(suiteDir)
+        .filter((file) => file.endsWith(".json"))
+        .flatMap((file) => {
+          const task = JSON.parse(readFileSync(join(suiteDir, file), "utf-8")) as {
+            id: string;
+            requiredCommands?: string[];
+          };
+          return (task.requiredCommands ?? []).map((command) => ({ id: task.id, command }));
+        });
+      expect(required.length).toBeGreaterThan(0);
+
+      const allowed = args2Tools(claudeArgs());
+      for (const { id, command } of required) {
+        expect(
+          allowed.some((entry) => allows(entry, command)),
+          `${id} declares it needs \`${command}\`, which ROOT_ALLOWED_TOOLS does not permit`
+        ).toBe(true);
+      }
+    });
+
+    it("reads an allowlist entry's wildcard as the CLI does, to the word", () => {
+      // The CLI denies `pnpm test:unit` under `Bash(pnpm test:*)`; a matcher without the
+      // boundary would call that allowed and let the check above miss its own class.
+      expect(allows("Bash(pnpm test:*)", "pnpm test")).toBe(true);
+      expect(allows("Bash(pnpm install:*)", "pnpm install")).toBe(true);
+      expect(allows("Bash(pnpm view *)", "pnpm view")).toBe(true);
+      expect(allows("Bash(pnpm test:*)", "pnpm test:unit")).toBe(false);
+      expect(allows("Bash(pnpm view *)", "pnpm viewer")).toBe(false);
+      expect(allows("Read", "pnpm install")).toBe(false);
     });
 
     it("as non-root: keeps bypassPermissions and passes no --allowedTools", async () => {

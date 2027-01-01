@@ -5,12 +5,13 @@ import {
   type ReservationUpdateResult,
   type TableStatusChange,
 } from "@mbe/api-client";
-import type {
-  Reservation,
-  Table,
-  TableStatus,
-  UpdateReservationRequest,
-  WalkInRequest,
+import {
+  EVENT_HOLD_RELEASE_REASONS,
+  type Reservation,
+  type Table,
+  type TableStatus,
+  type UpdateReservationRequest,
+  type WalkInRequest,
 } from "@mbe/types";
 import { useReservations, RESERVATIONS_QUERY_KEY } from "./useReservations.js";
 import { useTables, TABLES_QUERY_KEY } from "./useTables.js";
@@ -19,6 +20,9 @@ import { useApiClient } from "./useApiClient.js";
 import { compareTableNames } from "../utils/table-order.js";
 import { withQuotedFeeNote, type CancellationQuote } from "./useCancellationQuote.js";
 import { dayTotals } from "../utils/reservation-service-groups.js";
+
+/** Tables held while the guest paid, then let go: the event was never booked on them. */
+const RELEASED_HOLDS: readonly (string | null | undefined)[] = EVENT_HOLD_RELEASE_REASONS;
 
 /* ── Params ─────────────────────────────────────────── */
 
@@ -119,7 +123,10 @@ export function useTimelineData({ venueId, date }: UseTimelineDataParams): UseTi
   }, [rawTables]);
 
   const reservations = useMemo(
-    () => (allReservations ?? []).filter((r) => r.date === date),
+    () =>
+      (allReservations ?? []).filter(
+        (r) => r.date === date && !RELEASED_HOLDS.includes(r.cancellationReason)
+      ),
     [allReservations, date]
   );
 

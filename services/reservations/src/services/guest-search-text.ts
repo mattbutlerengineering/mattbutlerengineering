@@ -40,6 +40,30 @@ function foldedMatches(
     LIMIT ${MAX_FOLDED_MATCHES}`;
 }
 
+/**
+ * Ids of guests, latest visitors first, whose whole name is the typed text, ignoring case and
+ * accents, so search can show them ahead of the many names that only contain it (#15675).
+ */
+export async function sameNameGuestIds(
+  typed: string,
+  venueId: string,
+  inVenue: <T>(work: (tx: Prisma.TransactionClient) => Promise<T>) => Promise<T>,
+  limit: number
+): Promise<string[]> {
+  const folded = foldName(typed.trim());
+  if (!folded) return [];
+  const rows = await inVenue(
+    (tx) =>
+      tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM guests
+      WHERE venue_id = ${venueId}
+        AND lower(regexp_replace(normalize(btrim(name), NFD), '[\\u0300-\\u036f]', '', 'g')) = ${folded}
+      ORDER BY last_visit DESC NULLS LAST, name
+      LIMIT ${limit}`
+  );
+  return rows.map((row) => row.id);
+}
+
 /** Matches typed text against a guest's name, email or phone, ignoring case, accents and spacing. */
 export async function guestTextMatch(
   typed: string,
