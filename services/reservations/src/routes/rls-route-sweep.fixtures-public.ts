@@ -930,14 +930,17 @@ const publicFunnelFixtures: Record<string, RouteFixture> = {
     kind: "ok",
     run: async (ctx) => {
       const payload = { step: "date-party" };
-      expectOk(
-        await asAdmin(ctx, {
-          method: "POST",
-          url: `/public/v1/venues/${ctx.venueA.slug}/booking-steps`,
-          payload,
-        }),
-        "count a booking step under the slug-resolved venue"
-      );
+      // Twice: the first inserts the day's row, the second updates it.
+      for (const time of ["first", "second"]) {
+        expectOk(
+          await asAdmin(ctx, {
+            method: "POST",
+            url: `/public/v1/venues/${ctx.venueA.slug}/booking-steps`,
+            payload,
+          }),
+          `count a booking step under the slug-resolved venue, ${time} time`
+        );
+      }
       expectDenied(
         await asAdmin(ctx, {
           method: "POST",

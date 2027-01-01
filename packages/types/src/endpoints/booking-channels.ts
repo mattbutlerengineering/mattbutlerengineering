@@ -41,7 +41,10 @@ export const DailyBookingMetricsSchema = z.object({
     rejectedTransitions: count,
   }),
   bySource: BookingSourceCountsSchema,
-  /** Steps of the public booking page reached that day (ADR-103). Optional while a deploy is half out. */
+  /**
+   * Steps of the public booking page reached on that service day (ADR-103), so a visit after
+   * midnight counts on the night before. Optional while a deploy is half out.
+   */
   steps: BookingStepCountsSchema.optional(),
 });
 

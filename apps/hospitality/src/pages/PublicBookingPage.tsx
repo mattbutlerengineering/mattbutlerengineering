@@ -70,14 +70,14 @@ function PublicBookingPageContent() {
   const rawSource = searchParams.get("src") ?? searchParams.get("source");
   const parsedSource = rawSource ? PublicReservationSourceSchema.safeParse(rawSource) : null;
   // Verified token flows take precedence over untrusted ?src= query params (#12879).
-  const bookingSource: ReservationSource =
-    waitlistClaimToken || slotAlertClaimToken || claimedSlotAlert
-      ? "waitlist_backfill"
-      : memberToken
-        ? "regulars_club"
-        : parsedSource?.success
-          ? parsedSource.data
-          : "direct";
+  const isClaimingOffer = Boolean(waitlistClaimToken || slotAlertClaimToken || claimedSlotAlert);
+  const bookingSource: ReservationSource = isClaimingOffer
+    ? "waitlist_backfill"
+    : memberToken
+      ? "regulars_club"
+      : parsedSource?.success
+        ? parsedSource.data
+        : "direct";
   // Guests resolve the venue through the unauthenticated by-slug read
   // (getBySlug -> /api/v1/venues/by-slug/:slug), the endpoint dedicated to
   // public booking URLs. It returns a curated PublicVenue projection —
@@ -337,7 +337,8 @@ function PublicBookingPageContent() {
               prefill={prefill}
               initialVenueConfig={venueConfig}
               onSearchCriteriaChange={setLiveCriteria}
-              onStepReached={countStep}
+              // An offer link skips steps, so its visits would make the counts mislead (ADR-103).
+              onStepReached={isClaimingOffer ? undefined : countStep}
               onHoldChange={(info) => {
                 activeHoldRef.current = info;
               }}

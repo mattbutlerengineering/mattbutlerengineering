@@ -2,6 +2,8 @@
 import type { Page } from "@playwright/test";
 
 export interface ReadingTextProblems {
+  /** How many paragraphs were measured. Zero means the page had not drawn, so nothing was checked. */
+  readonly measured: number;
   /** Paragraphs under 16px (ADR-106). */
   readonly small: readonly string[];
   /** Paragraphs wider than about 65 characters (ADR-106). */
@@ -44,6 +46,7 @@ export async function readingTextProblems(page: Page, ignore = ""): Promise<Read
     const long = paragraphs.filter((el) => (el.textContent ?? "").trim().length >= LONG);
     const title = Math.max(0, ...own("h1").map(size));
     return {
+      measured: long.length,
       small: long.filter((el) => size(el) < 16).map((el) => `${size(el)}px: ${label(el)}`),
       wide: long
         .filter((el) => characters(el) > WIDEST)

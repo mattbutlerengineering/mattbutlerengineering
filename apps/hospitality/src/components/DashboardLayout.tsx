@@ -66,6 +66,7 @@ import { CommandPalette } from "./CommandPalette.js";
 import { FeedbackControl } from "./FeedbackControl.js";
 import { currentHostConfig } from "../lib/host-brand.js";
 import { InstallLinks } from "./InstallLinks.js";
+import { LayoutErrorScreen } from "./LayoutErrorScreen.js";
 import { SiteRow } from "./SiteRow.js";
 import { SignedInUser } from "./SignedInUser.js";
 import { SystemHealthBadge } from "./SystemHealthBadge.js";
@@ -564,6 +565,11 @@ function DashboardLayoutInner() {
     return items;
   }, [location, navigate, t, recordLabel, sections]);
 
+  const wayOut = {
+    site: { theme: resolvedTheme, onThemeToggle: toggleTheme },
+    user: { name: userName, onSignOut: () => void signOut() },
+  };
+
   // Render-time gate: decide before painting any dashboard chrome, instead of
   // in a post-commit effect (#3889). All hooks above must still run
   // unconditionally on every render for the Rules of Hooks.
@@ -572,12 +578,14 @@ function DashboardLayoutInner() {
   if (venuesError && !selectedVenue) {
     const { detail, raw } = describeApiError(venuesError);
     return (
-      <ErrorRetryBanner
-        title={t("layout.venuesNotLoaded")}
-        error={detail}
-        details={raw}
-        onRetry={() => void refetchVenues()}
-      />
+      <LayoutErrorScreen {...wayOut}>
+        <ErrorRetryBanner
+          title={t("layout.venuesNotLoaded")}
+          error={detail}
+          details={raw}
+          onRetry={() => void refetchVenues()}
+        />
+      </LayoutErrorScreen>
     );
   }
 
@@ -586,7 +594,7 @@ function DashboardLayoutInner() {
     // The sidebar (and its venue switcher) is not mounted here; without this a
     // multi-venue user whose selected venue fails is stuck on Retry (#11245).
     return (
-      <>
+      <LayoutErrorScreen {...wayOut}>
         <VenueSwitcher onNavigate={navigate} />
         <ErrorRetryBanner
           title={t("layout.floorPlansNotLoaded")}
@@ -594,7 +602,7 @@ function DashboardLayoutInner() {
           details={raw}
           onRetry={readiness.loadError.retry}
         />
-      </>
+      </LayoutErrorScreen>
     );
   }
 

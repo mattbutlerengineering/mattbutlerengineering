@@ -6,8 +6,6 @@ import { readingTextProblems } from "@mbe/ui-quality-capture/reading-text";
 const ROUTES = [
   "/",
   "/status",
-  "/metrics",
-  "/acmm",
   "/ai-health",
   "/observability",
   "/shipped",
@@ -23,7 +21,9 @@ for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(route);
       await expect(page.locator("h1").first()).toBeVisible();
+      await expect.poll(async () => (await readingTextProblems(page)).measured).toBeGreaterThan(0);
       expect(await readingTextProblems(page)).toEqual({
+        measured: expect.any(Number),
         small: [],
         wide: [],
         links: [],

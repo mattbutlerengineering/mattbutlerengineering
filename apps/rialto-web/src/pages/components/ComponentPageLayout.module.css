@@ -19,7 +19,7 @@
 }
 
 /* Reading text is 16px and about 65 characters a line (ADR-106). Demos keep their own sizes:
-   only a paragraph set straight into the page, a section or its Stack counts. */
+   only a paragraph set straight into the page, a section or its rialto Stack (known by its gap class) counts. */
 /* Larger than the section titles and demo headings under it (ADR-105). */
 h1.title {
   font-size: var(--rialto-text-2xl);
@@ -27,12 +27,12 @@ h1.title {
 
 .header p,
 .sectionContent > p,
-.sectionContent > [class*="stack"] > p {
+.sectionContent > [class*="_gap"] > p {
   max-inline-size: 65ch;
 }
 
 .sectionContent > p,
-.sectionContent > [class*="stack"] > p {
+.sectionContent > [class*="_gap"] > p {
   font-size: var(--rialto-text-base);
 }
 

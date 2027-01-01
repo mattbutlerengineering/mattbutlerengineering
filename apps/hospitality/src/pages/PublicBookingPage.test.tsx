@@ -646,6 +646,16 @@ describe("PublicBookingPage", () => {
       expect(mockCountStep).toHaveBeenCalledWith("the-grand-table", "time-slot");
     });
 
+    it("does not count a visit from an offer link, which skips steps (ADR-103)", async () => {
+      vi.mocked(useSearchParams).mockReturnValue([new URLSearchParams("claim=tok"), vi.fn()]);
+      mockCountStep.mockClear();
+      mockGetBySlug.mockResolvedValue(mockVenue);
+      renderPage();
+      fireEvent.click(await screen.findByTestId("reach-time"));
+      expect(mockCountStep).not.toHaveBeenCalled();
+      vi.mocked(useSearchParams).mockReturnValue([new URLSearchParams(), vi.fn()]);
+    });
+
     it("forwards the venue phone to BookingWidget", async () => {
       mockGetBySlug.mockResolvedValue({ ...mockVenue, phone: "+1-555-0100" });
       renderPage();
