@@ -753,6 +753,8 @@ export function WaitlistPage() {
               />
             ) : (
               <AddToWaitlistForm
+                // A draft never crosses venues.
+                key={selectedVenueId}
                 venueId={selectedVenueId}
                 onAdded={handleAdded}
                 announce={announce}
