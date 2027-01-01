@@ -99,6 +99,7 @@ function mapWaitlist(entries: readonly LiveWaitlistEntry[], nowMs: number): Nigh
       id: w.id,
       partySize: w.partySize,
       status: w.status === "waiting" ? "waiting" : "seated",
+      ...(w.status === "notified" ? { called: true } : {}),
       joinedAt: -waited,
       label: w.guestName,
     });
