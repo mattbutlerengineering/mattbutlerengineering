@@ -16,12 +16,50 @@ const MAX_TOTAL_SECONDS = 5;
 const componentsDir = dirname(fileURLToPath(import.meta.url));
 const read = (file: string): string => readFileSync(join(componentsDir, file), "utf-8");
 
+const durationTokensSec: ReadonlyMap<string, number> = new Map(
+  [
+    ...read("../tokens/shadows.css").matchAll(/(--rialto-duration-[\w-]+):\s*([\d.]+)(ms|s)\s*;/g),
+  ].map(([, token, value, unit]) => [
+    token as string,
+    unit === "ms" ? Number(value) / 1000 : Number(value),
+  ])
+);
+
+function parseDurationSeconds(raw: string): number {
+  const trimmed = raw.trim();
+  const literal = /^([\d.]+)(ms|s)$/.exec(trimmed);
+  if (literal) {
+    return literal[2] === "ms" ? Number(literal[1]) / 1000 : Number(literal[1]);
+  }
+  const tokenRef = /^var\((--rialto-duration-[\w-]+)\)$/.exec(trimmed);
+  if (tokenRef) {
+    return durationTokensSec.get(tokenRef[1] as string) ?? Number.NaN;
+  }
+  const calcTokenOp = /^calc\(\s*var\((--rialto-duration-[\w-]+)\)\s*([*/])\s*([\d.]+)\s*\)$/.exec(
+    trimmed
+  );
+  if (calcTokenOp) {
+    const base = durationTokensSec.get(calcTokenOp[1] as string) ?? Number.NaN;
+    const factor = Number(calcTokenOp[3]);
+    return calcTokenOp[2] === "*" ? base * factor : base / factor;
+  }
+  const calcFactorFirst = /^calc\(\s*([\d.]+)\s*\*\s*var\((--rialto-duration-[\w-]+)\)\s*\)$/.exec(
+    trimmed
+  );
+  if (calcFactorFirst) {
+    const base = durationTokensSec.get(calcFactorFirst[2] as string) ?? Number.NaN;
+    return Number(calcFactorFirst[1]) * base;
+  }
+  return Number.NaN;
+}
+
 function totalSeconds(css: string, name: string, durationVar: string): number {
   const line = css.split("\n").find((l) => l.includes(`animation: ${name}`));
   expect(line).toBeDefined();
   expect(line).not.toMatch(/infinite/);
   const iterations = Number(/\s(\d+)(?:\s+(?:forwards|both))?;/.exec(line ?? "")?.[1]);
-  const seconds = Number(new RegExp(`${durationVar}:\\s*([\\d.]+)s`).exec(css)?.[1]);
+  const rawDuration = new RegExp(`${durationVar}:\\s*([^;]+);`).exec(css)?.[1];
+  const seconds = rawDuration ? parseDurationSeconds(rawDuration) : Number.NaN;
   return iterations * seconds;
 }
 

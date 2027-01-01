@@ -77,11 +77,13 @@ describe("HUD duration tokens", () => {
   );
 
   it("leaves literals that match no token alone", () => {
-    // `animation` shorthands are ambient loops, not interaction feedback: their
-    // durations match no token, so the guard must not demand one be invented.
-    const progress = readFileSync(join(COMPONENTS_DIR, "Progress", "Progress.module.css"), "utf-8");
+    // Literals that match no token (e.g. `0.3s`, `1.5s`) and `animation`
+    // shorthands are outside this guard's token-matching rule.
+    const sample = [
+      ".demo { transition: opacity 0.3s ease; }",
+      ".loop { animation: shimmer 1.5s ease infinite; }",
+    ].join("\n");
 
-    expect(progress).toContain("1.5s");
-    expect(findTokenizableLiterals(progress)).toEqual([]);
+    expect(findTokenizableLiterals(sample)).toEqual([]);
   });
 });
