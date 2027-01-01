@@ -39,6 +39,7 @@ import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { venueDate } from "../utils/service-day.js";
 import { usePausedTableIds } from "../hooks/usePausedTableIds.js";
 import { PageHeader } from "../components/PageHeader";
+import { KeepAwake } from "../components/KeepAwake.js";
 import { PageBody } from "../components/PageBody.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { OfflineBanner } from "../components/OfflineBanner.js";
@@ -677,6 +678,7 @@ export function HostStandPage() {
           <Text variant="label" color="primary" data-testid="host-stand-clock">
             {fmt.formatInstant(now, { hour: "numeric", minute: "2-digit" })}
           </Text>
+          <KeepAwake />
           <Button variant="primary" onClick={() => navigate("/timeline?walkin=true")}>
             {t("timeline.page.walkIn")}
           </Button>
@@ -736,6 +738,13 @@ export function HostStandPage() {
                   formatTableLabel={tableLabel}
                   onSelect={handleSelectSuggestion}
                 />
+                {onPhone && (
+                  <HostStandTableList
+                    tables={planTables}
+                    statuses={displayStatuses}
+                    onSelect={handleTableSelect}
+                  />
+                )}
                 <FloorPlanCanvas
                   floorPlan={plan}
                   tables={planTables}
@@ -755,13 +764,6 @@ export function HostStandPage() {
                   walls={plan.layoutJson.walls}
                   suggestedTables={floorPlanSuggestions}
                 />
-                {onPhone && (
-                  <HostStandTableList
-                    tables={planTables}
-                    statuses={displayStatuses}
-                    onSelect={handleTableSelect}
-                  />
-                )}
               </>
             ) : (
               plans.data &&

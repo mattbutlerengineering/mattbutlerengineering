@@ -6415,6 +6415,8 @@
       "statusUpdated": "{{table}} marquée comme {{status}}.",
       "onlyMarkedReady": "{{table}} est marquée prête, mais n’a pas pu être marquée disponible. {{detail}}"
     },
+    "keepAwake": "Garder l’écran allumé",
+    "wakeFailed": "Cet appareil n’a pas pu garder l’écran allumé.",
     "tableList": {
       "toggle": "Tables en liste",
       "label": "Tables"

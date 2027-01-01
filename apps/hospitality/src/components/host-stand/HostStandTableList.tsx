@@ -22,7 +22,7 @@ const labelOf = (table: Table) => table.tableNumber || table.name;
 export function HostStandTableList({ tables, statuses, onSelect }: HostStandTableListProps) {
   const { t } = useTranslation();
   const listId = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const sorted = [...tables].sort((a, b) =>
     labelOf(a).localeCompare(labelOf(b), undefined, { numeric: true })
   );

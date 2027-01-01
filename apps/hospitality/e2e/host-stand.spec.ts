@@ -164,7 +164,7 @@ const spoken = (page: Page): Promise<string[]> =>
 
 /** The overlay button for a table; its name is "Table 3, Seated" once the feed has a status. */
 const tableButton = (page: Page, label: string, tag = "en-US") =>
-  page.getByRole("button", {
+  page.getByTestId("floor-plan-canvas-wrapper").getByRole("button", {
     name: new RegExp(
       `^${copy(tag, "floorPlan.canvas.tableAria", { label }).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(,|$)`
     ),
