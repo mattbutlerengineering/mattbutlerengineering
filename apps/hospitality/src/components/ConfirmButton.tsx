@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button, ConfirmDialog, type ButtonProps } from "@mattbutlerengineering/rialto";
 
 export interface ConfirmButtonProps extends Omit<ButtonProps, "onClick"> {
@@ -22,6 +22,12 @@ export function ConfirmButton({ ask, onConfirm, ...button }: ConfirmButtonProps)
   // The button can lock behind an open question, e.g. a booking that starts to confirm by itself.
   if (asking && isLocked) setAsking(false);
 
+  // While it fades out the question keeps the handlers it had when open, so they read this instead.
+  const canAnswerRef = useRef(false);
+  useLayoutEffect(() => {
+    canAnswerRef.current = asking && !isLocked;
+  }, [asking, isLocked]);
+
   return (
     <>
       <Button {...button} onClick={() => !isLocked && setAsking(true)} />
@@ -33,8 +39,8 @@ export function ConfirmButton({ ask, onConfirm, ...button }: ConfirmButtonProps)
         confirmLabel={ask.confirmLabel}
         cancelLabel={ask.keepLabel}
         onConfirm={() => {
-          // Still on screen while it fades out.
-          if (isLocked || !asking) return;
+          if (!canAnswerRef.current) return;
+          canAnswerRef.current = false;
           setAsking(false);
           onConfirm();
         }}
