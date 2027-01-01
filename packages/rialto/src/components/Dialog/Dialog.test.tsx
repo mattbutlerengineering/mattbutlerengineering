@@ -120,6 +120,25 @@ describe("Dialog", () => {
       expect(onClose).toHaveBeenCalled();
     });
 
+    it("stays open when a drag that starts inside ends on the backdrop", () => {
+      const onClose = vi.fn();
+      render(
+        <Dialog open onClose={onClose}>
+          <p>Selectable text</p>
+        </Dialog>
+      );
+      const overlay = document.body.querySelector("[data-rialto-dialog-overlay]") as HTMLElement;
+
+      // A browser dispatches the click on the overlay, the two ends' common ancestor.
+      fireEvent.pointerDown(screen.getByText("Selectable text"));
+      fireEvent.click(overlay);
+      expect(onClose).not.toHaveBeenCalled();
+
+      fireEvent.pointerDown(overlay);
+      fireEvent.click(overlay);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
     it("portals a nested dialog outside the outer panel so the two do not share a box", () => {
       render(
         <Dialog open onClose={() => {}} title="Outer">
