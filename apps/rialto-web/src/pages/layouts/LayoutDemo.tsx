@@ -46,11 +46,7 @@ export function LayoutDemo() {
       {/* ── Hero ────────────────────────────────── */}
       <Hero
         eyebrow="Design System"
-        title={
-          <>
-            Build pages with <span style={{ color: "var(--rialto-accent)" }}>precision</span>
-          </>
-        }
+        title={<>Build pages with precision</>}
         subtitle="Footer, Hero, and PageHeader — the scaffolding toolkit for complete page layouts. Composable, responsive, and dark-mode aware."
         actions={
           <>

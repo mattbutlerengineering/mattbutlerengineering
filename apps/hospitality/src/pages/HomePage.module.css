@@ -34,7 +34,7 @@
   align-items: center;
   gap: var(--rialto-space-md);
   padding-block: var(--rialto-space-sm);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
 }
 
 .reservationItem:last-child {
@@ -105,7 +105,7 @@
   display: flex;
   gap: var(--rialto-space-sm);
   padding-block: var(--rialto-space-sm);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
 }
 
 .activityItem:last-child {

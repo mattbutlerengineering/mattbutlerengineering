@@ -51,7 +51,7 @@ export function NotFoundPage() {
       headingLevel={1}
       description={copy.description}
       action={
-        <Link to="/" style={{ color: "var(--rialto-link-color)" }}>
+        <Link to="/" style={{ color: "var(--rialto-text-primary)" }}>
           {copy.home}
         </Link>
       }

@@ -65,7 +65,7 @@
   gap: var(--rialto-space-2xs);
   padding: var(--lb-pad);
   background: var(--lb-plate);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   box-shadow: var(--rialto-shadow-pressed), var(--rialto-shadow-sm);
 }

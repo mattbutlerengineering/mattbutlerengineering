@@ -43,7 +43,7 @@
   align-items: center;
   gap: var(--rialto-space-sm);
   padding-top: var(--rialto-space-sm);
-  border-top: 1px solid var(--rialto-border);
+  border-top: 1px solid var(--rialto-border-subtle);
 }
 
 .formActions > :last-child {
@@ -74,7 +74,7 @@
   display: flex;
   justify-content: space-between;
   padding: var(--rialto-space-2xs) 0;
-  border-bottom: 1px solid var(--rialto-border);
+  border-bottom: 1px solid var(--rialto-border-subtle);
   font-size: var(--rialto-text-sm);
 }
 

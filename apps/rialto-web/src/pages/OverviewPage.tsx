@@ -109,6 +109,7 @@ export function OverviewPage() {
               <Card
                 key={section.label}
                 variant="elevated"
+                interactive
                 className={styles.categoryCard}
                 onClick={() => firstItem && navigate(firstItem.path, { viewTransition: true })}
                 style={{ cursor: "pointer" }}

@@ -16,8 +16,7 @@
 /* ── Small size ──────────────────────────────── */
 .sm {
   padding: 1px var(--rialto-space-2xs);
-  /* stylelint-disable-next-line declaration-property-value-allowed-list -- between type tokens: the nearest one would resize it */
-  font-size: 10px;
+  font-size: var(--rialto-text-xs);
 }
 
 /* ── Status dot ──────────────────────────────── */

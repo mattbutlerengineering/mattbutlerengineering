@@ -44,5 +44,5 @@
 }
 
 .privacyLink:hover {
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
 }

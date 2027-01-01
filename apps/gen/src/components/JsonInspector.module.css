@@ -5,7 +5,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-inline-start: 1px solid var(--rialto-border);
+  border-inline-start: 1px solid var(--rialto-border-subtle);
   background-color: var(--rialto-surface-recessed);
   font-family: var(--rialto-font-mono);
 }
@@ -16,7 +16,7 @@
   align-items: center;
   gap: var(--rialto-space-xs);
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   background-color: var(--rialto-surface);
   flex-shrink: 0;
 }
@@ -85,7 +85,7 @@
   display: flex;
   align-items: flex-start;
   padding-inline-start: var(--rialto-space-xs);
-  border-block-end: 1px solid color-mix(in srgb, var(--rialto-border) 50%, transparent);
+  border-block-end: 1px solid color-mix(in srgb, var(--rialto-border-subtle) 50%, transparent);
   padding-block: calc(var(--rialto-space-2xs) / 2);
 }
 
@@ -184,7 +184,7 @@
 /* --- Syntax highlighting --- */
 
 .jsonKey {
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
   font-weight: var(--rialto-weight-medium);
 }
 

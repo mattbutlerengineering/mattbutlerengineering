@@ -80,7 +80,7 @@
   font-size: var(--rialto-text-3xl);
   font-weight: var(--rialto-weight-medium);
   line-height: 1;
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
   flex-shrink: 0;
 }
 
@@ -129,7 +129,7 @@
 }
 
 .wsDetails {
-  border-top: 1px solid var(--rialto-border);
+  border-top: 1px solid var(--rialto-border-subtle);
   padding-top: var(--rialto-space-sm);
   display: flex;
   flex-direction: column;

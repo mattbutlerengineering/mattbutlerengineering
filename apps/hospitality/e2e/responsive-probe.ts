@@ -102,7 +102,9 @@ export const RESPONSIVE_PROBE = () => {
       );
   }
 
+  // ADR-094: a key cap is a picture of a key, so it may be smaller than the 12px floor.
   const smallText = all
+    .filter((el) => el.closest("kbd") === null)
     .filter((el) => el.children.length === 0 && (el.textContent ?? "").trim() !== "")
     .filter((el) => parseFloat(getComputedStyle(el).fontSize) < 12)
     .slice(0, 10)

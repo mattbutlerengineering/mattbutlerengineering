@@ -333,11 +333,6 @@ describe("App", () => {
     expect(gate.container.querySelector("[data-guest-surface]")).toBeNull();
   });
 
-  it("raises the smallest text to 12px on guest pages (#15335)", () => {
-    const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "index.css"), "utf8");
-    expect(css).toMatch(/html:has\(\[data-guest-surface\]\) \{\s*--rialto-text-xs: 0\.75rem;/);
-  });
-
   it.each([
     ["PublicBookingPage", "menuLink"],
     ["PublicMenu", "bookLink"],

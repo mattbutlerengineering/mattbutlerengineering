@@ -31,7 +31,7 @@
 
 /* ── Stepper buttons ─────────────────────────── */
 .stepper {
-  composes: aluminum from "../../styles/surfaces.module.css";
+  composes: aluminumControl from "../../styles/surfaces.module.css";
   composes: focusRing from "../../styles/surfaces.module.css";
 
   display: flex;
@@ -108,8 +108,8 @@
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
   text-align: center;
-  border-inline-start: 1px solid var(--rialto-border);
-  border-inline-end: 1px solid var(--rialto-border);
+  border-inline-start: 1px solid var(--rialto-border-subtle);
+  border-inline-end: 1px solid var(--rialto-border-subtle);
   outline: var(--rialto-focus-ring-width) solid transparent;
 
   /* Hide spinners */

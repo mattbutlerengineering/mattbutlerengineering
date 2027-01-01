@@ -6,7 +6,7 @@
   padding: var(--rialto-space-sm) var(--rialto-space-md);
   border-radius: var(--rialto-radius-soft);
   background: var(--rialto-surface-elevated);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-inline-start: 3px solid var(--rialto-border-strong);
 }
 

@@ -12,7 +12,7 @@
   align-items: flex-start;
   gap: var(--rialto-space-md);
   padding: var(--rialto-space-md) var(--rialto-space-lg);
-  border-bottom: 1px solid var(--rialto-border);
+  border-bottom: 1px solid var(--rialto-border-subtle);
   flex-shrink: 0;
 }
 
@@ -694,7 +694,7 @@
 
 .elementCard {
   background: var(--rialto-surface-elevated);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
   font-size: var(--rialto-text-sm);
@@ -777,7 +777,7 @@
   padding: 0 var(--rialto-space-xs);
   background: none;
   border: 0;
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
   font: inherit;
   font-size: var(--rialto-text-sm);
   text-decoration: underline;
@@ -837,7 +837,7 @@
   border: 0;
   background: transparent;
   padding: 0;
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
   font: inherit;
   cursor: pointer;
   text-decoration: underline;

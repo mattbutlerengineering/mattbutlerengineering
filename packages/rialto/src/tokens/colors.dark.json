@@ -37,7 +37,7 @@
         "$type": "color"
       },
       "secondary": {
-        "$value": "rgb(253 252 250 / 0.6)",
+        "$value": "rgb(253 252 250 / 0.72)",
         "$type": "color"
       },
       "tertiary": {
@@ -56,6 +56,10 @@
     "border": {
       "default": {
         "$value": "rgb(255 255 255 / 0.4)",
+        "$type": "color"
+      },
+      "subtle": {
+        "$value": "rgb(255 255 255 / 0.18)",
         "$type": "color"
       },
       "strong": {

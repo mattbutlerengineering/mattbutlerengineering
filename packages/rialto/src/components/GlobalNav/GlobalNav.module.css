@@ -12,7 +12,7 @@
   top: 0;
   z-index: var(--rialto-z-sticky);
   background: var(--rialto-surface);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
 }
 
 .inner {
@@ -112,7 +112,7 @@
   padding: 8px;
   list-style: none;
   background: var(--rialto-surface-elevated);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: 8px;
 }
 
@@ -214,7 +214,7 @@
   list-style: none;
   margin: 0;
   padding: 12px 2rem 2rem;
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   background: var(--rialto-surface);
 }
 
@@ -234,7 +234,7 @@
 .mobileGroupLabel {
   display: block;
   font-family: var(--rialto-font-sans);
-  font-size: 0.694rem;
+  font-size: 0.75rem;
   font-weight: 500;
   letter-spacing: var(--rialto-tracking-wide);
   color: var(--rialto-text-secondary);

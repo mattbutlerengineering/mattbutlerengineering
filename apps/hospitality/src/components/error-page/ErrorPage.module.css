@@ -52,7 +52,8 @@
 }
 
 .guestLink {
-  color: var(--rialto-link-color);
+  color: var(--rialto-text-primary);
+  text-decoration: underline;
 }
 
 .art {
@@ -94,7 +95,8 @@
 .statusLink {
   display: inline-flex;
   align-items: center;
-  color: var(--rialto-link-color);
+  color: var(--rialto-text-primary);
+  text-decoration: underline;
 }
 
 @media (pointer: coarse), (max-width: 1024px) {

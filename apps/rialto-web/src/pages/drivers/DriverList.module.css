@@ -50,7 +50,7 @@
 }
 
 .driverName:hover {
-  color: var(--rialto-accent);
+  text-decoration: underline;
 }
 
 .driverName:focus-visible {

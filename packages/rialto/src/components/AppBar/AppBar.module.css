@@ -8,7 +8,7 @@
   justify-content: space-between;
   row-gap: var(--rialto-space-xs);
   padding: var(--rialto-space-sm) var(--rialto-space-lg);
-  border-bottom: 1px solid var(--rialto-border);
+  border-bottom: 1px solid var(--rialto-border-subtle);
   background: var(--rialto-surface-elevated);
 }
 

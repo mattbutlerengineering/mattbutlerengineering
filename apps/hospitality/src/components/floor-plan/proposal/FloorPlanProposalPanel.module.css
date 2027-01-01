@@ -65,7 +65,7 @@
     padding-inline: var(--rialto-space-md);
     padding-block-start: var(--rialto-space-md);
     background: var(--rialto-surface);
-    border-block-start: 1px solid var(--rialto-border);
+    border-block-start: 1px solid var(--rialto-border-subtle);
     box-shadow: var(--rialto-shadow-lg);
   }
 }

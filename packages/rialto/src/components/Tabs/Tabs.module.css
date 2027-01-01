@@ -11,7 +11,7 @@
   display: flex;
   gap: var(--rialto-space-2xs);
   position: relative;
-  border-bottom: 1px solid var(--rialto-border);
+  border-bottom: 1px solid var(--rialto-border-subtle);
   min-inline-size: 0;
   max-inline-size: 100%;
 }

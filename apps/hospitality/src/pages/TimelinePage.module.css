@@ -163,7 +163,7 @@
 /* Detail sidebar */
 .sidebar {
   width: 20rem;
-  border-inline-start: 1px solid var(--rialto-border);
+  border-inline-start: 1px solid var(--rialto-border-subtle);
   background: var(--rialto-surface);
   padding: var(--rialto-space-md);
   overflow: auto;

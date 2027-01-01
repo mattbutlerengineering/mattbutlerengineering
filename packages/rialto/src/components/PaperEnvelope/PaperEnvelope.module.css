@@ -32,7 +32,7 @@
   padding: var(--rialto-space-lg);
   padding-block-end: calc(var(--paperenvelope-tuck) + var(--rialto-space-md));
   overflow-wrap: anywhere;
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   box-shadow: var(--rialto-shadow-sm);
   transition:
     transform var(--rialto-duration-scene) var(--rialto-ease-precision) var(--rialto-duration-scene),
@@ -50,7 +50,7 @@
   margin-block-start: calc(var(--paperenvelope-tuck) * -1);
   padding: var(--rialto-space-md);
   background-color: var(--rialto-surface-tinted);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   box-shadow: var(--rialto-shadow-md);
 }
 

@@ -73,17 +73,12 @@ describe("sections(props)", () => {
     }
   });
 
-  it("hides the Admin section for non-admins and shows it for admins", () => {
-    expect(ids(props({ flags: { isAdmin: false } }))).not.toContain("admin");
-    expect(sections(props({ flags: { isAdmin: false } })).map((s) => s.id)).not.toContain("Admin");
-    const admin = props({ flags: { isAdmin: true } });
-    expect(ids(admin)).toContain("admin");
-    const setupAdmin = props({
-      flags: { isAdmin: true },
-      readiness: { status: "setup", steps: [] },
-    });
-    expect(ids(setupAdmin)).toContain("admin");
-    expect(ids(props({ readiness: { status: "setup", steps: [] } }))).not.toContain("admin");
+  it("lists the same items for an administrator: hospitality has no admin page", () => {
+    for (const readiness of [props().readiness, { status: "setup", steps: [] } as const]) {
+      expect(ids(props({ flags: { isAdmin: true }, readiness }))).toEqual(
+        ids(props({ flags: { isAdmin: false }, readiness }))
+      );
+    }
   });
 
   it("emits every action kind in the existing NavAction union", () => {

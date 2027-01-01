@@ -16,7 +16,7 @@
   max-inline-size: 100%;
   min-inline-size: 0;
   border-radius: var(--rialto-radius-soft);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
 }
 
 /* ── Table ───────────────────────────────────── */
@@ -52,7 +52,7 @@
   text-transform: uppercase;
   text-align: start;
   white-space: nowrap;
-  border-bottom: 1px solid var(--rialto-border);
+  border-bottom: 1px solid var(--rialto-border-subtle);
   user-select: none;
 }
 
@@ -100,7 +100,7 @@
 .td {
   padding: var(--rialto-space-sm) var(--rialto-space-md);
   color: var(--rialto-text-primary);
-  border-bottom: 1px solid var(--rialto-border);
+  border-bottom: 1px solid var(--rialto-border-subtle);
 }
 
 .tr:last-child .td {

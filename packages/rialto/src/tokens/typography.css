@@ -8,8 +8,8 @@
   --rialto-font-mono: "DM Mono", ui-monospace, monospace;
 
   /* ── Type scale (minor third — 1.2 ratio) ─── */
-  /* Badges, fine print, legal text */
-  --rialto-text-xs: 0.694rem; /* ~11px */
+  /* Badges, fine print, legal text. 12px is the floor (ADR-094), so this step is off the ratio */
+  --rialto-text-xs: 0.75rem; /* 12px */
   /* Captions, helper text, timestamps */
   --rialto-text-sm: 0.833rem; /* ~13px */
   /* Body text (default size) */

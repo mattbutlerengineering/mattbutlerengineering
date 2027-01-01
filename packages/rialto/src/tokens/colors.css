@@ -26,8 +26,8 @@
   /* ── Text ─────────────────────────────────────── */
   /* Headings, body text, primary labels (16.28:1 on surface — WCAG AAA) */
   --rialto-text-primary: #1a1918;
-  /* Descriptions, helper text, secondary labels (5.27:1 on surface — WCAG AA) */
-  --rialto-text-secondary: #6b6660;
+  /* Descriptions, helper text, secondary labels (7.16:1 on surface — WCAG AA) */
+  --rialto-text-secondary: #57524d;
   /* Placeholders, disabled text, timestamps (5.10:1 on surface, 4.58:1 on recessed — WCAG AA) */
   --rialto-text-tertiary: #6c6868;
   /* Text on accent-filled backgrounds (primary buttons, badges) */
@@ -36,8 +36,10 @@
   --rialto-text-on-error: #fdfcfa;
 
   /* ── Border ───────────────────────────────────── */
-  /* Default borders for cards, inputs, dividers (3.06:1 on surface — WCAG AA UI) */
+  /* Edges of controls: inputs, buttons, toggles (3.06:1 on surface — WCAG AA UI) */
   --rialto-border: #918d87;
+  /* Decorative lines: card outlines, dividers, gridlines (1.54:1 on surface). Never the only edge of a control */
+  --rialto-border-subtle: #cdc8bf;
   /* Emphasized borders, active input outlines (3.49:1 on surface — WCAG AA UI) */
   --rialto-border-strong: #88837c;
 
@@ -122,13 +124,14 @@
 
   /* ── Text ─────────────────────────────────────── */
   --rialto-text-primary: rgb(253 252 250 / 0.92);
-  --rialto-text-secondary: rgb(253 252 250 / 0.6);
+  --rialto-text-secondary: rgb(253 252 250 / 0.72);
   --rialto-text-tertiary: rgb(253 252 250 / 0.5);
   --rialto-text-on-accent: #1a1918;
   --rialto-text-on-error: #1a1918;
 
   /* ── Border ───────────────────────────────────── */
   --rialto-border: rgb(255 255 255 / 0.4);
+  --rialto-border-subtle: rgb(255 255 255 / 0.18);
   --rialto-border-strong: rgb(255 255 255 / 0.6);
 
   /* ── Accent (Same gold, slightly brighter for dark backgrounds) ─ */
@@ -199,8 +202,8 @@
   /* ── Text ─────────────────────────────────────── */
   /* Headings, body text, primary labels (16.28:1 on surface — WCAG AAA) */
   --rialto-text-primary: #1a1918;
-  /* Descriptions, helper text, secondary labels (5.27:1 on surface — WCAG AA) */
-  --rialto-text-secondary: #6b6660;
+  /* Descriptions, helper text, secondary labels (7.16:1 on surface — WCAG AA) */
+  --rialto-text-secondary: #57524d;
   /* Placeholders, disabled text, timestamps (5.10:1 on surface, 4.58:1 on recessed — WCAG AA) */
   --rialto-text-tertiary: #6c6868;
   /* Text on accent-filled backgrounds (primary buttons, badges) */
@@ -209,8 +212,10 @@
   --rialto-text-on-error: #fdfcfa;
 
   /* ── Border ───────────────────────────────────── */
-  /* Default borders for cards, inputs, dividers (3.06:1 on surface — WCAG AA UI) */
+  /* Edges of controls: inputs, buttons, toggles (3.06:1 on surface — WCAG AA UI) */
   --rialto-border: #918d87;
+  /* Decorative lines: card outlines, dividers, gridlines (1.54:1 on surface). Never the only edge of a control */
+  --rialto-border-subtle: #cdc8bf;
   /* Emphasized borders, active input outlines (3.49:1 on surface — WCAG AA UI) */
   --rialto-border-strong: #88837c;
 
@@ -291,9 +296,10 @@
   --rialto-surface: #e9dfcf;
   --rialto-focus-gap: #e9dfcf;
   --rialto-text-primary: #1a1918;
-  --rialto-text-secondary: #5f5a54;
+  --rialto-text-secondary: #4c4742;
   --rialto-text-tertiary: #625d57;
   --rialto-border: #7a746c;
+  --rialto-border-subtle: #bdb5a6;
   --rialto-border-strong: #6e6861;
   /* Deeper gold: the base #b0841e ring is 2.58:1 on tinted */
   --rialto-focus-ring: #8f6a14;
@@ -303,9 +309,10 @@
   --rialto-surface: #e9dfcf;
   --rialto-focus-gap: #e9dfcf;
   --rialto-text-primary: #1a1918;
-  --rialto-text-secondary: #5f5a54;
+  --rialto-text-secondary: #4c4742;
   --rialto-text-tertiary: #625d57;
   --rialto-border: #7a746c;
+  --rialto-border-subtle: #bdb5a6;
   --rialto-border-strong: #6e6861;
   /* Deeper gold: the base #b0841e ring is 2.58:1 on tinted */
   --rialto-focus-ring: #8f6a14;
@@ -315,10 +322,11 @@
   --rialto-surface: #4a3a5c;
   --rialto-focus-gap: #4a3a5c;
   --rialto-text-primary: #f6efe2;
-  --rialto-text-secondary: rgb(246 239 226 / 0.72);
-  /* Same as secondary: a fainter ivory fails on velvet */
+  --rialto-text-secondary: rgb(246 239 226 / 0.88);
+  /* The faintest ivory that reads on velvet */
   --rialto-text-tertiary: rgb(246 239 226 / 0.72);
   --rialto-border: rgb(246 239 226 / 0.45);
+  --rialto-border-subtle: rgb(246 239 226 / 0.2);
   --rialto-border-strong: rgb(246 239 226 / 0.6);
   --rialto-focus-ring: #d4a23a;
   /* Velvet error red: the base #b84a3c is under 3:1 on velvet */
@@ -331,9 +339,10 @@
   --rialto-surface: #3b2f4a;
   --rialto-focus-gap: #3b2f4a;
   --rialto-text-primary: rgb(253 252 250 / 0.92);
-  --rialto-text-secondary: rgb(253 252 250 / 0.6);
+  --rialto-text-secondary: rgb(253 252 250 / 0.75);
   --rialto-text-tertiary: rgb(253 252 250 / 0.55);
   --rialto-border: rgb(255 255 255 / 0.4);
+  --rialto-border-subtle: rgb(255 255 255 / 0.18);
   --rialto-border-strong: rgb(255 255 255 / 0.6);
   --rialto-focus-ring: #d4a23a;
   --rialto-error: #ff9a8a;
@@ -344,10 +353,11 @@
   --rialto-surface: #4a3a5c;
   --rialto-focus-gap: #4a3a5c;
   --rialto-text-primary: #f6efe2;
-  --rialto-text-secondary: rgb(246 239 226 / 0.72);
-  /* Same as secondary: a fainter ivory fails on velvet */
+  --rialto-text-secondary: rgb(246 239 226 / 0.88);
+  /* The faintest ivory that reads on velvet */
   --rialto-text-tertiary: rgb(246 239 226 / 0.72);
   --rialto-border: rgb(246 239 226 / 0.45);
+  --rialto-border-subtle: rgb(246 239 226 / 0.2);
   --rialto-border-strong: rgb(246 239 226 / 0.6);
   --rialto-focus-ring: #d4a23a;
   /* Velvet error red: the base #b84a3c is under 3:1 on velvet */

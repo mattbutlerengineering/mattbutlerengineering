@@ -25,7 +25,7 @@
   flex-direction: column;
   gap: var(--rialto-space-xs);
   padding-top: var(--rialto-space-xs);
-  border-top: 1px solid var(--rialto-border);
+  border-top: 1px solid var(--rialto-border-subtle);
 }
 
 .rowHead {

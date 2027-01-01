@@ -6,7 +6,7 @@
   min-width: 0;
   box-sizing: border-box;
   padding-block-start: var(--rialto-space-md);
-  border-block-start: 1px solid var(--rialto-border);
+  border-block-start: 1px solid var(--rialto-border-subtle);
 }
 
 .header {

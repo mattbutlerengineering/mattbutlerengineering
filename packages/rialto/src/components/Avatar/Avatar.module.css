@@ -73,8 +73,7 @@
 }
 
 .sm .initials {
-  /* stylelint-disable-next-line declaration-property-value-allowed-list -- between type tokens: the nearest one would resize it */
-  font-size: 0.6rem;
+  font-size: var(--rialto-text-xs);
 }
 .md .initials {
   font-size: var(--rialto-text-xs);
@@ -142,8 +141,7 @@
 
 .overflowText {
   font-family: var(--rialto-font-mono);
-  /* stylelint-disable-next-line declaration-property-value-allowed-list -- between type tokens: the nearest one would resize it */
-  font-size: 0.6rem;
+  font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);
   /* text-secondary fails WCAG AA against this badge's matte background
      (3.85:1, needs 4.5:1) — text-primary clears it comfortably. */
