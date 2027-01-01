@@ -20,7 +20,7 @@ import { runWrite } from "./gen-write-outcome.js";
  * stays on the Menus page.
  */
 
-const PRICE = /^\d+$|^\d+\.\d\d?$/;
+const PRICE = /^\d+$|^\d+\.\d{1,3}$/;
 
 type Menu = Awaited<ReturnType<ApiClient["menus"]["list"]>>[number];
 type MenuDetail = Awaited<ReturnType<ApiClient["menus"]["getById"]>>;
@@ -210,7 +210,9 @@ export function createMenuTools(
             .string()
             .regex(PRICE)
             .optional()
-            .describe('The new price as plain digits with up to two decimals, like "16.50"'),
+            .describe(
+              'The new price as plain digits with no more decimals than the currency has, like "16.50"'
+            ),
           name: z.string().min(1).optional().describe("The item's new name"),
           description: z.string().min(1).optional().describe("The item's new description"),
         })

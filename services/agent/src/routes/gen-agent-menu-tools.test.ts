@@ -383,7 +383,7 @@ describe("menu chat tools", () => {
       expect(schema.safeParse({ menu: "Dinner", item: "Burrata", price: "$16" }).success).toBe(
         false
       );
-      expect(schema.safeParse({ menu: "Dinner", item: "Burrata", price: "16.105" }).success).toBe(
+      expect(schema.safeParse({ menu: "Dinner", item: "Burrata", price: "16.1055" }).success).toBe(
         false
       );
       expect(schema.safeParse({ menu: "Dinner", item: "Burrata", price: "16.1" }).success).toBe(
@@ -423,6 +423,27 @@ describe("menu chat tools", () => {
 
       expect(result).toMatchObject({ error: expect.stringMatching(/JPY.*Nothing was changed/) });
       expect(api.menus.updateItem).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a currency with three decimals (#15724)", () => {
+    beforeEach(() => {
+      api.venues.get.mockResolvedValue({ id: "v1", currencyCode: "KWD" });
+    });
+
+    it.each([
+      ["1.275", 1275],
+      ["1.250", 1250],
+    ])("saves %s as %i fils", async (price, priceCents) => {
+      const tools = createAgentTools(log, api as never, { venueId: "v1" });
+      const schema = tools.update_menu_item!.inputSchema as unknown as {
+        safeParse: (v: unknown) => { success: boolean };
+      };
+      expect(schema.safeParse({ menu: "Dinner", item: "Burrata", price }).success).toBe(true);
+
+      await run("update_menu_item", { menu: "Dinner", item: "Burrata", price });
+
+      expect(api.menus.updateItem).toHaveBeenCalledWith("v1", "m1", "s1", "i1", { priceCents });
     });
   });
 
