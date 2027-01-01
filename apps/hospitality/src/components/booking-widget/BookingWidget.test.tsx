@@ -323,14 +323,22 @@ describe("BookingWidget", () => {
   // venueSlug is mandatory for booking since #4487 — the hold lifecycle runs
   // through /public/v1/venues/:slug/holds, the only hold route an anonymous
   // widget may call.
-  const renderWidget = () => {
+  const renderWidget = (props: Partial<React.ComponentProps<typeof BookingWidget>> = {}) => {
     const client = new QueryClient();
-    return render(<BookingWidget venueId="v1" venueSlug="the-oak-table" />, {
+    return render(<BookingWidget venueId="v1" venueSlug="the-oak-table" {...props} />, {
       wrapper: ({ children }) => (
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       ),
     });
   };
+
+  it("tells the page which step the guest is on, from the first one (ADR-103)", async () => {
+    const onStepReached = vi.fn();
+    await act(async () => {
+      renderWidget({ onStepReached });
+    });
+    expect(onStepReached.mock.calls).toEqual([["date-party"]]);
+  });
 
   it("bounds the date picker by the venue's maxAdvanceBooking", async () => {
     mockApi.venues.getPublicConfig.mockResolvedValue({

@@ -926,6 +926,28 @@ const publicFunnelFixtures: Record<string, RouteFixture> = {
       );
     },
   },
+  "POST /public/v1/venues/:slug/booking-steps": {
+    kind: "ok",
+    run: async (ctx) => {
+      const payload = { step: "date-party" };
+      expectOk(
+        await asAdmin(ctx, {
+          method: "POST",
+          url: `/public/v1/venues/${ctx.venueA.slug}/booking-steps`,
+          payload,
+        }),
+        "count a booking step under the slug-resolved venue"
+      );
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "POST",
+          url: `/public/v1/venues/${UNKNOWN_SLUG}/booking-steps`,
+          payload,
+        }),
+        "unknown slug"
+      );
+    },
+  },
   // Venue A's maxPartySize is 12, so a party of 20 is an event request; the row
   // lands under the slug-resolved venue's RLS context.
   "POST /public/v1/venues/:slug/event-requests": {

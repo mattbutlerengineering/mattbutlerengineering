@@ -108,6 +108,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-100](ADR-100-typed-input-is-not-discarded-by-accident.md)                           | Typed Input Is Not Discarded by Accident                                                         | active                                          | 2027-01-01 |
 | [ADR-101](ADR-101-signed-in-pages-carry-only-the-apps-navigation.md)                     | Signed-In Pages Carry Only the App's Navigation                                                  | active                                          | 2027-01-01 |
 | [ADR-102](ADR-102-hospitality-is-an-installable-web-app-not-an-offline-app.md)           | Hospitality Is an Installable Web App, Not an Offline App                                        | active                                          | 2027-01-01 |
+| [ADR-103](ADR-103-each-user-facing-feature-names-one-number-it-should-move.md)           | Each User-Facing Feature Names One Number It Should Move                                         | active                                          | 2027-01-01 |
 
 ## Format
 

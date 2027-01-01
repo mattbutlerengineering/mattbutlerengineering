@@ -173,6 +173,7 @@ model Venue {
   closureOutcomes           ClosureOutcome[]
   guestWinBacks             GuestWinBack[]
   noSlotSearches            NoSlotSearch[]
+  bookingStepCounts         BookingStepCount[]
   guestMemberships          GuestMembership[]
   guestAgentTokens          GuestAgentToken[]
   guestAgentAudits          GuestAgentAudit[]
@@ -1328,6 +1329,21 @@ model NoSlotSearch {
 
   @@unique([venueId, date, requestedMinute, partySize])
   @@map("no_slot_searches")
+}
+
+/// Times the public booking page reached each step on a service day (ADR-103). Counts only.
+model BookingStepCount {
+  id        String   @id @default(cuid())
+  venueId   String   @map("venue_id")
+  venue     Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  step      String
+  count     Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([venueId, date, step])
+  @@map("booking_step_counts")
 }
 
 enum MembershipTier {

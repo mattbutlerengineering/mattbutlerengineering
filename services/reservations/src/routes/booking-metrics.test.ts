@@ -123,6 +123,7 @@ const mockMetrics = {
     },
     rejectedTransitions: 2,
   },
+  steps: { "date-party": 9, "time-slot": 6, "guest-details": 4, payment: 1, confirmation: 3 },
   bySource: {
     direct: 4,
     embed: 1,

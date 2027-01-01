@@ -15,6 +15,7 @@ import type {
   SlotAlertResponse,
   SlotAlertStatusView,
   ClaimSlotAlertResponse,
+  BookingStepName,
 } from "@mbe/types";
 import type { EventRequestBody, EventRequestResult } from "@mbe/types/schemas";
 import {
@@ -31,6 +32,7 @@ import {
   SlotAlertResponseSchema,
   ClaimSlotAlertResponseSchema,
   slotAlertEndpoints,
+  bookingStepEndpoints,
 } from "@mbe/types";
 import { z } from "zod";
 import type { ApiClient } from "./client.js";
@@ -64,6 +66,11 @@ export class PublicVenueClient {
       undefined,
       PublicMemberStatusSchema
     );
+  }
+
+  /** Counts one reached step of the public booking page (ADR-103). Says nothing about the guest. */
+  async countBookingStep(slug: string, step: BookingStepName): Promise<void> {
+    await this.client.call(bookingStepEndpoints.count, { params: { slug }, body: { step } });
   }
 
   /**

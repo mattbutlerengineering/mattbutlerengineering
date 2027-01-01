@@ -56,6 +56,7 @@ Perform the **Zero-Touch Audit** in [AGENTS.md](./AGENTS.md): `pnpm lint`, `pnpm
 
 Every stage — including autorun's per-stage subagents — must run the hook for its stage and record the outcome in that stage's artifact.
 
+- **`prd`:** state the assumption, a counts-only measure, a drop bar (ADR-103).
 - **`implement` (before first push):** Run the checks in [`.claude/skills/local-ci-precheck/SKILL.md`](./.claude/skills/local-ci-precheck/SKILL.md) directly (`disable-model-invocation`), fix every failure before pushing. Record in PR body / `breakdown.md`.
 - **`ship` (pre-flight):** Same `local-ci-precheck` steps on final branch head; red = failed pre-flight. Record in `release.md`.
 - **`operate` (retro):** Run `/idea-to-prod:knowledge-base` harvest (`<idea-to-prod plugin>/tools/kb.py harvest <main checkout root> --days N`); propose `gotchas.md` entries as follow-ups (zero findings is valid). Record in `retro.md`. The `idea-to-prod` plugin is available in local sessions only; in cloud routines or GitHub Actions, record as skipped with that reason.

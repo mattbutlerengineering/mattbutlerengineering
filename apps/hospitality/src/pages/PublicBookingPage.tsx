@@ -19,6 +19,7 @@ import {
   useBookingPrefill,
 } from "../components/booking-widget/GuestConciergeTrigger.js";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
+import { useBookingStepCounts } from "../hooks/useBookingStepCounts.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import styles from "./PublicBookingPage.module.css";
 import { homeUrl } from "../lib/host-brand.js";
@@ -84,6 +85,7 @@ function PublicBookingPageContent() {
   // which the deposit-only public config endpoint deliberately withholds
   // (#4022). The public client attaches no access token.
   const publicApiClient = usePublicApiClient({ baseUrl: BASE_URL, maxRetries: 0 });
+  const countStep = useBookingStepCounts(publicApiClient, venueSlug);
 
   // Tracks the widget's currently-held (not yet confirmed) reservation slot,
   // updated via BookingWidget's onHoldChange — see the pagehide handler below.
@@ -335,6 +337,7 @@ function PublicBookingPageContent() {
               prefill={prefill}
               initialVenueConfig={venueConfig}
               onSearchCriteriaChange={setLiveCriteria}
+              onStepReached={countStep}
               onHoldChange={(info) => {
                 activeHoldRef.current = info;
               }}

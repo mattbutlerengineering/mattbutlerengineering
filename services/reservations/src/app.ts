@@ -49,6 +49,7 @@ import { publicTimeWaitlistRoutes } from "./routes/public-time-waitlist.js";
 import { publicSlotAlertRoutes } from "./routes/public-slot-alerts.js";
 import { eventRequestRoutes } from "./routes/event-requests.js";
 import { recoveryCaseRoutes } from "./routes/recovery-cases.js";
+import { publicBookingStepRoutes } from "./routes/public-booking-steps.js";
 import { publicEventRequestRoutes } from "./routes/public-event-requests.js";
 import { confirmAttendanceRoutes } from "./routes/confirm-attendance.js";
 import { manageReservationRoutes } from "./routes/manage-reservation.js";
@@ -792,6 +793,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   await fastify.register(manageSignalRoutes);
   await fastify.register(manageInviteRoutes);
   await fastify.register(manageTimeUpgradeRoutes);
+  await fastify.register(publicBookingStepRoutes);
   await fastify.register(publicGuestTokenRoutes);
   await fastify.register(publicInviteRoutes);
   await fastify.register(publicProposalRoutes);
