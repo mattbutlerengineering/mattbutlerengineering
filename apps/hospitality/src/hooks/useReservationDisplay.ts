@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { phoneSearchForms } from "@mbe/types";
+import { EVENT_HOLD_RELEASE_REASONS, phoneSearchForms } from "@mbe/types";
 import type { Reservation, ReservationStatus } from "@mbe/types";
 import { searchText } from "../utils/search-text.js";
 import { dayTotals } from "../utils/reservation-service-groups.js";
@@ -7,6 +7,9 @@ import { useReservations } from "./useReservations.js";
 
 /** Text that can only be a phone number, or part of one. A pasted number may use any dash. */
 const PHONE_TEXT = /^[\d\s()+./\p{Pd}]+$/u;
+
+/** Tables held while the guest paid, then let go: the event was never booked on them. */
+const RELEASED_HOLDS: readonly (string | null | undefined)[] = EVENT_HOLD_RELEASE_REASONS;
 
 /* ── Types ───────────────────────────────────────────── */
 
@@ -68,7 +71,9 @@ export function useReservationDisplay({
   const stats = useMemo<ReservationDisplayStats>(() => {
     const confirmed = allReservations.filter((r) => r.status === "CONFIRMED").length;
     const pending = allReservations.filter((r) => r.status === "PENDING").length;
-    const cancelled = allReservations.filter((r) => r.status === "CANCELLED").length;
+    // Tables held for a Big Table event and let go were never booked, so nobody cancelled them.
+    const booked = allReservations.filter((r) => !RELEASED_HOLDS.includes(r.cancellationReason));
+    const cancelled = booked.filter((r) => r.status === "CANCELLED").length;
     return { total: dayTotals(allReservations).bookings, confirmed, pending, cancelled };
   }, [allReservations]);
 
