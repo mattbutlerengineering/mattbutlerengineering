@@ -32,6 +32,8 @@ function Editor({ venue }: { venue: Venue }) {
       <form
         className={styles.form}
         onChange={() => setMessage("")}
+        // A blank required field stops the browser from submitting, so say why here too.
+        onInvalidCapture={() => setMessage(t("goldenHour.invalid"))}
         onSubmit={async (event) => {
           event.preventDefault();
           const parsed = experiencesSchema.safeParse(items);

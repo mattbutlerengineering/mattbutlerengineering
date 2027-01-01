@@ -79,8 +79,8 @@ describe("ExperienceSettings cleared number field", () => {
     const spend = screen.getByLabelText(/^Average spend/);
     fireEvent.change(spend, { target: { value: "" } });
     expect(spend).toHaveProperty("value", "");
-    fireEvent.submit(spend.closest("form")!);
+    fireEvent.click(screen.getByRole("button", { name: "Save experiences" }));
     expect(mutateAsync).not.toHaveBeenCalled();
-    expect(screen.getByRole("status").textContent).not.toBe("");
+    expect(screen.getByRole("status").textContent).toContain("Check the name");
   });
 });
