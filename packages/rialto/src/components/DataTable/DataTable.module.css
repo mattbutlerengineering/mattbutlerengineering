@@ -1,5 +1,3 @@
-/* stylelint-disable function-disallowed-list -- fixed gold glow: the accent token changes with the theme */
-
 /* ── Scroll wrapper ──────────────────────────── */
 /* Same cap as Table. A nowrap grid scrolls inside this frame. */
 .wrapper {
@@ -138,16 +136,19 @@
 
 @media (hover: hover) and (pointer: fine) {
   .tr:hover {
+    /* stylelint-disable-next-line function-disallowed-list -- fixed gold glow: the accent token changes with the theme */
     background: rgb(196 146 42 / 0.06);
   }
 }
 
 .tr[aria-selected="true"] {
+  /* stylelint-disable-next-line function-disallowed-list -- fixed gold glow: the accent token changes with the theme */
   background: rgb(196 146 42 / 0.1);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .tr[aria-selected="true"]:hover {
+    /* stylelint-disable-next-line function-disallowed-list -- fixed gold glow: the accent token changes with the theme */
     background: rgb(196 146 42 / 0.14);
   }
 }
@@ -159,6 +160,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .striped .tr:nth-child(even):hover {
+    /* stylelint-disable-next-line function-disallowed-list -- fixed gold glow: the accent token changes with the theme */
     background: rgb(196 146 42 / 0.08);
   }
 }
