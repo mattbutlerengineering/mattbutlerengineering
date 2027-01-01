@@ -112,6 +112,17 @@ describe("MenusPage", () => {
     );
   });
 
+  it("drops apostrophes from the suggested slug (#15632)", async () => {
+    const user = userEvent.setup();
+    renderAt("/menus");
+    await screen.findByText("Dinner");
+
+    await user.click(screen.getByRole("button", { name: "New menu" }));
+    await user.type(screen.getByLabelText("Name"), "New Year's Eve");
+
+    expect(screen.getByLabelText("URL slug")).toHaveValue("new-years-eve");
+  });
+
   it("blocks creation while the slug is invalid", async () => {
     const user = userEvent.setup();
     renderAt("/menus");
