@@ -115,7 +115,6 @@ export async function resolveBrowser(deps, log = () => {}) {
 // ---------------------------------------------------------------------------
 
 function playwright() {
-  // @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
   return require_("@playwright/test");
 }
 

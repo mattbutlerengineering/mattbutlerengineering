@@ -114,8 +114,7 @@
       // prettier is provided by the repo root toolchain; @mbe/config via eslint.config.js.
       "ignoreDependencies": ["prettier", "@mbe/config"],
     },
-    // Per service: the Prisma runtime utils are imported by the generated client
-    // (ignored); @mbe/sentry is a Docker/turbo build-graph dep (services/users);
+    // Per service: @mbe/sentry is a Docker/turbo build-graph dep (services/users);
     // pg is loaded by the Prisma pg adapter.
     "services/agent": {
       "ignoreDependencies": ["pg", "@types/pg"],

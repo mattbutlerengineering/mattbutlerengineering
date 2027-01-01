@@ -301,14 +301,6 @@ export {
   formatPrExamples,
 } from "./budget-calculator.js";
 
-// Intent extraction
-export {
-  extractIssueIntent,
-  IssueIntentSchema,
-  intentToRoutingContext,
-} from "./intent-extractor.js";
-export type { IssueIntent } from "./intent-extractor.js";
-
 // Model routing
 export {
   routeModel,
