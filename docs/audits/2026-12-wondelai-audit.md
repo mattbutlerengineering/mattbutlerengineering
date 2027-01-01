@@ -2,6 +2,8 @@
 
 Tracker: #15621. Skills: [`wondelai/skills`](https://github.com/wondelai/skills) at `b42b7c3`. Code: `origin/main` at `c33c4f3bf`.
 
+Fixed since the audit: R1 (#15698), C1 and C2 (#15702). Fix PRs: C4 (#15714) and R4, failure reporting only (#15716). The rows below describe the code at the audited commit.
+
 Line numbers are as of that commit. Every finding was re-checked against `d7a448e064` before this was committed.
 
 Source reading only. Nothing was built, run or rendered. Sizes and failure scenarios are inferred from code.
