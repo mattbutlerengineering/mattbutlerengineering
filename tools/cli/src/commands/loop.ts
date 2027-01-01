@@ -21,6 +21,8 @@ export const loopCommand = new Command("loop")
   .option("-v, --verbose", "Show detailed agent events", false)
   .action(async (directive: string, options) => {
     let currentLoop = 1;
+    // Counted on its own: a budget stop leaves the loop before currentLoop advances.
+    let iterationsRun = 0;
     let totalCost = 0;
     let taskComplete = false;
 
@@ -33,6 +35,7 @@ export const loopCommand = new Command("loop")
 
     while (currentLoop <= options.maxLoops && !taskComplete) {
       console.log(`--- Iteration ${currentLoop}/${options.maxLoops} ---`);
+      iterationsRun++;
 
       const config = {
         ...DEFAULT_SESSION_CONFIG,
@@ -96,12 +99,12 @@ export const loopCommand = new Command("loop")
     }
 
     if (taskComplete) {
-      console.log(`\n🎉 Successfully completed task in ${currentLoop - 1} iterations.`);
+      console.log(`\n🎉 Successfully completed task in ${iterationsRun} iterations.`);
     } else if (currentLoop > options.maxLoops) {
       console.log(`\n❌ Reached maximum iterations (${options.maxLoops}) without completion.`);
     }
 
     console.log(
-      `Final stats: Total iterations: ${currentLoop - 1}, Total cost: $${totalCost.toFixed(4)}`
+      `Final stats: Total iterations: ${iterationsRun}, Total cost: $${totalCost.toFixed(4)}`
     );
   });

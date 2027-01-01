@@ -83,7 +83,22 @@ describe("loop command", () => {
 
     const output = logSpy.mock.calls.flat().join("\n");
     expect(output).toContain("Budget limit reached");
+    expect(output).toContain("Total iterations: 1,");
     expect(mockRunAgentSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts the iteration that both completed the task and used up the budget", async () => {
+    mockRunAgentSession.mockResolvedValue({
+      status: "succeeded",
+      costUsd: 0.1,
+      resultText: "<promise>COMPLETE</promise>",
+    });
+
+    await runLoop(["Fix the bug", "--max-budget", "0.05"]);
+
+    const output = logSpy.mock.calls.flat().join("\n");
+    expect(output).toContain("Successfully completed task in 1 iterations");
+    expect(output).toContain("Total iterations: 1,");
   });
 
   it("logs error and continues when iteration fails", async () => {
