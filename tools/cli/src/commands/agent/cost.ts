@@ -3,121 +3,19 @@ import type { AgentSession, ApiResponse, PaginatedResponse } from "@mbe/types";
 import { createAgentApiClient } from "../../cli-api-client.js";
 import { formatStatus, formatCost } from "./shared.js";
 
-interface TurnMetrics {
-  turnIndex: number;
-  startedAt: string;
-  inputTokens: number;
-  outputTokens: number;
-  thinkingTokens: number;
-  costUsd: number;
-  modelId: string;
-}
-
-interface ToolCallMetrics {
-  toolName: string;
-  toolUseId: string;
-  latencyMs: number;
-  isError: boolean;
-}
-
-interface SessionWithMetrics extends AgentSession {
-  turnMetrics?: TurnMetrics[];
-  toolCallMetrics?: ToolCallMetrics[];
-  failureCategory?: string;
-}
-
-function printCostBreakdown(session: SessionWithMetrics): void {
-  const turns = session.turnMetrics ?? [];
-  const tools = session.toolCallMetrics ?? [];
+function printSessionCost(session: AgentSession): void {
+  const { inputTokens, outputTokens } = session;
+  const tokens =
+    inputTokens === null || outputTokens === null
+      ? "-"
+      : `${inputTokens.toLocaleString("en-US")} in, ${outputTokens.toLocaleString("en-US")} out`;
 
   console.log(`Session:    ${session.id}`);
   console.log(`Task:       ${session.taskDescription}`);
   console.log(`Status:     ${formatStatus(session.status)}`);
-
-  if (session.failureCategory) {
-    console.log(`Failure:    ${session.failureCategory}`);
-  }
-
-  console.log("");
-
-  if (turns.length === 0) {
-    console.log("No per-turn metrics available for this session.");
-    console.log("(Metrics are only recorded for sessions run after this feature was added.)");
-  } else {
-    console.log("Per-Turn Cost Breakdown");
-    console.log("──────────────────────");
-
-    // Table header
-    const header = [
-      "Turn".padEnd(6),
-      "Model".padEnd(24),
-      "Input Tokens".padEnd(14),
-      "Output Tokens".padEnd(15),
-      "Cost (USD)",
-    ].join("  ");
-    console.log(header);
-    console.log("─".repeat(header.length));
-
-    for (const turn of turns) {
-      const row = [
-        String(turn.turnIndex).padEnd(6),
-        (turn.modelId || "unknown").slice(0, 24).padEnd(24),
-        turn.inputTokens.toLocaleString().padEnd(14),
-        turn.outputTokens.toLocaleString().padEnd(15),
-        formatCost(turn.costUsd),
-      ].join("  ");
-      console.log(row);
-    }
-
-    const totalIn = turns.reduce((s, t) => s + t.inputTokens, 0);
-    const totalOut = turns.reduce((s, t) => s + t.outputTokens, 0);
-    const totalCost = session.costUsd ?? 0;
-
-    console.log("─".repeat(header.length));
-    console.log(
-      [
-        "TOTAL".padEnd(6),
-        "".padEnd(24),
-        totalIn.toLocaleString().padEnd(14),
-        totalOut.toLocaleString().padEnd(15),
-        formatCost(totalCost),
-      ].join("  ")
-    );
-  }
-
-  if (tools.length > 0) {
-    console.log("");
-    console.log("Tool Call Latency");
-    console.log("─────────────────");
-
-    // Group by tool name and compute stats
-    const byTool = new Map<string, number[]>();
-    for (const call of tools) {
-      const existing = byTool.get(call.toolName) ?? [];
-      byTool.set(call.toolName, [...existing, call.latencyMs]);
-    }
-
-    const toolHeader = [
-      "Tool".padEnd(16),
-      "Calls".padEnd(8),
-      "Avg (ms)".padEnd(12),
-      "Max (ms)",
-    ].join("  ");
-    console.log(toolHeader);
-    console.log("─".repeat(toolHeader.length));
-
-    for (const [toolName, latencies] of byTool) {
-      const avg = latencies.reduce((s, l) => s + l, 0) / latencies.length;
-      const max = Math.max(...latencies);
-      const row = [
-        toolName.slice(0, 16).padEnd(16),
-        String(latencies.length).padEnd(8),
-        avg.toFixed(0).padEnd(12),
-        String(max),
-      ].join("  ");
-      console.log(row);
-    }
-  }
+  console.log(`Cost:       ${session.costUsd === null ? "-" : formatCost(session.costUsd)}`);
+  console.log(`Turns:      ${session.numTurns ?? "-"}`);
+  console.log(`Tokens:     ${tokens}`);
 }
 
 // The server returns at most 100 sessions a page, newest first.
@@ -138,7 +36,7 @@ async function fetchAllSessions(): Promise<AgentSession[]> {
 
 export const costCommand = new Command("cost")
   .argument("[id]")
-  .description("Show per-turn cost breakdown for a session, or cost summary for all sessions")
+  .description("Show the cost of a session, or a cost summary for all sessions")
   .option("--summary", "Show aggregated cost summary across all sessions", false)
   .action(async (id: string | undefined, options: { summary: boolean }) => {
     try {
@@ -198,15 +96,15 @@ export const costCommand = new Command("cost")
           console.log(row);
         }
       } else {
-        // Per-session breakdown
-        const response = await createAgentApiClient().request<ApiResponse<SessionWithMetrics>>(
+        // One session
+        const response = await createAgentApiClient().request<ApiResponse<AgentSession>>(
           `/v1/sessions/${id}`
         );
 
         console.log("Cost Breakdown");
         console.log("──────────────");
         console.log("");
-        printCostBreakdown(response.data);
+        printSessionCost(response.data);
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
