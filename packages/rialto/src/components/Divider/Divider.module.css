@@ -60,7 +60,7 @@
   font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-tertiary);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--rialto-tracking-wide);
   text-transform: uppercase;
   white-space: nowrap;
   flex-shrink: 0;
@@ -69,11 +69,13 @@
 /* ── Accent variant ──────────────────────────── */
 .accent::before,
 .accent::after {
+  /* stylelint-disable-next-line function-disallowed-list -- fixed gold glow: the accent token changes with the theme */
   background: linear-gradient(90deg, transparent 0%, rgb(196 146 42 / 0.3) 50%, transparent 100%);
 }
 
 .accent.vertical::before,
 .accent.vertical::after {
+  /* stylelint-disable-next-line function-disallowed-list -- fixed gold glow: the accent token changes with the theme */
   background: linear-gradient(180deg, transparent 0%, rgb(196 146 42 / 0.3) 50%, transparent 100%);
 }
 

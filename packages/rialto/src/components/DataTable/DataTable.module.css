@@ -1,3 +1,5 @@
+/* stylelint-disable function-disallowed-list -- fixed gold glow: the accent token changes with the theme */
+
 /* ── Scroll wrapper ──────────────────────────── */
 /* Same cap as Table. A nowrap grid scrolls inside this frame. */
 .wrapper {
@@ -34,7 +36,7 @@
   font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-tertiary);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--rialto-tracking-wide);
   text-transform: uppercase;
   text-align: start;
   white-space: nowrap;

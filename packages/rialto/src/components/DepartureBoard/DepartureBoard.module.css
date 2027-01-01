@@ -63,7 +63,7 @@
   max-inline-size: 100%;
   overflow-wrap: anywhere;
   font-family: var(--rialto-font-display);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   line-height: var(--rialto-leading-tight);
   letter-spacing: var(--rialto-tracking-tight);
   color: var(--rialto-text-primary);

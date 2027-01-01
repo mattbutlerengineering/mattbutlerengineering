@@ -19,7 +19,7 @@
 .errorSummaryTitle {
   margin: 0 0 var(--rialto-space-xs);
   font-size: var(--rialto-text-sm);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-error);
 }
 

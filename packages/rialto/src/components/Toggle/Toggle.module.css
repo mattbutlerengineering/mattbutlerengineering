@@ -33,7 +33,7 @@
   background: var(--rialto-surface-recessed);
   border: 1px solid var(--rialto-border);
   box-shadow: var(--rialto-shadow-pressed);
-  padding: 2px;
+  padding: calc(var(--rialto-space-2xs) / 2);
   flex-shrink: 0;
   transition: border-color var(--rialto-duration-fast) var(--rialto-ease-precision);
 }
@@ -52,11 +52,13 @@
   width: 18px;
   height: 18px;
   border-radius: var(--rialto-radius-round);
+  /* stylelint-disable color-named -- fixed highlight: no token stays white in both themes */
   background: linear-gradient(
     180deg,
     color-mix(in srgb, var(--rialto-surface-elevated) 70%, white) 0%,
     var(--rialto-surface-elevated) 100%
   );
+  /* stylelint-enable color-named */
   box-shadow:
     0 1px 3px color-mix(in srgb, var(--rialto-text-primary) 15%, transparent),
     0 0 1px color-mix(in srgb, var(--rialto-text-primary) 10%, transparent);

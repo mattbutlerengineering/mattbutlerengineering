@@ -50,6 +50,7 @@
 
 .tab:hover {
   color: var(--rialto-text-primary);
+  /* stylelint-disable-next-line function-disallowed-list -- fixed gold glow: the accent token changes with the theme */
   background: linear-gradient(180deg, rgb(196 146 42 / 0.08) 0%, rgb(196 146 42 / 0.04) 100%);
 }
 

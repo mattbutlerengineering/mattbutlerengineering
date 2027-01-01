@@ -1,3 +1,5 @@
+/* stylelint-disable function-disallowed-list -- metal and glass material: fixed light and shadow, the same in both themes */
+
 /* ── Aluminum Matte ──────────────────────────────
    Subtle linear gradient with warm gray base.
    The default interactive surface — buttons, toolbars.
@@ -15,11 +17,13 @@
    Slightly more reflective for elevated interactive elements.
    ──────────────────────────────────────────────── */
 .aluminumPolished {
+  /* stylelint-disable color-named -- metal and glass material: fixed light and shadow, the same in both themes */
   background: linear-gradient(
     180deg,
     color-mix(in srgb, var(--rialto-surface-elevated) 70%, white) 0%,
     var(--rialto-surface-elevated) 100%
   );
+  /* stylelint-enable color-named */
   border: 1px solid var(--rialto-border);
   box-shadow: var(--rialto-shadow-elevated);
 }
@@ -83,6 +87,7 @@
 .darkSurface {
   position: relative;
   overflow: hidden;
+  /* stylelint-disable-next-line color-no-hex -- metal and glass material: fixed light and shadow, the same in both themes */
   background: #1a1918;
 
   --rialto-surface: rgb(40 38 35);

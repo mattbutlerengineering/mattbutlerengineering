@@ -45,6 +45,6 @@ describe("PaperEnvelope", () => {
     render(<PaperEnvelope front={<span>For you</span>}>x</PaperEnvelope>);
     expect(screen.getByText("For you").parentElement!.className).toMatch(/front/);
     const css = readFileSync(resolve(__dirname, "PaperEnvelope.module.css"), "utf8");
-    expect(css).toMatch(/\.front \{[^}]*z-index: 1;/);
+    expect(css).toMatch(/\.front \{[^}]*z-index: var\(--rialto-z-local\);/);
   });
 });

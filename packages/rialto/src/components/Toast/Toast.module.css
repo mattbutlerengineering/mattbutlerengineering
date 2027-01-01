@@ -3,6 +3,7 @@
   position: fixed;
   bottom: var(--rialto-space-lg);
   inset-inline-end: var(--rialto-space-lg);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- fixed overlay stack (9998-10003), above every z token */
   z-index: 10003;
   display: flex;
   flex-direction: column-reverse;
@@ -37,6 +38,7 @@
   border-radius: var(--rialto-radius-soft);
   padding: var(--rialto-space-sm) var(--rialto-space-md);
   padding-inline-end: var(--rialto-space-xl);
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- optical size off the spacing scale */
   padding-inline-start: calc(var(--rialto-space-sm) + 26px);
   pointer-events: auto;
   overflow: hidden;
@@ -90,7 +92,7 @@
   font-size: var(--rialto-text-sm);
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
-  margin-bottom: 2px;
+  margin-bottom: calc(var(--rialto-space-2xs) / 2);
 }
 
 .description {
@@ -228,8 +230,8 @@
 
 /* An open end-side Drawer would sit under the toasts: they would cover its title and close button
    (top) or its actions (bottom). Move them beside it. Widths are Drawer.module.css's panel widths;
-   from 1024px every size leaves room for a 380px toast. Narrower, the toasts keep their corner. */
-@media (min-width: 1024px) {
+   above 1024px every size leaves room for a 380px toast. Narrower, the toasts keep their corner. */
+@media (min-width: 1025px) {
   :global(body:has([data-rialto-drawer="right-compact"])) .container {
     inset-inline-end: calc(320px + var(--rialto-space-lg));
   }
@@ -243,6 +245,7 @@
   }
 }
 
+/* stylelint-disable-next-line media-feature-name-value-allowed-list -- small-phone step below the ADR-050 widths */
 @media (max-width: 480px) {
   .container {
     inset-inline-start: var(--rialto-space-sm);
@@ -267,10 +270,10 @@
   --rialto-toast-drawer-width: 400px;
 }
 
-/* Narrower than 1024px an open side Drawer covers the toasts' corner, and at the top they would sit
+/* At 1024px and narrower an open side Drawer covers the toasts' corner, and at the top they would sit
    over its title and close button. Put them at the bottom instead, lifted above the drawer's
    footer (Drawer.tsx publishes its height) so its actions stay reachable too. */
-@media (max-width: 1023.98px) {
+@media (max-width: 1024px) {
   :global(body:has([data-rialto-drawer]:not([data-rialto-drawer^="bottom-"]))) .container {
     top: auto;
     bottom: calc(var(--rialto-drawer-footer-block-size) + var(--rialto-space-sm));

@@ -23,17 +23,21 @@
 .secondary {
   composes: aluminum from "../../styles/surfaces.module.css";
   color: var(--rialto-text-primary);
+  /* stylelint-disable function-disallowed-list -- fixed shadow: the text tokens turn light in the dark theme */
   box-shadow:
     0 1px 2px rgb(26 25 24 / 0.06),
     0 2px 6px rgb(26 25 24 / 0.06);
+  /* stylelint-enable function-disallowed-list */
 }
 
 @media (hover: hover) and (pointer: fine) {
   .secondary:hover {
+    /* stylelint-disable function-disallowed-list -- fixed shadow: the text tokens turn light in the dark theme */
     box-shadow:
       0 2px 4px rgb(26 25 24 / 0.08),
       0 4px 12px rgb(26 25 24 / 0.08),
       0 0 0 0.5px var(--rialto-accent-glow);
+    /* stylelint-enable function-disallowed-list */
   }
 }
 
@@ -42,10 +46,12 @@
   background: linear-gradient(180deg, var(--rialto-accent-hover) 0%, var(--rialto-accent) 100%);
   border: 1px solid var(--rialto-accent);
   color: var(--rialto-text-on-accent);
+  /* stylelint-disable function-disallowed-list -- fixed gold glow: the accent token changes with the theme; fixed shadow: the text tokens turn light in the dark theme; fixed highlight: no token stays white in both themes */
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.15),
     0 1px 2px rgb(26 25 24 / 0.1),
     0 2px 6px rgb(196 146 42 / 0.2);
+  /* stylelint-enable function-disallowed-list */
   overflow: hidden;
 }
 
@@ -56,6 +62,7 @@
   inset: 0;
   pointer-events: none;
   border-radius: inherit;
+  /* stylelint-disable function-disallowed-list -- fixed highlight: no token stays white in both themes */
   background: linear-gradient(
     110deg,
     transparent 20%,
@@ -64,6 +71,7 @@
     rgb(255 255 255 / 0.12) 60%,
     transparent 80%
   );
+  /* stylelint-enable function-disallowed-list */
   background-size: 250% 100%;
   background-position: 200% center;
   transition: background-position var(--rialto-duration-scene) var(--rialto-ease-smooth);
@@ -75,10 +83,12 @@
   }
 
   .primary:hover {
+    /* stylelint-disable function-disallowed-list -- fixed gold glow: the accent token changes with the theme; fixed shadow: the text tokens turn light in the dark theme */
     box-shadow:
       0 2px 4px rgb(26 25 24 / 0.12),
       0 4px 12px rgb(196 146 42 / 0.25),
       0 0 20px rgb(196 146 42 / 0.18);
+    /* stylelint-enable function-disallowed-list */
   }
 }
 
@@ -112,13 +122,17 @@
 
 .primary:active {
   transform: translateY(1px);
+  /* stylelint-disable function-disallowed-list -- fixed shadow: the text tokens turn light in the dark theme */
   box-shadow:
     inset 0 2px 4px rgb(26 25 24 / 0.25),
     inset 0 0 2px rgb(26 25 24 / 0.15);
+  /* stylelint-enable function-disallowed-list */
+  /* stylelint-disable-next-line color-no-hex -- darker end of the fixed gold fill: no token for it */
   background: linear-gradient(180deg, var(--rialto-accent) 0%, #b5860f 100%);
 }
 
 .ghost:active {
+  /* stylelint-disable-next-line function-disallowed-list -- fixed gold glow: the accent token changes with the theme */
   background: rgb(196 146 42 / 0.18);
 }
 

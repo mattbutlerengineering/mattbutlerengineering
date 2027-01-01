@@ -8,7 +8,7 @@
   composes: glass from "../../styles/surfaces.module.css";
 
   position: fixed;
-  z-index: 200;
+  z-index: calc(var(--rialto-z-dropdown) + 100);
   min-width: 180px;
   padding: var(--rialto-space-2xs) 0;
   border-radius: var(--rialto-radius-soft);
@@ -64,6 +64,7 @@
 .destructive:hover,
 .destructive:focus-visible,
 .destructive[data-active="true"] {
+  /* stylelint-disable-next-line function-disallowed-list -- faint error tint: no token at this strength */
   background: rgb(180 60 50 / 0.08);
   color: var(--rialto-error);
 }
@@ -83,6 +84,7 @@
   font-size: var(--rialto-text-xs);
   font-family: var(--rialto-font-mono);
   color: var(--rialto-text-tertiary);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- no tracking token at this value */
   letter-spacing: 0.02em;
 }
 
@@ -92,7 +94,7 @@
   font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-tertiary);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--rialto-tracking-wide);
   text-transform: uppercase;
 }
 

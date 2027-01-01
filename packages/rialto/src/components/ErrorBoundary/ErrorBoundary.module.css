@@ -30,7 +30,7 @@
   cursor: pointer;
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-sm);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   padding: var(--rialto-space-sm) var(--rialto-space-lg);
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-accent);

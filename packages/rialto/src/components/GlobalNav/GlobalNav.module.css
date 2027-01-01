@@ -1,3 +1,5 @@
+/* stylelint-disable declaration-property-value-allowed-list, declaration-property-value-disallowed-list -- the bar looks the same in every app, so it avoids tokens a vibe can override (#12884) */
+
 /* ── GlobalNav — cross-app top bar ─────────────── */
 /* Layout, typography, weight, and corner radii are pinned to the canonical
    cross-app header spec (matching marketing's presenting bar) so page-level

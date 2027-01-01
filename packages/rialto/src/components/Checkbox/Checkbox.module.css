@@ -125,6 +125,7 @@
 /* ── Check icon ──────────────────────────────── */
 .check {
   position: absolute;
+  /* stylelint-disable-next-line color-named -- fixed highlight: no token stays white in both themes */
   color: white;
   display: flex;
   align-items: center;
@@ -240,7 +241,7 @@
   font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-tertiary);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--rialto-tracking-wide);
   text-transform: uppercase;
   margin-bottom: var(--rialto-space-xs);
   padding: 0;

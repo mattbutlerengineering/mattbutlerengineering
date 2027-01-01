@@ -173,7 +173,7 @@
 
 .detail {
   margin: 0;
-  padding-inline-start: calc(16px + var(--rialto-space-sm));
+  padding-inline-start: calc(var(--rialto-space-xs) * 2 + var(--rialto-space-sm));
   padding-block-end: var(--rialto-space-xs);
   font-size: var(--rialto-text-sm);
   color: var(--rialto-text-secondary);
