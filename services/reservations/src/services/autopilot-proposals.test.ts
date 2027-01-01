@@ -203,6 +203,13 @@ describe("autopilotProposalsService.getProposals", () => {
     );
   });
 
+  it("reads the line in order, so the first party called gets the first table held", async () => {
+    await autopilotProposalsService.getProposals({ venueId: "v1", date: "2026-06-19", now: NOW });
+    expect(prisma.waitlistEntry.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ orderBy: [{ position: "asc" }, { createdAt: "asc" }] })
+    );
+  });
+
   it("proposes seating a waiting party at a free table, placed from now", async () => {
     vi.mocked(prisma.reservation.findMany).mockResolvedValue([] as never);
     const result = await autopilotProposalsService.getProposals({
