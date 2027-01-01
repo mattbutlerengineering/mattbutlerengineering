@@ -199,7 +199,7 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
             { reservationId: payload.reservationId, venueId: payload.venueId },
             "Reminder not sent: provider rejected the recipient address; not retrying"
           );
-          throw new UnrecoverableError(err.message);
+          throw Object.assign(new UnrecoverableError(err.message), { cause: err });
         }
         throw err;
       }

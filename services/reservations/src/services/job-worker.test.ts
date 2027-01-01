@@ -444,7 +444,9 @@ describe("reservations JobWorker wiring — schedule → dequeue → deliver", (
 
     await expect(
       bus.processor!({ name: JOB_TYPES.BOOKING_REMINDER, data: { ...reminderPayload } })
-    ).rejects.toBeInstanceOf(UnrecoverableError);
+    ).rejects.toSatisfy(
+      (e) => e instanceof UnrecoverableError && e.cause instanceof InvalidRecipientError
+    );
     expect(deps.logger.warn).toHaveBeenCalledWith(
       expect.objectContaining({ reservationId: "res_1", venueId: "venue_1" }),
       expect.any(String)
