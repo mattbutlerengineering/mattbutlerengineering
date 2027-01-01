@@ -59,6 +59,7 @@ function findEslintLintScripts(root) {
 
 describe("eslint cache is keyed on local rule bodies", () => {
   it("base config embeds a sha1 of local-rules.js in settings", async () => {
+    // @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
     const { default: base, localRulesHash } = await import(
       join(REPO_ROOT, "packages/config/eslint/base.js")
     );

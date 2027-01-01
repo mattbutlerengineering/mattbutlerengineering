@@ -174,6 +174,7 @@ const SIZE_MISMATCH_PATTERN = /Expected an image \d+px by \d+px, received \d+px 
  * @returns {string} absolute path to the playwright-core package root
  */
 export function resolvePlaywrightCoreDir() {
+  // @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
   const testEntry = require_.resolve("@playwright/test");
   const pkg = require_.resolve("playwright-core/package.json", {
     paths: [dirname(testEntry)],
