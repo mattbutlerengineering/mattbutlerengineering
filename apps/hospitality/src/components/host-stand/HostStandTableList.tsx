@@ -64,6 +64,7 @@ export function HostStandTableList({ tables, statuses, onSelect }: HostStandTabl
                   <Text as="span" className={styles.name}>
                     {labelOf(table)}
                   </Text>
+                  {/* Keeps the words apart, so the visible text stays part of the button's name. */}{" "}
                   {key && (
                     <>
                       <Text

@@ -362,7 +362,7 @@ describe("HostStandPage", () => {
 
       await userEvent.click(toggle);
       const rows = within(screen.getByRole("list", { name: "Tables" })).getAllByRole("button");
-      expect(rows.map((row) => row.textContent)).toEqual(["2Available", "10Seated"]);
+      expect(rows.map((row) => row.textContent)).toEqual(["2 Available", "10 Seated"]);
       await userEvent.click(rows[1]!);
       expect(rows[1]).toHaveAccessibleName("Table 10, Seated");
       expect(screen.getByRole("dialog")).toHaveAccessibleName(/Table 10/);
