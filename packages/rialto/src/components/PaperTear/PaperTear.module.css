@@ -45,14 +45,18 @@
 
 .paperTear .upper {
   padding-block-end: calc(var(--rialto-space-lg) + var(--papertear-tooth));
+  /* stylelint-disable color-no-hex -- mask stop: only its alpha counts, it is never painted */
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% /
     var(--papertear-tooth) 100%;
+  /* stylelint-enable color-no-hex */
 }
 
 .paperTear .lower {
   padding-block-start: calc(var(--rialto-space-lg) + var(--papertear-tooth));
+  /* stylelint-disable color-no-hex -- mask stop: only its alpha counts, it is never painted */
   mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% /
     var(--papertear-tooth) 100%;
+  /* stylelint-enable color-no-hex */
 }
 
 .paperTear[data-torn="true"] .upper {

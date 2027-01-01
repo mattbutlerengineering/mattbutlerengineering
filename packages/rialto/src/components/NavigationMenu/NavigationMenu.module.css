@@ -54,7 +54,7 @@
   position: absolute;
   top: calc(100% + 4px);
   inset-inline-start: 0;
-  z-index: 100;
+  z-index: var(--rialto-z-dropdown);
   min-width: 200px;
   max-inline-size: calc(100vw - 16px);
   padding: var(--rialto-space-2xs) 0;

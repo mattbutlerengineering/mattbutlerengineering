@@ -55,8 +55,8 @@
 
   width: 100%;
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
-  padding-inline-start: 32px;
-  padding-inline-end: 60px;
+  padding-inline-start: var(--rialto-space-xl);
+  padding-inline-end: calc(var(--rialto-space-2xs) * 15);
   background: var(--rialto-surface-recessed);
   border: 1px solid var(--rialto-border);
   border-radius: var(--rialto-radius-default);
@@ -79,11 +79,13 @@
 .searchKbd {
   position: absolute;
   inset-inline-end: var(--rialto-space-sm);
-  padding: 2px 6px;
+  padding: calc(var(--rialto-space-2xs) / 2) calc(var(--rialto-space-2xs) * 1.5);
   background: var(--rialto-surface);
   border: 1px solid var(--rialto-border);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- no radius token at this size */
   border-radius: 4px;
   font-family: var(--rialto-font-mono);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- between type tokens: the nearest one would resize it */
   font-size: 10px;
   color: var(--rialto-text-tertiary);
 }
@@ -211,10 +213,11 @@
 }
 
 .linkBadge {
-  padding: 2px 6px;
+  padding: calc(var(--rialto-space-2xs) / 2) calc(var(--rialto-space-2xs) * 1.5);
   background: var(--rialto-accent);
-  border-radius: 10px;
+  border-radius: var(--rialto-radius-soft);
   font-family: var(--rialto-font-sans);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- between type tokens: the nearest one would resize it */
   font-size: 10px;
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-on-accent);
@@ -261,7 +264,7 @@
 }
 
 /* ── Responsive ───────────────────────────── */
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .navbar {
     width: 100%;
     min-width: 100%;
@@ -269,7 +272,7 @@
     position: fixed;
     top: 0;
     inset-inline-start: 0;
-    z-index: 100;
+    z-index: var(--rialto-z-dropdown);
   }
 
   .searchKbd {

@@ -1,3 +1,5 @@
+/* stylelint-disable color-no-hex -- drawn object: its materials keep their own colors in every theme */
+
 /* ── WatchLoader ──────────────────────────────────
    An animated automatic-watch caseback. All motion is
    transform-only (compositor thread) — no layout props.

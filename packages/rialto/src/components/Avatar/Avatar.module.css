@@ -17,10 +17,12 @@
   border: none;
   /* Stacked rings: outer hairline bezel, inner top-highlight, inner bottom-shade
      → reads as a precision-milled ring catching light from above. */
+  /* stylelint-disable function-disallowed-list -- fixed shadow: the text tokens turn light in the dark theme; fixed highlight: no token stays white in both themes */
   box-shadow:
     0 0 0 1px var(--rialto-border-strong),
     inset 0 1px 0 0 rgb(255 255 255 / 0.06),
     inset 0 -1px 0 0 rgb(0 0 0 / 0.18);
+  /* stylelint-enable function-disallowed-list */
   user-select: none;
   isolation: isolate;
 }
@@ -59,15 +61,19 @@
   color: var(--rialto-text-secondary);
   line-height: 1;
   text-transform: uppercase;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- no tracking token at this value */
   letter-spacing: 0.08em;
   /* Two-pass text shadow → letters read as debossed into the metal:
      highlight below, shade above. */
+  /* stylelint-disable function-disallowed-list -- fixed shadow: the text tokens turn light in the dark theme; fixed highlight: no token stays white in both themes */
   text-shadow:
     0 1px 0 rgb(255 255 255 / 0.08),
     0 -1px 0 rgb(0 0 0 / 0.28);
+  /* stylelint-enable function-disallowed-list */
 }
 
 .sm .initials {
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- between type tokens: the nearest one would resize it */
   font-size: 0.6rem;
 }
 .md .initials {
@@ -83,7 +89,7 @@
 /* ── Status LED positioning ───────────────────── */
 .status {
   position: absolute;
-  z-index: 2;
+  z-index: calc(var(--rialto-z-local) + 1);
 }
 
 .sm .status {
@@ -113,7 +119,7 @@
 }
 
 .group .avatar {
-  margin-inline-start: -8px;
+  margin-inline-start: calc(var(--rialto-space-xs) * -1);
   z-index: var(--avatar-stack, auto);
   transition: transform var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
@@ -124,7 +130,7 @@
 
 .group .avatar:hover {
   transform: translateY(-2px);
-  z-index: 20;
+  z-index: calc(var(--rialto-z-sticky) + 10);
 }
 
 /* ── Overflow count ──────────────────────────── */
@@ -136,6 +142,7 @@
 
 .overflowText {
   font-family: var(--rialto-font-mono);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- between type tokens: the nearest one would resize it */
   font-size: 0.6rem;
   font-weight: var(--rialto-weight-medium);
   /* text-secondary fails WCAG AA against this badge's matte background

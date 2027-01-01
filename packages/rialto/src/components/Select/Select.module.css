@@ -29,18 +29,22 @@
   color: var(--rialto-text-primary);
   cursor: pointer;
   user-select: none;
+  /* stylelint-disable function-disallowed-list -- fixed shadow: the text tokens turn light in the dark theme */
   box-shadow:
     0 1px 2px rgb(26 25 24 / 0.06),
     0 2px 6px rgb(26 25 24 / 0.06);
+  /* stylelint-enable function-disallowed-list */
   transition:
     box-shadow var(--rialto-duration-standard) var(--rialto-ease-precision),
     border-color var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .trigger:hover {
+  /* stylelint-disable function-disallowed-list -- fixed shadow: the text tokens turn light in the dark theme */
   box-shadow:
     0 2px 4px rgb(26 25 24 / 0.08),
     0 4px 12px rgb(26 25 24 / 0.08);
+  /* stylelint-enable function-disallowed-list */
 }
 
 .trigger[data-open="true"] {
@@ -61,10 +65,12 @@
 .error .trigger[data-open="true"] {
   outline: var(--rialto-focus-ring-width) solid transparent;
   border-color: var(--rialto-error);
+  /* stylelint-disable function-disallowed-list -- faint error tint: no token at this strength */
   box-shadow:
     0 0 0 2px var(--rialto-surface),
     0 0 0 4px var(--rialto-error),
     0 0 12px rgb(184 74 60 / 0.2);
+  /* stylelint-enable function-disallowed-list */
 }
 
 .lockIcon {
@@ -108,6 +114,7 @@
 .dropdown {
   composes: glass from "../../styles/surfaces.module.css";
 
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- fixed overlay stack (9998-10003), above every z token */
   z-index: 10002;
   border-radius: var(--rialto-radius-default);
   padding: var(--rialto-space-2xs);

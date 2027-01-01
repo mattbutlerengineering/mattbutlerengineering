@@ -1,7 +1,7 @@
 .tree {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: calc(var(--rialto-space-2xs) / 2);
 }
 
 .itemWrapper {
@@ -58,7 +58,7 @@
   width: 24px;
   height: 24px;
   flex-shrink: 0;
-  margin: -4px 0;
+  margin: calc(var(--rialto-space-2xs) * -1) 0;
 }
 
 .toggleVisible {

@@ -24,9 +24,11 @@
 }
 
 /* A transform makes the card the containing block of a fixed overlay, which would squeeze an open
-   dialog into the card. No transition either: the lift has to be gone before the dialog paints. */
-.card:has([data-rialto-dialog-overlay]) {
-  transform: none;
+   dialog into the card. Important because a tilt card sets its transform inline. No transition either:
+   the lift has to be gone before the dialog paints. */
+.card:has([data-rialto-dialog-overlay]),
+.flat:has([data-rialto-dialog-overlay]) {
+  transform: none !important;
   transition: none;
 }
 
@@ -99,6 +101,7 @@
   border-radius: inherit;
   pointer-events: none;
   opacity: 0;
+  /* stylelint-disable function-disallowed-list -- fixed gold glow: the accent token changes with the theme; fixed highlight: no token stays white in both themes */
   background:
     radial-gradient(
       circle 400px at var(--tilt-glow-x, 50%) var(--tilt-glow-y, 50%),
@@ -110,6 +113,7 @@
       rgb(196 146 42 / 0.06) 0%,
       transparent 50%
     );
+  /* stylelint-enable function-disallowed-list */
   transition: opacity var(--rialto-duration-slow) var(--rialto-ease-precision);
 }
 

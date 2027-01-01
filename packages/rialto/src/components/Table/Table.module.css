@@ -48,7 +48,7 @@
   font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-secondary);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--rialto-tracking-wide);
   text-transform: uppercase;
   text-align: start;
   white-space: nowrap;

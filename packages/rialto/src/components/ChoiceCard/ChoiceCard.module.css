@@ -128,6 +128,7 @@
 .tag {
   padding-inline: var(--rialto-space-2xs);
   font-size: var(--rialto-text-xs);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- heavier than any weight token */
   font-weight: 600;
   color: var(--rialto-accent);
   background: var(--rialto-accent-muted);

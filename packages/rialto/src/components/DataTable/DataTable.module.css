@@ -34,7 +34,7 @@
   font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-tertiary);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--rialto-tracking-wide);
   text-transform: uppercase;
   text-align: start;
   white-space: nowrap;
@@ -136,16 +136,19 @@
 
 @media (hover: hover) and (pointer: fine) {
   .tr:hover {
+    /* stylelint-disable-next-line function-disallowed-list -- fixed gold glow: the accent token changes with the theme */
     background: rgb(196 146 42 / 0.06);
   }
 }
 
 .tr[aria-selected="true"] {
+  /* stylelint-disable-next-line function-disallowed-list -- fixed gold glow: the accent token changes with the theme */
   background: rgb(196 146 42 / 0.1);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .tr[aria-selected="true"]:hover {
+    /* stylelint-disable-next-line function-disallowed-list -- fixed gold glow: the accent token changes with the theme */
     background: rgb(196 146 42 / 0.14);
   }
 }
@@ -157,6 +160,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .striped .tr:nth-child(even):hover {
+    /* stylelint-disable-next-line function-disallowed-list -- fixed gold glow: the accent token changes with the theme */
     background: rgb(196 146 42 / 0.08);
   }
 }

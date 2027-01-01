@@ -86,7 +86,7 @@ describe("PageHeader", () => {
   describe("mobile actions", () => {
     it("wraps actions on narrow screens instead of hiding them", () => {
       const css = readFileSync(path.join(__dirname, "PageHeader.module.css"), "utf8");
-      const mediaMatch = /@media\s*\(max-width:\s*768px\)\s*\{([\s\S]*?)\n\}/.exec(css);
+      const mediaMatch = /@media\s*\(max-width:\s*767px\)\s*\{([\s\S]*?)\n\}/.exec(css);
       expect(mediaMatch?.[1]).toBeTruthy();
       const actionsMatch = /\.actions\s*\{([^}]*)\}/.exec(mediaMatch![1]!);
       expect(actionsMatch?.[1]).toBeTruthy();

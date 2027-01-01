@@ -14,7 +14,10 @@
     inset 0 0 1px var(--rialto-border-strong),
     0 0 6px currentColor;
 
-  transition: all var(--rialto-duration-fast) var(--rialto-ease-precision);
+  transition:
+    background-color var(--rialto-duration-fast) var(--rialto-ease-precision),
+    color var(--rialto-duration-fast) var(--rialto-ease-precision),
+    box-shadow var(--rialto-duration-fast) var(--rialto-ease-precision);
   color: transparent; /* Default: no glow */
 }
 

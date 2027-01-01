@@ -144,10 +144,14 @@ describe("InputGroup", () => {
       expect(moduleCss).toMatch(
         /:global\(\[data-rialto-group-control\^="button"\]\):active\s*\{[^}]*transform:\s*none;/
       );
-      expect(moduleCss).toMatch(/\.group > \*:has\(\[aria-invalid="true"\]\)\s*\{\s*z-index:\s*1;/);
-      expect(moduleCss).toMatch(/\.group > \*:hover\s*\{\s*z-index:\s*2;/);
       expect(moduleCss).toMatch(
-        /\.group > \*:focus-within,\s*\.group > \*:has\(\[data-open="true"\]\)\s*\{\s*z-index:\s*3;/
+        /\.group > \*:has\(\[aria-invalid="true"\]\)\s*\{\s*z-index:\s*var\(--rialto-z-local\);/
+      );
+      expect(moduleCss).toMatch(
+        /\.group > \*:hover\s*\{\s*z-index:\s*calc\(var\(--rialto-z-local\) \+ 1\);/
+      );
+      expect(moduleCss).toMatch(
+        /\.group > \*:focus-within,\s*\.group > \*:has\(\[data-open="true"\]\)\s*\{\s*z-index:\s*calc\(var\(--rialto-z-local\) \+ 2\);/
       );
     });
   });

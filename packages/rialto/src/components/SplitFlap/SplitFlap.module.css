@@ -1,14 +1,19 @@
+/* stylelint-disable color-no-hex -- drawn object: its materials keep their own colors in every theme */
+
 /* ── Board ──────────────────────────────── */
 .board {
   display: inline-flex;
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- optical size off the spacing scale */
   gap: 3px;
   padding: var(--rialto-space-xs);
   background: var(--rialto-surface-recessed);
   border: 1px solid var(--rialto-border-strong);
   border-radius: var(--rialto-radius-default);
+  /* stylelint-disable function-disallowed-list -- drawn object: its materials keep their own colors in every theme */
   box-shadow:
     inset 0 2px 6px rgb(0 0 0 / 0.4),
     var(--rialto-shadow-sm);
+  /* stylelint-enable function-disallowed-list */
 
   /* Cell size variables — overridden per size preset */
   --sf-cell-width: 1.4em;
@@ -40,6 +45,7 @@
   width: var(--sf-cell-width);
   height: var(--sf-cell-height);
   background: #0d0d0c;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- no radius token at this size */
   border-radius: 3px;
   overflow: hidden;
 
@@ -47,7 +53,7 @@
   /* A parent (DepartureBoard) may set --sf-fit-font-size so em-sized cells
      shrink into a narrow container. Alone, the preset size is used. */
   font-size: var(--sf-fit-font-size, var(--sf-font-size));
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-accent);
   text-transform: uppercase;
   line-height: 1;
@@ -92,16 +98,18 @@
 /* ── Seam — horizontal crease between halves ── */
 .seam {
   position: absolute;
-  left: 0;
-  right: 0;
+  inset-inline-start: 0;
+  inset-inline-end: 0;
   top: 50%;
   height: 1px;
   background: #000;
+  /* stylelint-disable function-disallowed-list -- drawn object: its materials keep their own colors in every theme */
   box-shadow:
     0 -1px 0 rgb(0 0 0 / 0.5),
     0 1px 0 rgb(255 255 255 / 0.03);
+  /* stylelint-enable function-disallowed-list */
   pointer-events: none;
-  z-index: 3;
+  z-index: calc(var(--rialto-z-local) + 2);
 }
 
 /* ── Flap — the top half that rotates on character change ── */
@@ -113,7 +121,7 @@
   transform-origin: bottom center;
   transform-style: preserve-3d;
   will-change: transform;
-  z-index: 2;
+  z-index: calc(var(--rialto-z-local) + 1);
 }
 
 .flapFace {

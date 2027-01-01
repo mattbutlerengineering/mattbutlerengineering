@@ -66,7 +66,7 @@
 
 .previewBadge {
   flex-shrink: 0;
-  padding: 2px var(--rialto-space-xs);
+  padding: calc(var(--rialto-space-2xs) / 2) var(--rialto-space-xs);
   border-radius: var(--rialto-radius-round);
   background: var(--rialto-surface-recessed);
   color: var(--rialto-text-secondary);

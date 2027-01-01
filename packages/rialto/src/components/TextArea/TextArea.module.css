@@ -83,10 +83,12 @@
 
 .error .textarea:focus-visible {
   outline: var(--rialto-focus-ring-width) solid transparent;
+  /* stylelint-disable function-disallowed-list -- faint error tint: no token at this strength */
   box-shadow:
     0 0 0 2px var(--rialto-surface),
     0 0 0 4px var(--rialto-error),
     0 0 12px rgb(184 74 60 / 0.2);
+  /* stylelint-enable function-disallowed-list */
 }
 
 /* ── Footer (hint + counter) ─────────────────── */

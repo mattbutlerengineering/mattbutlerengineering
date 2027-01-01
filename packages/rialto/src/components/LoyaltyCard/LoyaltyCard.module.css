@@ -123,7 +123,7 @@
 .tierBadge {
   display: inline-flex;
   align-items: center;
-  padding-block: 2px;
+  padding-block: calc(var(--rialto-space-2xs) / 2);
   padding-inline: var(--rialto-space-xs);
   border-radius: var(--rialto-radius-round);
   border: 1px solid var(--rialto-border);
@@ -139,7 +139,7 @@
 .memberBlock {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: calc(var(--rialto-space-2xs) / 2);
 }
 
 .metaLabel {
@@ -170,7 +170,7 @@
 .stat {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: calc(var(--rialto-space-2xs) / 2);
 }
 
 .statValue {
@@ -232,7 +232,7 @@
 .memberIdBlock {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: calc(var(--rialto-space-2xs) / 2);
 }
 
 .memberId {
@@ -245,7 +245,7 @@
 .perksBlock {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: calc(var(--rialto-space-2xs) / 2);
 }
 
 .perksList {
