@@ -167,16 +167,14 @@ function PublicMenusPageContent() {
           <PageHeader
             title={venue.name}
             description={
-              <>
-                <Text variant="body" color="secondary">
-                  {t("publicMenu.menusHeading")}
-                </Text>
-                <Text variant="body">
-                  <Link className={styles.bookLink} to={`/book/${venue.slug}`} viewTransition>
-                    {t("publicMenu.bookTable")}
-                  </Link>
-                </Text>
-              </>
+              <Text variant="body" color="secondary">
+                {t("publicMenu.menusHeading")}
+              </Text>
+            }
+            aside={
+              <Link className={styles.bookLink} to={`/book/${venue.slug}`} viewTransition>
+                {t("publicMenu.bookTable")}
+              </Link>
             }
           />
         </header>
