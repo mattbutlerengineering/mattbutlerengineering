@@ -9,6 +9,7 @@ vi.mock("./database.js", async () => {
       waitlistEntry: { findMany: vi.fn() },
       reservationEvent: { findMany: vi.fn() },
       tableEvent: { findMany: vi.fn(async () => []) },
+      tableCombination: { findMany: vi.fn() },
     },
   });
 });
@@ -69,6 +70,7 @@ describe("autopilotProposalsService.getProposals", () => {
       },
     ] as never);
     vi.mocked(prisma.reservationEvent.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.tableCombination.findMany).mockResolvedValue([] as never);
   });
 
   it("proposes moving a small booked party off the big table for a waiting party", async () => {
@@ -256,5 +258,48 @@ describe("autopilotProposalsService.getProposals", () => {
         }),
       })
     );
+  });
+
+  it("holds free joining tables for a called 4-top so a waiting 2-top is not offered one (#15713)", async () => {
+    vi.mocked(prisma.table.findMany).mockResolvedValue([
+      table("tA", "A", 2),
+      table("tB", "B", 2),
+    ] as never);
+    vi.mocked(prisma.reservation.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.waitlistEntry.findMany).mockResolvedValue([
+      {
+        id: "w-called",
+        status: "notified",
+        partySize: 4,
+        guestName: "Alice",
+        createdAt: new Date("2026-06-19T00:20:00Z"),
+      },
+      {
+        id: "w-wait",
+        status: "waiting",
+        partySize: 2,
+        guestName: "Bob",
+        createdAt: new Date("2026-06-19T00:40:00Z"),
+      },
+    ] as never);
+    vi.mocked(prisma.tableCombination.findMany).mockResolvedValue([
+      {
+        minSeats: 3,
+        maxSeats: 4,
+        members: [{ tableId: "tA" }, { tableId: "tB" }],
+      },
+    ] as never);
+
+    const result = await autopilotProposalsService.getProposals({
+      venueId: "v1",
+      date: "2026-06-19",
+      now: NOW,
+    });
+
+    expect(result.moves).toEqual([]);
+    expect(prisma.tableCombination.findMany).toHaveBeenCalledWith({
+      where: { venueId: "v1", isActive: true },
+      select: { minSeats: true, maxSeats: true, members: { select: { tableId: true } } },
+    });
   });
 });
