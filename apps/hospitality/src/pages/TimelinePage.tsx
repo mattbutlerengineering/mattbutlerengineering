@@ -49,6 +49,7 @@ import { LiveStatus } from "../components/LiveStatus.js";
 import { OfflineBanner } from "../components/OfflineBanner.js";
 import { PageBody } from "../components/PageBody";
 import { PageHeader } from "../components/PageHeader";
+import { KeepAwake } from "../components/KeepAwake.js";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useSSEStatus } from "../hooks/useSSESync.js";
 import { useGuest } from "../hooks/useGuests.js";
@@ -753,6 +754,7 @@ function LiveTimelinePage() {
         description={t("timeline.page.description")}
         aside={
           <>
+            <KeepAwake />
             <TimelineTonight selectedDate={selectedDate} />
             {walkInDisabled && (
               <Text as="span" id={walkInCaptionId} variant="caption" color="secondary">

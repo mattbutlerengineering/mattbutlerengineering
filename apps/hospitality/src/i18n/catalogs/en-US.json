@@ -6317,6 +6317,8 @@
       "statusUpdated": "{{table}} marked {{status}}.",
       "onlyMarkedReady": "{{table}} is marked ready, but it couldn't be marked available. {{detail}}"
     },
+    "keepAwake": "Keep screen awake",
+    "wakeFailed": "This device couldn’t keep the screen awake.",
     "tableList": {
       "toggle": "Tables as a list",
       "label": "Tables"

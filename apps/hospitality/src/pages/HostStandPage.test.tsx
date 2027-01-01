@@ -354,6 +354,9 @@ describe("HostStandPage", () => {
       );
       renderPage();
       const toggle = screen.getByRole("button", { name: "Tables as a list" });
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByRole("list", { name: "Tables" })).toBeVisible();
+      await userEvent.click(toggle);
       expect(toggle).toHaveAttribute("aria-expanded", "false");
       expect(screen.queryByRole("list", { name: "Tables" })).toBeNull();
 
