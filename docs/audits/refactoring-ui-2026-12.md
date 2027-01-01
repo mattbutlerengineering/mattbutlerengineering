@@ -1,6 +1,6 @@
 # Refactoring UI audit, December 2026
 
-Components and UX patterns, judged against the `refactoring-ui` skill from `wondelai/skills`. The ADRs below are drafts. None is in effect until accepted and moved to `docs/adr/`.
+Components and UX patterns, judged against the `refactoring-ui` skill from `wondelai/skills`. The Owner accepted all seven draft ADRs on 2027-01-01 (#15532). Each takes effect when it lands in `docs/adr/` with its change.
 
 ## Verdict: 6/10
 

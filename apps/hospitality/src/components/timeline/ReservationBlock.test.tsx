@@ -89,7 +89,7 @@ describe("ReservationBlock", () => {
     );
   });
 
-  it.each(["CONFIRMED", "COMPLETED"] as const)("shows no status word for %s", (status) => {
+  it.each(["CONFIRMED"] as const)("shows no status word for %s", (status) => {
     render(<ReservationBlock reservation={makeReservation({ status })} style={defaultStyle} />);
     expect(screen.queryByTestId("reservation-block-status-word")).toBeNull();
   });

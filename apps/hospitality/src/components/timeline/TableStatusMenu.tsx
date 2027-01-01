@@ -66,7 +66,7 @@ export function TableStatusMenu({
           onKeyDown={openOnArrowDown}
         >
           <StatusLED variant={LED_VARIANT[status] ?? "off"} size="xs" pulse={pending} />
-          <Text as="span" variant="label">
+          <Text as="span" variant="caption" className={styles.word}>
             {word}
           </Text>
           <Text as="span" variant="caption" className={styles.chevron} aria-hidden="true">

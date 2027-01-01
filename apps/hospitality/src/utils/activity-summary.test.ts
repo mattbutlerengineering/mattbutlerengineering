@@ -79,9 +79,9 @@ describe("activitySummary", () => {
   it("words a table change with the floor plan's status names", () => {
     const change = { fromStatus: "OCCUPIED", toStatus: "DIRTY" };
     expect(say(item("table", "status_changed", { ...change, tableNumber: "T4" }))).toBe(
-      "T4: Occupied → Dirty"
+      "T4: Seated → Needs bussing"
     );
-    expect(say(item("table", "status_changed", change))).toBe("Table: Occupied → Dirty");
+    expect(say(item("table", "status_changed", change))).toBe("Table: Seated → Needs bussing");
   });
 
   it("keeps the server's text for what this build cannot word", () => {

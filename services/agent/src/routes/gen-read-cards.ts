@@ -148,9 +148,9 @@ const RESERVATION_STATUS_WORDS: Readonly<Record<string, string>> = {
 
 const TABLE_STATUS_WORDS: Readonly<Record<string, string>> = {
   AVAILABLE: "Available",
-  OCCUPIED: "Occupied",
+  OCCUPIED: "Seated",
   DIRTY: "Needs bussing",
-  READY: "Cleaned, ready to reset",
+  READY: "Ready",
 };
 
 const records = (value: unknown): Record<string, unknown>[] | undefined =>

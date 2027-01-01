@@ -153,7 +153,7 @@ test.describe("Table status from the row header", () => {
 
     // Table 2 is OCCUPIED in the fixture; the trigger names the table and its state.
     const trigger = mockedPage.getByRole("button", {
-      name: "Table 2: Occupied. Change status",
+      name: "Table 2: Seated. Change status",
       exact: true,
     });
     await expect(trigger).toBeVisible();
@@ -162,11 +162,13 @@ test.describe("Table status from the row header", () => {
     await expect(menu).toBeVisible();
     expect(patches).toEqual([]);
 
-    await menu.getByRole("menuitem", { name: "Mark dirty", exact: true }).click();
-    await expect(mockedPage.getByText("Table 2 is now dirty.", { exact: true })).toBeVisible();
+    await menu.getByRole("menuitem", { name: "Mark needs bussing", exact: true }).click();
+    await expect(
+      mockedPage.getByText("Table 2 is now marked needs bussing.", { exact: true })
+    ).toBeVisible();
     // The mock's status store answered the refetch: the same trigger now names the new state.
     const refreshed = mockedPage.getByTestId("table-status-tbl_e2e_002");
-    await expect(refreshed).toHaveAccessibleName("Table 2: Dirty. Change status");
+    await expect(refreshed).toHaveAccessibleName("Table 2: Needs bussing. Change status");
     await expect(refreshed).toBeFocused();
     expect(patches).toEqual([expect.stringMatching(/\/api\/v1\/tables\/tbl_e2e_002\/status$/)]);
   });

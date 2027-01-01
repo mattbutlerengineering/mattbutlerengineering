@@ -179,7 +179,7 @@ describe("table-status", () => {
       });
       expect(deriveTableStatus({ reservation, hasActiveHold: false, now: NOW })).toEqual({
         status: "reserved-soon",
-        colorToken: "var(--rialto-accent)",
+        colorToken: "var(--rialto-plum)",
       });
     });
 
@@ -192,7 +192,7 @@ describe("table-status", () => {
       });
       expect(deriveTableStatus({ reservation, hasActiveHold: false, now: NOW })).toEqual({
         status: "reserved-soon",
-        colorToken: "var(--rialto-accent)",
+        colorToken: "var(--rialto-plum)",
       });
     });
 

@@ -15,8 +15,8 @@ describe("reservation-display", () => {
       expect(STATUS_BADGE_VARIANT.CONFIRMED).toBe("success");
     });
 
-    it("maps CANCELLED to error", () => {
-      expect(STATUS_BADGE_VARIANT.CANCELLED).toBe("error");
+    it("maps CANCELLED to neutral", () => {
+      expect(STATUS_BADGE_VARIANT.CANCELLED).toBe("neutral");
     });
 
     it("maps COMPLETED to neutral", () => {

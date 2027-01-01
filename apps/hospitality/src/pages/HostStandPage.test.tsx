@@ -1256,7 +1256,7 @@ describe("HostStandPage", () => {
       expect(screen.getByText(/Nut allergy/)).toBeInTheDocument();
       expect(screen.getByText("Patio")).toBeInTheDocument();
 
-      await userEvent.click(screen.getByRole("button", { name: /mark dirty/i }));
+      await userEvent.click(screen.getByRole("button", { name: /mark needs bussing/i }));
       expect(h.updateTableStatus).toHaveBeenCalledWith({ tableId: "t1", status: "DIRTY" });
     });
 
@@ -1268,7 +1268,7 @@ describe("HostStandPage", () => {
       h.tables.mockReturnValue(ok([{ ...table, status: "OCCUPIED" as const }]));
       renderPage();
       await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
-      await userEvent.click(screen.getByRole("button", { name: /mark dirty/i }));
+      await userEvent.click(screen.getByRole("button", { name: /mark needs bussing/i }));
 
       expect(h.toast).toHaveBeenCalledOnce();
       await act(async () => h.toast.mock.calls[0]![0].action.onClick());
@@ -1454,7 +1454,7 @@ describe("HostStandPage", () => {
       ).toBeInTheDocument();
     });
 
-    it("syncs FloorPlanCanvas status color from table operational status after Seat walk-in and Mark dirty", async () => {
+    it("syncs FloorPlanCanvas status color from table operational status after Seat walk-in and Mark needs bussing", async () => {
       h.tables.mockReturnValue(ok([{ ...table, status: "AVAILABLE" as const }]));
       const view = renderPage();
       expect(screen.getByTestId("canvas").dataset.t1Status).toBe("available");
@@ -1472,7 +1472,7 @@ describe("HostStandPage", () => {
       );
       expect(screen.getByTestId("canvas").dataset.t1Status).toBe("seated");
 
-      await userEvent.click(screen.getByRole("button", { name: /mark dirty/i }));
+      await userEvent.click(screen.getByRole("button", { name: /mark needs bussing/i }));
       expect(h.updateTableStatus).toHaveBeenCalledWith({ tableId: "t1", status: "DIRTY" });
 
       // Simulate useTables refetch returning DIRTY

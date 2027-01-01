@@ -875,7 +875,7 @@
     "tableStatus": {
       "available": "Disponible",
       "occupied": "Occupée",
-      "dirty": "À nettoyer",
+      "dirty": "À desservir",
       "ready": "Prête"
     },
     "walls": {
@@ -6067,7 +6067,7 @@
       "section": "Une partie nommée d'un plan de salle, comme la terrasse ou le bar. Les tables appartiennent à une section, et une fermeture peut en couvrir une.",
       "guest": "Une personne qui a visité ou réservé dans votre établissement. Ses visites, ses préférences et ses notes sont réunies dans un seul profil.",
       "reservation": "Une heure à une table pour un groupe, de en attente ou confirmée jusqu'à terminée, annulée ou absence sans préavis.",
-      "table": "Une place pour asseoir des clients. Son état passe de disponible à occupée, sale et prête, puis revient à disponible.",
+      "table": "Une place pour asseoir des clients. Son état passe de disponible à occupée, à desservir et prête, puis revient à disponible.",
       "partySize": "Le nombre de personnes d'une réservation ou d'un client sans réservation. Il décide quelles tables conviennent.",
       "bookingWidget": "La page que les clients utilisent pour réserver en ligne : date et taille du groupe, puis une heure, puis leurs coordonnées, et un dépôt si vous en demandez un.",
       "deposit": "Une retenue sur la carte du client pour garantir une réservation. Elle est libérée lorsque le client vient manger, et peut être conservée en tout ou en partie en cas d'annulation tardive ou de non-présentation. Les frais de surclassement de table sont facturés lorsqu'il vient manger.",
@@ -6419,7 +6419,7 @@
       "noReservation": "Aucune réservation active à cette table.",
       "actionsHeading": "Actions de la table",
       "seatWalkIn": "Asseoir sans réservation",
-      "markDirty": "Marquer à nettoyer",
+      "markDirty": "Marquer à desservir",
       "markReady": "Marquer prête",
       "markAvailable": "Marquer disponible",
       "close": "Fermer",
@@ -6490,7 +6490,7 @@
     "cancel": "Annuler",
     "pausedStatus": "Réservations en ligne suspendues pour {{minutes}} min.",
     "tableCleanedStatus": "Table {{table}} marquée prête.",
-    "tableOccupied": "La table {{table}} est occupée. Après le départ des clients, ouvrez-la dans Poste d'accueil, choisissez Marquer à nettoyer, puis relancez la commande.",
+    "tableOccupied": "La table {{table}} est occupée. Après le départ des clients, ouvrez-la dans Poste d'accueil, choisissez Marquer à desservir, puis relancez la commande.",
     "tableNotFound": "Table {{table}} introuvable. Vérifiez Plans de salle ou saisissez son nom ou numéro exact.",
     "tableAmbiguous": "Plusieurs tables correspondent à {{table}}. Saisissez son nom ou numéro exact ou vérifiez Plans de salle.",
     "item86Status": "{{item}} marqué épuisé.",

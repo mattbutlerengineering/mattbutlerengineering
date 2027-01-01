@@ -49,7 +49,7 @@ const seatedReservation = {
 } as Reservation;
 
 describe("TableActionDrawer", () => {
-  it("shows table label, capacity, section, seated guest, notes/allergies, and 1-tap Mark dirty for OCCUPIED", () => {
+  it("shows table label, capacity, section, seated guest, notes/allergies, and 1-tap Mark needs bussing for OCCUPIED", () => {
     const onStatusChange = vi.fn().mockResolvedValue(undefined);
     render(
       <TableActionDrawer
@@ -73,7 +73,7 @@ describe("TableActionDrawer", () => {
     expect(screen.getByText("Birthday")).toBeInTheDocument();
     expect(screen.getByText("Prefers: Booth")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /mark dirty/i }));
+    fireEvent.click(screen.getByRole("button", { name: /mark needs bussing/i }));
     expect(onStatusChange).toHaveBeenCalledWith(baseTable, "DIRTY");
   });
 

@@ -491,7 +491,7 @@ describe("home and timeline in fr-CA", () => {
     unmount();
     render(<TableStatusMenu tableId="t1" tableName="Table 1" status="DIRTY" onChange={vi.fn()} />);
     expect(
-      screen.getByRole("button", { name: "Table 1 : À nettoyer. Modifier le statut" })
+      screen.getByRole("button", { name: "Table 1 : À desservir. Modifier le statut" })
     ).toBeVisible();
   });
 
