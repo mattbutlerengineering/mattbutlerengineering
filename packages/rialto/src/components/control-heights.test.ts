@@ -41,3 +41,18 @@ describe("IconButton keeps the touch floor", () => {
     );
   });
 });
+
+describe("controls that draw their own button keep the touch floor", () => {
+  const coarse = (selector: string, property: string) =>
+    new RegExp(`pointer: coarse\\)\\s*\\{[^@]*\\${selector}\\b[^{]*\\{[^}]*${property}: 44px`);
+
+  it.each([
+    ["ConfirmDialog", ".button", "min-block-size"],
+    ["Toast", ".action", "min-block-size"],
+    ["Toast", ".action", "min-inline-size"],
+    ["Toast", ".close", "block-size"],
+    ["Toast", ".close", "inline-size"],
+  ])("%s %s is at least 44px (%s) under (pointer: coarse)", (component, selector, property) => {
+    expect(css(component)).toMatch(coarse(selector, property));
+  });
+});
