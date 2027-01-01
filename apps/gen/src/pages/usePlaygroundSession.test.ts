@@ -267,6 +267,17 @@ describe("usePlaygroundSession", () => {
       expect(mockSend).toHaveBeenCalledWith(createRefinementPrompt(currentSpec, "make it blue"));
     });
 
+    it("starts over for a fresh prompt, such as a template, while in refine mode", () => {
+      genStreamState = { ...genStreamState, spec: { root: "r", elements: {} } };
+      const { result } = renderHook(() => usePlaygroundSession());
+      act(() => result.current.refine());
+
+      act(() => result.current.submit("a pricing page", { fresh: true }));
+
+      expect(mockSend).toHaveBeenCalledWith("a pricing page");
+      expect(result.current.mode).toBe("generate");
+    });
+
     it("falls back to a plain submit in refine mode when there is no display spec", () => {
       const { result } = renderHook(() => usePlaygroundSession());
 
