@@ -78,10 +78,12 @@ export class PostgresJobScheduler implements NotifierScheduler {
 
   async cancel(jobId: string, options?: CancelOptions): Promise<boolean> {
     const forMove = options?.forMove === true;
-    const venueId = getCurrentVenueId();
-    if (!venueId) {
-      return this.cancelWithoutVenueContext(jobId, forMove);
+    const currentVenue = getCurrentVenueId();
+    const venueId = currentVenue ?? (forMove ? options?.venueId : undefined);
+    if (forMove && (!venueId?.trim() || (options?.venueId && options.venueId !== venueId))) {
+      return false;
     }
+    if (!venueId) return this.cancelWithoutVenueContext(jobId);
     const now = this.now();
     return inVenueTransaction(this.prisma, venueId, async (tx) => {
       const result = await tx.scheduledJob.updateMany({
@@ -217,17 +219,13 @@ export class PostgresJobScheduler implements NotifierScheduler {
     });
   }
 
-  private async cancelWithoutVenueContext(jobKey: string, forMove: boolean): Promise<boolean> {
+  private async cancelWithoutVenueContext(jobKey: string): Promise<boolean> {
     if (!jobKey || jobKey.trim() === "") return false;
     return this.prisma.$transaction(async (tx) => {
       await assumeAppRole(tx);
-      const rows = forMove
-        ? await tx.$queryRaw<{ cancelled: boolean }[]>`
-            SELECT app_cancel_scheduled_job_for_move(${jobKey}) AS cancelled
-          `
-        : await tx.$queryRaw<{ cancelled: boolean }[]>`
-            SELECT app_cancel_scheduled_job(${jobKey}) AS cancelled
-          `;
+      const rows = await tx.$queryRaw<{ cancelled: boolean }[]>`
+        SELECT app_cancel_scheduled_job(${jobKey}) AS cancelled
+      `;
       return rows[0]?.cancelled === true;
     });
   }

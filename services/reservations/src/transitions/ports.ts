@@ -70,12 +70,8 @@ export type JobOp =
   | {
       op: "cancel";
       jobId: string;
-      /**
-       * True when cancelling an unsent reminder because the booking moved
-       * inside its lead window: records a durable marker so a later move back
-       * out restores the reminder (#15242).
-       */
-      forMove?: true;
+      /** Only moves record a restorable marker, scoped to the booking's venue. */
+      moveVenueId?: string;
     }
   | {
       op: "replace-if-present";

@@ -72,7 +72,11 @@ async function runJob(op: JobOp, ports: EffectPorts): Promise<void> {
       );
       return;
     case "cancel":
-      await ports.jobs.cancel(op.jobId, ...(op.forMove ? [{ forMove: true }] : []));
+      if (op.moveVenueId) {
+        await ports.jobs.cancel(op.jobId, { forMove: true, venueId: op.moveVenueId });
+      } else {
+        await ports.jobs.cancel(op.jobId);
+      }
       return;
     case "replace-if-present":
       if (ports.jobs.replaceIfPresent) {
