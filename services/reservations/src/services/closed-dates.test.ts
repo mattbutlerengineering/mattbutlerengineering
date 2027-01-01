@@ -415,11 +415,15 @@ describe("getOpenHours (#14540)", () => {
     const hoursOn = await openHours({ name: "rows", rows: ROWS });
 
     expect(hoursOn.size).toBe(28);
-    // A regular Monday: the gap between Lunch and Dinner counts as open, as in the weekly hours.
-    expect(hoursOn.get("2026-05-11")).toEqual([{ from: 660, to: 1320 }]);
+    // A regular Monday: closed between Lunch and Dinner, as in the weekly hours' periods.
+    expect(hoursOn.get("2026-05-11")).toEqual([
+      { from: 660, to: 840 },
+      { from: 1080, to: 1320 },
+    ]);
     // Closed for an hour in the evening.
     expect(hoursOn.get("2026-05-15")).toEqual([
-      { from: 660, to: 1200 },
+      { from: 660, to: 840 },
+      { from: 1080, to: 1200 },
       { from: 1260, to: 1320 },
     ]);
     // Dinner closed, Lunch still on.
