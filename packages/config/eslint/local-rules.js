@@ -1557,7 +1557,8 @@ export default {
             "released Big Table hold left behind (EVENT_HOLD_RELEASE_REASONS) treats rows nobody " +
             "ever booked as guest cancellations, inflating every cancellation figure a venue " +
             "reads (#15647 on the dashboard, the same bug on the Reservations page KPI row and " +
-            "status menu). Drop the released holds from the list first.",
+            "status menu). Drop the released holds from the list first, or read the booked list " +
+            "`useReservationDisplay` already returns.",
         },
         schema: [],
       },
@@ -1593,8 +1594,31 @@ export default {
           seen.add(node.name);
           for (let scope = sourceCode.getScope(node); scope; scope = scope.upper) {
             const variable = scope.variables.find((v) => v.name === node.name);
-            const declarator = variable?.defs?.[0]?.node;
-            if (declarator?.type !== "VariableDeclarator") continue;
+            if (!variable) continue;
+            // The nearest declaration of the name wins: a parameter shadows an outer guarded
+            // list, so walking past it would clear a list nobody guarded.
+            const declarator = variable.defs[0]?.node;
+            if (declarator?.type !== "VariableDeclarator") return false;
+            // `const { reservations } = useReservationDisplay(…)` is the booked list: the hook
+            // dropped the released holds before it returned (useReservationDisplay.ts).
+            if (
+              declarator.id.type === "ObjectPattern" &&
+              declarator.init?.type === "CallExpression" &&
+              declarator.init.callee.type === "Identifier" &&
+              declarator.init.callee.name === "useReservationDisplay" &&
+              declarator.id.properties.some(
+                (prop) =>
+                  prop.type === "Property" &&
+                  !prop.computed &&
+                  prop.key.type === "Identifier" &&
+                  prop.key.name === "reservations" &&
+                  // This binding, not a sibling: `{ data, reservations }` must still report `data`.
+                  prop.value.type === "Identifier" &&
+                  prop.value.name === node.name
+              )
+            ) {
+              return true;
+            }
             return dropsReleasedHolds(declarator.init, seen);
           }
           return false;

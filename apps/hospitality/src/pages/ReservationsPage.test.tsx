@@ -813,6 +813,27 @@ describe("ReservationsPage", () => {
       expect(screen.getByTestId("new-reservation-dialog")).toBeDefined();
     });
 
+    it("reads as empty when a released Big Table hold is all the day holds", () => {
+      mockDisplayHook({
+        data: Array.from({ length: 4 }, (_, i) =>
+          makeReservation({
+            id: `hold-${i}`,
+            status: "CANCELLED",
+            cancellationReason: "event_hold_expired",
+          })
+        ),
+        reservations: [],
+        stats: ZERO_STATS,
+        filteredData: [],
+      });
+
+      renderPage();
+
+      expect(
+        screen.getByText(`Nothing on the book for ${formatServiceDate(today)}.`)
+      ).toBeDefined();
+    });
+
     it("reads real zeros in the KPIs when the day is loaded and empty (never dashes)", () => {
       mockDisplayHook({ data: [], stats: ZERO_STATS, filteredData: [] });
 

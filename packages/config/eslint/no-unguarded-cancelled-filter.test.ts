@@ -34,6 +34,11 @@ ruleTester.run("no-unguarded-cancelled-filter", rule, {
              const today = booked;
              const cancelled = today.filter((r) => r.status === "CANCELLED").length;`,
     },
+    // The hook's own booked list: it dropped the released holds before returning.
+    {
+      code: `const { reservations } = useReservationDisplay(params);
+             const cancelled = reservations.filter((r) => r.status === "CANCELLED").length;`,
+    },
     // Other statuses are a guest's own outcome, never a released hold.
     { code: `const confirmed = all.filter((r) => r.status === "CONFIRMED").length;` },
     { code: `const noShows = all.filter((r) => r.status === "NO_SHOW").length;` },
@@ -58,6 +63,20 @@ ruleTester.run("no-unguarded-cancelled-filter", rule, {
              const cancelled = all.filter((r) => {
                return r.status === "CANCELLED";
              }).length;`,
+      errors: [{ message }],
+    },
+    // A parameter shadows the guarded list of the same name; nothing guarded what arrived.
+    {
+      code: `const booked = all.filter((r) => !RELEASED_HOLDS.includes(r.cancellationReason));
+             function countCancelled(booked) {
+               return booked.filter((r) => r.status === "CANCELLED").length;
+             }`,
+      errors: [{ message }],
+    },
+    // `data` is the raw list even when a sibling binding is the booked one.
+    {
+      code: `const { data, reservations } = useReservationDisplay(params);
+             const cancelled = (data ?? []).filter((r) => r.status === "CANCELLED").length;`,
       errors: [{ message }],
     },
   ],
