@@ -94,14 +94,8 @@ export function NewFloorPlanDialog({
           <Button type="button" variant="ghost" onClick={handleClose} disabled={isSubmitting}>
             {t("floorPlan.newDialog.cancel")}
           </Button>
-          <Button
-            type="submit"
-            form={FORM_ID}
-            variant="primary"
-            isLoading={isSubmitting}
-            loadingText={t("floorPlan.newDialog.creating")}
-          >
-            {t("floorPlan.newDialog.create")}
+          <Button type="submit" form={FORM_ID} variant="primary" disabled={isSubmitting}>
+            {isSubmitting ? t("floorPlan.newDialog.creating") : t("floorPlan.newDialog.create")}
           </Button>
         </>
       }

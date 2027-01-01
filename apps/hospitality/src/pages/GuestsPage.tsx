@@ -122,10 +122,8 @@ function AddGuestDialog({
             variant="primary"
             onClick={handleSubmit}
             disabled={isPending || fields.name.trim().length === 0}
-            isLoading={isPending}
-            loadingText={t("guests.addDialog.adding")}
           >
-            {t("guests.addDialog.submit")}
+            {isPending ? t("guests.addDialog.adding") : t("guests.addDialog.submit")}
           </Button>
         </Stack>
       }

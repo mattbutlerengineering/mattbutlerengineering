@@ -96,10 +96,7 @@ describe("GuestExportButton", () => {
 
     await user.click(screen.getByRole("button", { name: "Export CSV" }));
 
-    expect(screen.getByRole("button", { name: "Exporting…" })).toHaveAttribute(
-      "aria-disabled",
-      "true"
-    );
+    expect(screen.getByRole("button", { name: "Exporting…" })).toBeDisabled();
     finish("name\r\n");
     await waitFor(() => expect(screen.getByRole("button", { name: "Export CSV" })).toBeEnabled());
     expect(mockExportCsv).toHaveBeenCalledTimes(1);

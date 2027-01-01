@@ -445,10 +445,11 @@ function PublicFeedbackPageContent() {
                     type="submit"
                     variant="primary"
                     className={styles.submitButton}
-                    isLoading={submitMutation.isPending}
-                    loadingText={t("publicFeedback.submitting")}
+                    disabled={submitMutation.isPending}
                   >
-                    {t("publicFeedback.submit")}
+                    {submitMutation.isPending
+                      ? t("publicFeedback.submitting")
+                      : t("publicFeedback.submit")}
                   </Button>
                 </Stack>
               </form>

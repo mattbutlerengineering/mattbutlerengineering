@@ -390,10 +390,10 @@ export function SlotAlertManageView({
             variant="primary"
             onClick={() => void handleClaim()}
             disabled={busyAction !== null}
-            isLoading={busyAction === "claim"}
-            loadingText={t("bookingWidget.slotAlert.manage.claiming")}
           >
-            {t("bookingWidget.slotAlert.manage.claimAction")}
+            {busyAction === "claim"
+              ? t("bookingWidget.slotAlert.manage.claiming")
+              : t("bookingWidget.slotAlert.manage.claimAction")}
           </Button>
         )}
 
@@ -402,10 +402,10 @@ export function SlotAlertManageView({
             variant="secondary"
             onClick={() => void handleDecline()}
             disabled={busyAction !== null}
-            isLoading={busyAction === "decline"}
-            loadingText={t("bookingWidget.slotAlert.manage.declining")}
           >
-            {t("bookingWidget.slotAlert.manage.declineAction")}
+            {busyAction === "decline"
+              ? t("bookingWidget.slotAlert.manage.declining")
+              : t("bookingWidget.slotAlert.manage.declineAction")}
           </Button>
         )}
 
@@ -414,10 +414,10 @@ export function SlotAlertManageView({
             variant="secondary"
             onClick={() => void handleCancel()}
             disabled={busyAction !== null}
-            isLoading={busyAction === "cancel"}
-            loadingText={t("bookingWidget.slotAlert.manage.cancelling")}
           >
-            {t("bookingWidget.slotAlert.manage.cancelAction")}
+            {busyAction === "cancel"
+              ? t("bookingWidget.slotAlert.manage.cancelling")
+              : t("bookingWidget.slotAlert.manage.cancelAction")}
           </Button>
         )}
 

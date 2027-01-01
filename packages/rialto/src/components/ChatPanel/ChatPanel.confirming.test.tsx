@@ -170,8 +170,7 @@ describe("ChatPanel while a confirmed write is in flight", () => {
     await sendText(user, composer(page), "seat them");
 
     const confirm = page.getByRole("button", { name: /confirm action/i });
-    // The proposal card is loading (aria-disabled); the bar is natively disabled.
-    expect(confirm.matches(":disabled, [aria-disabled=true]")).toBe(true);
+    expect(confirm).toBeDisabled();
     expect(confirm).not.toHaveAccessibleDescription();
     expect(page.queryByText(/another chat is saving/i)).not.toBeInTheDocument();
   });

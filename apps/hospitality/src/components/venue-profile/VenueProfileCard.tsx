@@ -260,13 +260,8 @@ export function VenueProfileCard() {
         <AddressFields {...fields} />
 
         <Stack direction="row" gap="sm" justify="end">
-          <Button
-            variant="primary"
-            onClick={handleSave}
-            isLoading={isSaving}
-            loadingText={t("settings.profile.saving")}
-          >
-            {t("settings.profile.save")}
+          <Button variant="primary" onClick={handleSave} disabled={isSaving}>
+            {isSaving ? t("settings.profile.saving") : t("settings.profile.save")}
           </Button>
         </Stack>
       </Stack>

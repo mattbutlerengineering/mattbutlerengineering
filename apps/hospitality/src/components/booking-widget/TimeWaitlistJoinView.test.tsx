@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import type * as RialtoModule from "@mattbutlerengineering/rialto";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import {
@@ -10,8 +9,12 @@ import { ApiClientError } from "@mbe/api-client";
 import { localeRuntime } from "../../i18n/runtime.js";
 import { TimeWaitlistJoinView } from "./TimeWaitlistJoinView.js";
 
-vi.mock("@mattbutlerengineering/rialto", async () => ({
-  Button: (await vi.importActual<typeof RialtoModule>("@mattbutlerengineering/rialto")).Button,
+vi.mock("@mattbutlerengineering/rialto", () => ({
+  Button: ({ children, disabled, ...props }: any) => (
+    <button disabled={disabled} {...props}>
+      {children}
+    </button>
+  ),
   Input: ({
     label,
     value,

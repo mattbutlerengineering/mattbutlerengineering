@@ -108,14 +108,10 @@ export function AddTableDialog({
           <Button type="button" variant="ghost" onClick={handleClose} disabled={isSubmitting}>
             {t("floorPlan.addTableDialog.cancel")}
           </Button>
-          <Button
-            type="submit"
-            form={FORM_ID}
-            variant="primary"
-            isLoading={isSubmitting}
-            loadingText={t("floorPlan.addTableDialog.adding")}
-          >
-            {t("floorPlan.addTableDialog.submit")}
+          <Button type="submit" form={FORM_ID} variant="primary" disabled={isSubmitting}>
+            {isSubmitting
+              ? t("floorPlan.addTableDialog.adding")
+              : t("floorPlan.addTableDialog.submit")}
           </Button>
         </>
       }

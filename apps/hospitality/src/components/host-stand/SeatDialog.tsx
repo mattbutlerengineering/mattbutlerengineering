@@ -89,15 +89,8 @@ export function SeatDialog({
           {t("hostStand.text.action")}
         </Button>
       )}
-      <Button
-        type="button"
-        variant="primary"
-        onClick={onConfirm}
-        disabled={busy}
-        isLoading={isSeating}
-        loadingText={t("hostStand.seat.seating")}
-      >
-        {t("hostStand.seat.confirm")}
+      <Button type="button" variant="primary" onClick={onConfirm} disabled={busy}>
+        {isSeating ? t("hostStand.seat.seating") : t("hostStand.seat.confirm")}
       </Button>
     </>
   );
@@ -111,10 +104,9 @@ export function SeatDialog({
         type="button"
         variant="primary"
         onClick={() => void handleSendText()}
-        isLoading={isTexting}
-        loadingText={t("hostStand.text.sending")}
+        disabled={isTexting}
       >
-        {t("hostStand.text.send")}
+        {isTexting ? t("hostStand.text.sending") : t("hostStand.text.send")}
       </Button>
     </>
   );

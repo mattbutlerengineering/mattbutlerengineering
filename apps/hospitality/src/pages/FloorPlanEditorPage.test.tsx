@@ -1,4 +1,3 @@
-import type * as RialtoModule from "@mattbutlerengineering/rialto";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { identityOf } from "../resource-identity/registry.js";
 import { ERROR_COPY } from "../lib/describe-api-error.js";
@@ -219,13 +218,29 @@ vi.mock("../components/floor-plan/index.js", () => ({
 
 /* ── Mock Rialto components ───────────────────────────────────── */
 
-vi.mock("@mattbutlerengineering/rialto", async () => ({
+vi.mock("@mattbutlerengineering/rialto", () => ({
   Skeleton: () => <div data-testid="skeleton" />,
   SkeletonGroup: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
   Badge: ({ children }: { children?: React.ReactNode }) => <span>{children}</span>,
   // ResourceChip resolves its glyph through getIcon; no glyph is fine here.
   getIcon: () => undefined,
-  Button: (await vi.importActual<typeof RialtoModule>("@mattbutlerengineering/rialto")).Button,
+  Button: ({
+    children,
+    onClick,
+    disabled,
+    className: _className,
+    "aria-label": ariaLabel,
+  }: {
+    children?: React.ReactNode;
+    onClick?: () => void;
+    disabled?: boolean;
+    className?: string;
+    "aria-label"?: string;
+  }) => (
+    <button onClick={onClick} disabled={disabled} aria-label={ariaLabel}>
+      {children}
+    </button>
+  ),
   Heading: ({
     children,
     className: _className,
@@ -810,7 +825,9 @@ describe("FloorPlanEditorPage", () => {
       mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [] });
       renderPage();
 
-      expect(await screen.findByRole("button", { name: "Saved" })).toBeDisabled();
+      await waitFor(() => screen.getByText("Saved"));
+      const saveButton = screen.getByText("Saved") as HTMLButtonElement;
+      expect(saveButton.disabled).toBe(true);
     });
 
     it("saves edited walls into layoutJson, keeping the rest of the layout, and loads existing ones", async () => {

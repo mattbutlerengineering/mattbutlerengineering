@@ -56,7 +56,7 @@ describe("TableActionDrawer", () => {
         table={baseTable}
         sectionName="Patio"
         reservation={seatedReservation}
-        updatingTo={null}
+        isUpdating={false}
         formatTime={(iso) => iso.slice(11, 16)}
         onStatusChange={onStatusChange}
         onClose={vi.fn()}
@@ -80,7 +80,7 @@ describe("TableActionDrawer", () => {
   it("shows the allergies saved on the guest's profile, and asks for none without one (#15015)", () => {
     const props = {
       table: baseTable,
-      updatingTo: null,
+      isUpdating: false,
       formatTime: (iso: string) => iso.slice(11, 16),
       onStatusChange: vi.fn().mockResolvedValue(undefined),
       onClose: vi.fn(),
@@ -100,7 +100,7 @@ describe("TableActionDrawer", () => {
       <TableActionDrawer
         table={dirtyTable}
         reservation={null}
-        updatingTo={null}
+        isUpdating={false}
         formatTime={(iso) => iso.slice(11, 16)}
         onStatusChange={onStatusChange}
         onClose={vi.fn()}
@@ -114,27 +114,27 @@ describe("TableActionDrawer", () => {
     expect(onStatusChange).toHaveBeenCalledWith(dirtyTable, "READY");
   });
 
-  it("shows only the pressed action as busy, and holds the other", () => {
+  it("shows a busy indicator on Mark ready while updating, like its sibling Mark available", () => {
     const dirtyTable = { ...baseTable, status: "DIRTY" as const };
-    const onStatusChange = vi.fn().mockResolvedValue(undefined);
     render(
       <TableActionDrawer
         table={dirtyTable}
         reservation={null}
-        updatingTo="READY"
+        isUpdating={true}
         formatTime={(iso) => iso.slice(11, 16)}
-        onStatusChange={onStatusChange}
+        onStatusChange={vi.fn().mockResolvedValue(undefined)}
         onClose={vi.fn()}
       />
     );
 
+    expect(screen.getByRole("button", { name: /mark available/i })).toHaveAttribute(
+      "aria-busy",
+      "true"
+    );
     expect(screen.getByRole("button", { name: /mark ready/i })).toHaveAttribute(
       "aria-busy",
       "true"
     );
-    const other = screen.getByRole("button", { name: /mark available/i });
-    expect(other).not.toHaveAttribute("aria-busy");
-    expect(other).toBeDisabled();
   });
 
   it("offers Seat walk-in for an AVAILABLE table", () => {
@@ -144,7 +144,7 @@ describe("TableActionDrawer", () => {
       <TableActionDrawer
         table={availableTable}
         reservation={null}
-        updatingTo={null}
+        isUpdating={false}
         formatTime={(iso) => iso.slice(11, 16)}
         onStatusChange={onStatusChange}
         onClose={vi.fn()}
@@ -163,7 +163,7 @@ describe("TableActionDrawer", () => {
       <TableActionDrawer
         table={readyTable}
         reservation={null}
-        updatingTo={null}
+        isUpdating={false}
         formatTime={(iso) => iso.slice(11, 16)}
         onStatusChange={onStatusChange}
         onClose={vi.fn()}

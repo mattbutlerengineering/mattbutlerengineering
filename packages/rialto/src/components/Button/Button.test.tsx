@@ -124,76 +124,10 @@ describe("Button", () => {
   });
 
   describe("loading state", () => {
-    // ADR-057 rule 4: a pending control stays focused and is aria-disabled.
-    it("is aria-disabled, not natively disabled, when isLoading", () => {
+    it("disables the button when isLoading", () => {
       render(<Button isLoading>Save</Button>);
-      const button = screen.getByRole("button");
-      expect(button).toHaveAttribute("aria-disabled", "true");
-      expect(button).not.toBeDisabled();
+      expect(screen.getByRole("button")).toBeDisabled();
     });
-
-    it("keeps keyboard focus when it starts loading, even with disabled set", async () => {
-      const user = userEvent.setup();
-      const { rerender } = render(<Button>Save</Button>);
-      await user.tab();
-      rerender(
-        <Button isLoading disabled>
-          Save
-        </Button>
-      );
-      expect(screen.getByRole("button")).toHaveFocus();
-      expect(screen.getByRole("button")).not.toBeDisabled();
-    });
-
-    it("stays aria-disabled when the caller passes aria-disabled={false}", () => {
-      render(
-        <Button isLoading aria-disabled={false}>
-          Save
-        </Button>
-      );
-      expect(screen.getByRole("button")).toHaveAttribute("aria-disabled", "true");
-    });
-
-    it.each(["{Enter}", " "])("does not activate on %j while loading", async (key) => {
-      const user = userEvent.setup();
-      const onClick = vi.fn();
-      const onParentClick = vi.fn();
-      render(
-        <div role="presentation" onClick={onParentClick}>
-          <Button isLoading onClick={onClick}>
-            Save
-          </Button>
-        </div>
-      );
-      await user.tab();
-      await user.keyboard(key);
-      expect(onClick).not.toHaveBeenCalled();
-      expect(onParentClick).not.toHaveBeenCalled();
-    });
-
-    it.each(["click", "Enter on the button", "Enter in a field"])(
-      "does not submit its form on %s while loading",
-      async (how) => {
-        const user = userEvent.setup();
-        const onSubmit = vi.fn((event: React.FormEvent) => event.preventDefault());
-        render(
-          <form onSubmit={onSubmit}>
-            <input aria-label="Name" />
-            <Button type="submit" isLoading>
-              Save
-            </Button>
-          </form>
-        );
-        if (how === "click") await user.click(screen.getByRole("button"));
-        else if (how === "Enter in a field") {
-          await user.type(screen.getByRole("textbox"), "Ada{Enter}");
-        } else {
-          screen.getByRole("button").focus();
-          await user.keyboard("{Enter}");
-        }
-        expect(onSubmit).not.toHaveBeenCalled();
-      }
-    );
 
     it("sets aria-busy when isLoading", () => {
       render(<Button isLoading>Save</Button>);

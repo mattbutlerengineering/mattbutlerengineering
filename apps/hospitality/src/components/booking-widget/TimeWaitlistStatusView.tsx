@@ -157,10 +157,10 @@ export function TimeWaitlistStatusView({
           onClick={() => void onClaim(data.claimToken!)}
           disabled={claiming || leaving}
           type="button"
-          isLoading={claiming}
-          loadingText={t("bookingWidget.timeWaitlist.claiming")}
         >
-          {t("bookingWidget.timeWaitlist.claim")}
+          {claiming
+            ? t("bookingWidget.timeWaitlist.claiming")
+            : t("bookingWidget.timeWaitlist.claim")}
         </Button>
       )}
 
@@ -170,10 +170,10 @@ export function TimeWaitlistStatusView({
           onClick={handleLeave}
           disabled={leaving || claiming}
           type="button"
-          isLoading={leaving}
-          loadingText={t("bookingWidget.timeWaitlist.leaving")}
         >
-          {t("bookingWidget.timeWaitlist.leave")}
+          {leaving
+            ? t("bookingWidget.timeWaitlist.leaving")
+            : t("bookingWidget.timeWaitlist.leave")}
         </Button>
       )}
 

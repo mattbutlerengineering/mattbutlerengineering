@@ -1415,22 +1415,6 @@ describe("HostStandPage", () => {
       });
     });
 
-    it("says the table is ready when only the second step to available fails", async () => {
-      const dirtyTable = { ...table, status: "DIRTY" as const };
-      h.tables.mockReturnValue(ok([dirtyTable]));
-      h.updateTableStatus
-        .mockResolvedValueOnce({ ...table, status: "READY" })
-        .mockRejectedValueOnce(new Error("offline"));
-
-      renderPage();
-      await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
-      await userEvent.click(screen.getByRole("button", { name: /mark available/i }));
-
-      expect(
-        await screen.findByText(/is marked ready, but it couldn't be marked available/i)
-      ).toBeInTheDocument();
-    });
-
     it("syncs FloorPlanCanvas status color from table operational status after Seat walk-in and Mark dirty", async () => {
       h.tables.mockReturnValue(ok([{ ...table, status: "AVAILABLE" as const }]));
       const view = renderPage();

@@ -113,14 +113,8 @@ function ProfileForm({ user, onClose }: { readonly user: User; readonly onClose:
           showOptional
         />
         <Stack direction="row" gap="sm" wrap>
-          <Button
-            variant="primary"
-            type="submit"
-            disabled={update.isPending || nameMissing}
-            isLoading={update.isPending}
-            loadingText={t("profile.form.saving")}
-          >
-            {t("profile.form.save")}
+          <Button variant="primary" type="submit" disabled={update.isPending || nameMissing}>
+            {update.isPending ? t("profile.form.saving") : t("profile.form.save")}
           </Button>
           <Button variant="secondary" type="button" onClick={onClose} disabled={update.isPending}>
             {t("profile.form.cancel")}

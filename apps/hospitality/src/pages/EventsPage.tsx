@@ -225,10 +225,11 @@ function NewEventInquiryDialog({ open, venueId, onClose }: NewEventInquiryDialog
           <Button
             variant="primary"
             onClick={() => void handleSubmit()}
-            isLoading={createRequest.isPending}
-            loadingText={t("events.newInquiry.submitting")}
+            disabled={createRequest.isPending}
           >
-            {t("events.newInquiry.submit")}
+            {createRequest.isPending
+              ? t("events.newInquiry.submitting")
+              : t("events.newInquiry.submit")}
           </Button>
         </Stack>
       }

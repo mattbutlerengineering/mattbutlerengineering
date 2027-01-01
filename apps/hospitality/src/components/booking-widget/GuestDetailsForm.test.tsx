@@ -170,7 +170,6 @@ vi.mock("@mattbutlerengineering/rialto", async () => {
       variant,
       size,
       disabled,
-      isLoading,
       onClick,
       type,
     }: {
@@ -178,13 +177,11 @@ vi.mock("@mattbutlerengineering/rialto", async () => {
       variant?: string;
       size?: string;
       disabled?: boolean;
-      isLoading?: boolean;
       onClick?: () => void;
       type?: "button" | "submit" | "reset";
     }) => (
       <button
         data-testid={variant === "ghost" ? "back-button" : "submit-button"}
-        aria-busy={isLoading}
         data-variant={variant}
         data-size={size}
         disabled={disabled}
@@ -876,10 +873,10 @@ describe("GuestDetailsForm", () => {
     });
   });
 
-  it("shows the submit button as busy when loading", () => {
+  it("should disable submit button when loading", () => {
     render(<GuestDetailsForm {...defaultProps} isLoading={true} />);
     const submitButton = screen.getByTestId("submit-button");
-    expect(submitButton).toHaveAttribute("aria-busy", "true");
+    expect(submitButton).toBeDisabled();
   });
 
   it("should show hold timer when hold is provided", () => {

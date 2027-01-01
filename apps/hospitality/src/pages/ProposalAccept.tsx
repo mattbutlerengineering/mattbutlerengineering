@@ -163,34 +163,31 @@ export function ProposalAccept({
                 variant="secondary"
                 disabled={answering !== null}
                 onClick={() => setConfirmDeclineOpen(true)}
-                isLoading={answering === "decline"}
-                loadingText={t("proposalPage.declining")}
               >
-                {t("proposalPage.declineConfirm")}
+                {answering === "decline"
+                  ? t("proposalPage.declining")
+                  : t("proposalPage.declineConfirm")}
               </Button>
               <Button
                 variant="primary"
                 disabled={answering !== null}
                 onClick={() => void submitAnswer("requestChanges")}
-                isLoading={answering === "requestChanges"}
-                loadingText={t("proposalPage.declining")}
               >
-                {t("proposalPage.requestChanges")}
+                {answering === "requestChanges"
+                  ? t("proposalPage.declining")
+                  : t("proposalPage.requestChanges")}
               </Button>
             </div>
           </Stack>
         </Card>
       ) : (
         <div className={styles.actionRow}>
-          <Button
-            variant="primary"
-            onClick={() => void accept()}
-            isLoading={busy}
-            loadingText={t("proposalPage.accepting")}
-          >
-            {dueToday
-              ? t("proposalPage.acceptAndPay", { amount: dueToday })
-              : t("proposalPage.acceptNoDeposit")}
+          <Button variant="primary" onClick={() => void accept()} disabled={busy}>
+            {busy
+              ? t("proposalPage.accepting")
+              : dueToday
+                ? t("proposalPage.acceptAndPay", { amount: dueToday })
+                : t("proposalPage.acceptNoDeposit")}
           </Button>
           {onDecline ? (
             <Button variant="secondary" onClick={() => setDeclining(true)} disabled={busy}>
@@ -288,13 +285,8 @@ function PaymentForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
       <div className={styles.card} aria-labelledby="proposal-card-label">
         <PaymentElement />
       </div>
-      <Button
-        onClick={() => void pay()}
-        disabled={!stripe || !elements || busy}
-        isLoading={busy}
-        loadingText={t("bookingWidget.payment.processing")}
-      >
-        {t("proposalPage.payDeposit", { amount })}
+      <Button onClick={() => void pay()} disabled={!stripe || !elements || busy}>
+        {busy ? t("bookingWidget.payment.processing") : t("proposalPage.payDeposit", { amount })}
       </Button>
     </Stack>
   );

@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import type * as RialtoModule from "@mattbutlerengineering/rialto";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
@@ -7,8 +6,8 @@ import { EventRequestForm } from "./EventRequestForm.js";
 import enUS from "../../i18n/catalogs/en-US.json";
 import { localeRuntime } from "../../i18n/runtime.js";
 
-vi.mock("@mattbutlerengineering/rialto", async () => ({
-  Button: (await vi.importActual<typeof RialtoModule>("@mattbutlerengineering/rialto")).Button,
+vi.mock("@mattbutlerengineering/rialto", () => ({
+  Button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
   Input: ({ label, error, hint, ref, ...props }: any) => (
     <div>
       <label>

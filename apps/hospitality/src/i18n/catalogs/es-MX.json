@@ -6412,8 +6412,7 @@
       "markAvailable": "Marcar disponible",
       "close": "Cerrar",
       "updateFailedTitle": "No se pudo actualizar el estado de la mesa",
-      "statusUpdated": "{{table}} marcada como {{status}}.",
-      "onlyMarkedReady": "{{table}} quedó marcada como lista, pero no se pudo marcar como disponible. {{detail}}"
+      "statusUpdated": "{{table}} marcada como {{status}}."
     },
     "tableList": {
       "toggle": "Mesas en lista",

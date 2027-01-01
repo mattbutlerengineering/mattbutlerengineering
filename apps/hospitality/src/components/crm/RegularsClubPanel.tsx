@@ -167,14 +167,8 @@ export function RegularsClubPanel() {
             error={emailError}
             hint={emailError ? t("guests.regulars.invalidEmail") : undefined}
           />
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={!canInvite}
-            isLoading={invite.isPending}
-            loadingText={t("guests.regulars.sending")}
-          >
-            {t("guests.regulars.invite")}
+          <Button type="submit" variant="primary" disabled={!canInvite}>
+            {invite.isPending ? t("guests.regulars.sending") : t("guests.regulars.invite")}
           </Button>
         </form>
 

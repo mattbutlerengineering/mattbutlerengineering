@@ -12,13 +12,13 @@ Verb first, three words or fewer, per [component text](../content/component-text
 
 ## States
 
-Default, hover, focus, pressed (tap scale, skipped under reduced motion), disabled, loading (`isLoading`: spinner, `aria-disabled`, focus stays, optional `loadingText`). Error and empty do not apply.
+Default, hover, focus, pressed (tap scale, skipped under reduced motion), disabled, loading (`isLoading`: spinner, button disabled, optional `loadingText`). Error and empty do not apply.
 
 ## Accessibility
 
 - Native `<button>`, `type="button"` unless you pass one.
-- `isLoading` sets `aria-busy` and `aria-disabled`, not native `disabled`, even if you also pass `disabled`: a focused button keeps focus. Click, Enter and Space do nothing and its form is not submitted. The spinner is `aria-hidden`.
-- A native `disabled` button that is not loading leaves the tab order. To keep it focusable, pass `aria-disabled="true"`; it still fires `onClick`, so guard the handler yourself (`Button.aria-disabled.test.ts`).
+- `isLoading` sets `aria-busy` and `disabled`, so a focused button can lose keyboard focus while it loads. The spinner is `aria-hidden`.
+- A native `disabled` button leaves the tab order. To keep it focusable, pass `aria-disabled="true"`; it still fires `onClick`, so guard the handler yourself (`Button.aria-disabled.test.ts`).
 - Touch: every size has a 44px minimum block size under `(pointer: coarse)` (ADR-054, `Button.touch-target.test.ts`).
 - Reduced motion: the press animation is off.
 - Name: the visible text. Do not set `aria-label` that differs from it.
@@ -38,5 +38,6 @@ Sizes `sm`, `md`, `lg`; variants `primary`, `secondary`, `ghost`. There is no de
 ## Gaps
 
 - Loading is announced only by `aria-busy` unless the caller opts in with `announce`, which puts the label in a polite live region ("Saving", then the restored label). Off by default so every button is not a live region; no hospitality surface sets it yet.
+- A focused Button that becomes `isLoading` is natively disabled, which can drop keyboard focus (browser dependent).
 
 Decision: [ADR-057](../../../../docs/adr/ADR-057-loading-success-and-failure-have-one-pattern-each.md) sets how loading, success and failure show.

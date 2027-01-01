@@ -6302,8 +6302,7 @@
       "markAvailable": "Mark available",
       "close": "Close",
       "updateFailedTitle": "Couldn't update table status",
-      "statusUpdated": "{{table}} marked {{status}}.",
-      "onlyMarkedReady": "{{table}} is marked ready, but it couldn't be marked available. {{detail}}"
+      "statusUpdated": "{{table}} marked {{status}}."
     },
     "tableList": {
       "toggle": "Tables as a list",

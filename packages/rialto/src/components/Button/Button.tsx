@@ -1,4 +1,4 @@
-import { forwardRef, type ButtonHTMLAttributes, type MouseEvent } from "react";
+import { forwardRef, type ButtonHTMLAttributes } from "react";
 import { motion, type HTMLMotionProps } from "framer-motion";
 import { useMotionPreset, useStaticReducedMotion } from "../../providers/useMotionPreset";
 import { Loader2 } from "lucide-react";
@@ -28,7 +28,7 @@ export interface ButtonProps extends Omit<
   className?: string;
   style?: React.CSSProperties;
   children?: React.ReactNode;
-  /** When true, shows a spinner and ignores activation. The button stays focusable (`aria-disabled`). */
+  /** When true, shows a spinner and disables the button */
   isLoading?: boolean;
   /** Optional text to show while loading. If omitted, original children are shown. */
   loadingText?: string;
@@ -65,19 +65,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       className
     );
 
-    // ADR-057 rule 4: a pending control keeps focus, so loading is aria-disabled
-    // (even beside `disabled`, which callers often tie to the same pending flag).
-    const isDisabled = disabled && !isLoading;
+    const isDisabled = disabled || isLoading;
     const isAriaDisabled = props["aria-disabled"] === true || props["aria-disabled"] === "true";
     const groupControl = variant === "ghost" ? "button-ghost" : "button";
-
-    // preventDefault also cancels form submit, including Enter in a field.
-    const ignoreClick = (event: MouseEvent<HTMLButtonElement>) => {
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    const handleClick = isLoading ? ignoreClick : onClick;
-    const loadingProps = isLoading ? ({ "aria-disabled": true } as const) : undefined;
 
     const content = (
       <>
@@ -103,9 +93,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           className={classes}
           disabled={isDisabled}
           aria-busy={isLoading || undefined}
-          onClick={handleClick}
+          onClick={onClick}
           {...props}
-          {...loadingProps}
         >
           {content}
         </button>
@@ -120,10 +109,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         className={classes}
         disabled={isDisabled}
         aria-busy={isLoading || undefined}
-        onClick={handleClick}
-        whileTap={
-          isDisabled || isLoading || isAriaDisabled || shouldReduceMotion ? undefined : "pressed"
-        }
+        onClick={onClick}
+        whileTap={isDisabled || isAriaDisabled || shouldReduceMotion ? undefined : "pressed"}
         variants={{
           pressed: {
             scale: 0.975,
@@ -132,7 +119,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         }}
         transition={motionPreset.precision}
         {...(props as MotionButtonProps)}
-        {...loadingProps}
       >
         {content}
       </motion.button>

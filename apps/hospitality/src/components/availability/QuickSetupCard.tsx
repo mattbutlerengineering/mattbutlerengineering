@@ -74,15 +74,12 @@ export function QuickSetupCard({ onSave, errorMessage, onDirtyChange }: QuickSet
         )}
         <QuickSetupForm draft={draft} onChange={edit} issues={issues} idScope={scopeId} />
         <Stack direction="row" justify="end">
-          <Button
-            variant="primary"
-            onClick={save}
-            isLoading={isSaving}
-            loadingText={t("availability.quickSetup.saving")}
-          >
-            {errorMessage !== null
-              ? t("availability.quickSetup.retry")
-              : t("availability.quickSetup.save")}
+          <Button variant="primary" onClick={save} disabled={isSaving}>
+            {isSaving
+              ? t("availability.quickSetup.saving")
+              : errorMessage !== null
+                ? t("availability.quickSetup.retry")
+                : t("availability.quickSetup.save")}
           </Button>
         </Stack>
       </Stack>

@@ -225,15 +225,10 @@ export function StaffDepositSection({
             >
               {t("timeline.deposit.paidAnotherWay")}
             </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handleRetryRefund}
-              disabled={isRefundBusy}
-              isLoading={retryRefund.isPending}
-              loadingText={t("timeline.deposit.refundSending")}
-            >
-              {t("timeline.deposit.refundAgain")}
+            <Button variant="primary" size="sm" onClick={handleRetryRefund} disabled={isRefundBusy}>
+              {retryRefund.isPending
+                ? t("timeline.deposit.refundSending")
+                : t("timeline.deposit.refundAgain")}
             </Button>
           </div>
         )}
@@ -279,10 +274,8 @@ export function StaffDepositSection({
             size="sm"
             onClick={handleCollect}
             disabled={isCreating || !amountInput}
-            isLoading={isCreating}
-            loadingText={t("timeline.deposit.saving")}
           >
-            {t("timeline.deposit.create")}
+            {isCreating ? t("timeline.deposit.saving") : t("timeline.deposit.create")}
           </Button>
         </div>
       </div>

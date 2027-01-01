@@ -137,7 +137,7 @@ describe("ProposalCard", () => {
 
   it("disables fields and both buttons while pending", async () => {
     const { onConfirm, onCancel } = renderCard({ pending: true });
-    expect(confirmButton()).toHaveAttribute("aria-disabled", "true");
+    expect(confirmButton()).toBeDisabled();
     expect(confirmButton()).toHaveAttribute("aria-busy", "true");
     expect(cancelButton()).toBeDisabled();
     expect(screen.getByRole("textbox", { name: /Guest/ })).toBeDisabled();

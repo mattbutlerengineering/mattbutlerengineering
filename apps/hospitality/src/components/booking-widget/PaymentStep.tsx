@@ -191,14 +191,14 @@ function PaymentForm({
           variant="primary"
           onClick={() => void handleSubmit()}
           disabled={!stripe || !elements || busy}
-          isLoading={busy}
-          loadingText={t("bookingWidget.payment.processing")}
         >
-          {cardAuthorized
-            ? t("bookingWidget.details.complete")
-            : intentType === "setup"
-              ? t("bookingWidget.payment.saveCard")
-              : t("bookingWidget.payment.authorize", { amount: displayAmount })}
+          {busy
+            ? t("bookingWidget.payment.processing")
+            : cardAuthorized
+              ? t("bookingWidget.details.complete")
+              : intentType === "setup"
+                ? t("bookingWidget.payment.saveCard")
+                : t("bookingWidget.payment.authorize", { amount: displayAmount })}
         </Button>
         {onCancel && (
           <Button variant="secondary" type="button" onClick={onCancel} disabled={cancelLocked}>
@@ -478,10 +478,10 @@ export function PaymentStep({
               variant="primary"
               onClick={() => setRetryToken((count) => count + 1)}
               disabled={loadingIntent || sessionMissing || busy}
-              isLoading={loadingIntent}
-              loadingText={t("bookingWidget.payment.processing")}
             >
-              {t("bookingWidget.payment.authorize", { amount: displayAmount })}
+              {loadingIntent
+                ? t("bookingWidget.payment.processing")
+                : t("bookingWidget.payment.authorize", { amount: displayAmount })}
             </Button>
             {onCancel && (
               <Button

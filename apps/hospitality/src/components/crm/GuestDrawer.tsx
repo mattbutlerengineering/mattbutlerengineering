@@ -338,10 +338,9 @@ export function GuestDrawer({
               variant="primary"
               onClick={handleSubmit}
               disabled={!isFormValid}
-              isLoading={isPending}
-              loadingText={t("crm.drawer.saving")}
+              aria-disabled={isPending || undefined}
             >
-              {t("crm.drawer.save")}
+              {isPending ? t("crm.drawer.saving") : t("crm.drawer.save")}
             </Button>
           </Stack>
         ) : (

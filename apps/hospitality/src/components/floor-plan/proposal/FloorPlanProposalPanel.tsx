@@ -140,10 +140,8 @@ export function FloorPlanProposalPanel(props: FloorPlanProposalPanelProps) {
           className={styles.action}
           onClick={onApply}
           disabled={refusal !== null || applying}
-          isLoading={applying}
-          loadingText={t("floorPlan.proposal.applying")}
         >
-          {t("floorPlan.proposal.apply", { count })}
+          {applying ? t("floorPlan.proposal.applying") : t("floorPlan.proposal.apply", { count })}
         </Button>
         <Button variant="secondary" className={styles.action} onClick={onDiscard}>
           {t("floorPlan.proposal.discard")}

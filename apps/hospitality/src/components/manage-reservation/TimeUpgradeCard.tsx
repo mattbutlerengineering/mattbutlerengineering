@@ -613,10 +613,10 @@ export function TimeUpgradeCard({
                 className={styles.touchTarget}
                 disabled={busy !== null}
                 onClick={() => void handleWithdraw()}
-                isLoading={busy === "withdraw"}
-                loadingText={t("timeUpgrades.guest.withdrawing")}
               >
-                {t("timeUpgrades.guest.withdrawAction")}
+                {busy === "withdraw"
+                  ? t("timeUpgrades.guest.withdrawing")
+                  : t("timeUpgrades.guest.withdrawAction")}
               </Button>
             </div>
           </Stack>
@@ -735,10 +735,10 @@ export function TimeUpgradeCard({
                     className={styles.touchTarget}
                     disabled={!selectedCandidate || !optedIn || busy !== null}
                     onClick={() => void handleEnroll()}
-                    isLoading={busy === "enroll"}
-                    loadingText={t("timeUpgrades.guest.enrolling")}
                   >
-                    {t("timeUpgrades.guest.enrollAction")}
+                    {busy === "enroll"
+                      ? t("timeUpgrades.guest.enrolling")
+                      : t("timeUpgrades.guest.enrollAction")}
                   </Button>
                   {showDecline && (
                     <Button

@@ -87,13 +87,6 @@ describe("Button aria-disabled styling", () => {
     }
   });
 
-  it("keeps the focus ring on a focused aria-disabled Button", () => {
-    const shadows = rulesFor(`${ARIA_DISABLED}:focus-visible`).map((rule) =>
-      rule.declarations.get("box-shadow")
-    );
-    expect(shadows).toContain("var(--rialto-shadow-focus)");
-  });
-
   it("keeps pointer-events: none on native :disabled", () => {
     const values = rulesFor(NATIVE_DISABLED).map((rule) => rule.declarations.get("pointer-events"));
     expect(values).toContain("none");

@@ -188,13 +188,8 @@ export function TimeWaitlistJoinView({
           hint={phoneError ?? t("bookingWidget.waitlist.phoneHint")}
         />
 
-        <Button
-          variant="primary"
-          type="submit"
-          isLoading={isLoading}
-          loadingText={t("bookingWidget.waitlist.joining")}
-        >
-          {t("bookingWidget.waitlist.join")}
+        <Button variant="primary" type="submit" disabled={isLoading}>
+          {isLoading ? t("bookingWidget.waitlist.joining") : t("bookingWidget.waitlist.join")}
         </Button>
       </form>
     </div>
