@@ -1,16 +1,16 @@
 {
-  "generated_at": "2026-12-31T19:13:36.335Z",
+  "generated_at": "2027-01-01T19:33:50.734Z",
   "latest": {
-    "timestamp": "2026-12-31T19:13:36.331Z",
-    "time_to_fix_hours": 0.87,
+    "timestamp": "2027-01-01T19:33:50.732Z",
+    "time_to_fix_hours": 0.95,
     "cost_per_fix_usd": null,
     "agent_success_rate": 100,
     "fp_rate": 0,
-    "fp_sample_size": 32,
+    "fp_sample_size": 33,
     "improvements_shipped": 0
   },
   "rolling_4_week": {
-    "avg_time_to_fix_hours": 1.06,
+    "avg_time_to_fix_hours": 0.91,
     "avg_cost_per_fix_usd": null,
     "avg_agent_success_rate": 100,
     "avg_fp_rate": 0,
@@ -20,6 +20,6 @@
   "trend": {
     "direction": "improving",
     "success_rate_delta": 100,
-    "fix_time_delta": 0.87
+    "fix_time_delta": 0.95
   }
 }

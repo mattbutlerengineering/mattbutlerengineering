@@ -1,5 +1,5 @@
 {
-  "collected_at": "2027-01-01T18:59:48.229Z",
+  "collected_at": "2027-01-01T19:33:01.864Z",
   "period_days": 90,
   "categories": {
     "audit": {
@@ -23,19 +23,19 @@
       "wontfix": 32,
       "rejection_rate": 0.01694915254237288
     },
-    "meta-improvement": {
-      "total": 27,
-      "accepted": 20,
-      "rejected": 3,
-      "wontfix": 4,
-      "rejection_rate": 0.1111111111111111
-    },
     "sentry": {
       "total": 9,
       "accepted": 9,
       "rejected": 0,
       "wontfix": 0,
       "rejection_rate": 0
+    },
+    "meta-improvement": {
+      "total": 27,
+      "accepted": 20,
+      "rejected": 3,
+      "wontfix": 4,
+      "rejection_rate": 0.1111111111111111
     },
     "feature": {
       "total": 81,
