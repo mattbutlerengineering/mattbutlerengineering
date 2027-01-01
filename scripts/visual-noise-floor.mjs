@@ -164,7 +164,7 @@ const SIZE_MISMATCH_PATTERN = /Expected an image \d+px by \d+px, received \d+px 
 /**
  * The installed `playwright-core` package directory.
  *
- * Resolved through `@playwright/test` (a real root devDependency) rather than
+ * Resolved through `@playwright/test` (a declared devDependency) rather than
  * named directly: `playwright-core` is a transitive dependency, so pnpm's
  * strict layout does not expose it to `scripts/`, and its `exports` map
  * forbids reaching `lib/` by subpath. Resolving `package.json` — the one
@@ -174,7 +174,6 @@ const SIZE_MISMATCH_PATTERN = /Expected an image \d+px by \d+px, received \d+px 
  * @returns {string} absolute path to the playwright-core package root
  */
 export function resolvePlaywrightCoreDir() {
-  // @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
   const testEntry = require_.resolve("@playwright/test");
   const pkg = require_.resolve("playwright-core/package.json", {
     paths: [dirname(testEntry)],
