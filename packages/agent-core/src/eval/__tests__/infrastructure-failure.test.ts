@@ -170,11 +170,13 @@ describe("assertTaskPrecondition", () => {
 });
 
 describe("eval-dep-bump-js-yaml", () => {
-  it("declares the registry lookups it cannot do without", async () => {
+  it("declares the registry lookups and the install it cannot do without", async () => {
     const suite = resolve(dirname(fileURLToPath(import.meta.url)), "../../../eval-suite");
     const task = (await loadSuite(suite)).find((t) => t.id === "eval-dep-bump-js-yaml");
 
-    expect(task?.requiredCommands).toEqual(["pnpm view", "npm view"]);
+    // The prompt tells the agent to regenerate pnpm-lock.yaml with pnpm install, so a denial
+    // of it is an infrastructure failure, not a scored one (#11777).
+    expect(task?.requiredCommands).toEqual(["pnpm view", "npm view", "pnpm install"]);
   });
 });
 

@@ -267,6 +267,17 @@ describe("usePlaygroundSession", () => {
       expect(mockSend).toHaveBeenCalledWith(createRefinementPrompt(currentSpec, "make it blue"));
     });
 
+    it("starts over for a fresh prompt, such as a template, while in refine mode", () => {
+      genStreamState = { ...genStreamState, spec: { root: "r", elements: {} } };
+      const { result } = renderHook(() => usePlaygroundSession());
+      act(() => result.current.refine());
+
+      act(() => result.current.submit("a pricing page", { fresh: true }));
+
+      expect(mockSend).toHaveBeenCalledWith("a pricing page");
+      expect(result.current.mode).toBe("generate");
+    });
+
     it("falls back to a plain submit in refine mode when there is no display spec", () => {
       const { result } = renderHook(() => usePlaygroundSession());
 
@@ -576,6 +587,26 @@ describe("usePlaygroundSession", () => {
       act(() => result.current.retry());
       expect(mockSend).toHaveBeenCalledTimes(1);
       expect(mockSend.mock.calls[0]?.[2]).toEqual({ target: { key: "card", type: "Stack" } });
+    });
+
+    it("keeps a failed node instruction out of the prompt bar, which would generate a new UI", () => {
+      const { result, rerender } = setup();
+      act(() => result.current.refineNode("card", "make this red"));
+      genStreamState = { ...genStreamState, spec: null, error: new Error("boom") };
+      rerender();
+
+      expect(result.current.displayError?.message).toBe("boom");
+      expect(result.current.failedPrompt).toBeNull();
+    });
+
+    it("restores a whole-page prompt that fails after a failed node refine", () => {
+      const { result, rerender } = setup();
+      act(() => result.current.refineNode("card", "make this red"));
+      act(() => result.current.submit("pricing page"));
+      genStreamState = { ...genStreamState, spec: null, error: new Error("boom") };
+      rerender();
+
+      expect(result.current.failedPrompt).toBe("pricing page");
     });
 
     it("marks a failed node refine, also when its error-context retry fails", () => {

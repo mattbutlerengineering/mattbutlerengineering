@@ -160,7 +160,7 @@ export function PlaygroundBody({ session, onSignOut, toggleTheme }: PlaygroundBo
 
   function handleTemplateSelect(prompt: string) {
     toast({ title: "Generating from template...", variant: "accent", duration: 2000 });
-    submit(prompt);
+    submit(prompt, { fresh: true });
   }
 
   // One global keydown listener, driven by the shared shortcut table. Stop is

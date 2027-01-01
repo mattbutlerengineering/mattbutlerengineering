@@ -202,8 +202,12 @@ vi.mock("../components/PromptBar.js", () => ({
 // "opens templates gallery" below could assert nothing. The gallery's own
 // behaviour is covered by TemplateGallery.test.tsx.
 vi.mock("../components/TemplateGallery.js", () => ({
-  TemplateGallery: ({ open }: { open: boolean }) =>
-    open ? <div data-testid="template-gallery" /> : null,
+  TemplateGallery: ({ open, onSelect }: { open: boolean; onSelect: (p: string) => void }) =>
+    open ? (
+      <div data-testid="template-gallery">
+        <button onClick={() => onSelect("template prompt")}>Use template</button>
+      </div>
+    ) : null,
 }));
 
 vi.mock("../components/KeyboardShortcuts.js", () => ({
@@ -286,6 +290,15 @@ describe("PlaygroundBody — session-object interface", () => {
     );
     fireEvent.click(screen.getByText("Submit"));
     expect(session.submit).toHaveBeenCalledWith("test prompt");
+  });
+
+  it("generates a picked template afresh instead of refining the current UI", () => {
+    const session = makeSession({ mode: "refine", galleryOpen: true });
+    render(
+      <PlaygroundBody session={session} onSignOut={mockSignOut} toggleTheme={mockToggleTheme} />
+    );
+    fireEvent.click(screen.getByText("Use template"));
+    expect(session.submit).toHaveBeenCalledWith("template prompt", { fresh: true });
   });
 
   it("delegates retry/refine to the session verbs", () => {

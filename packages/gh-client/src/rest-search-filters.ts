@@ -107,40 +107,81 @@ function updatedCutoff(filters: SearchFilters): string | undefined {
 }
 
 /**
+ * Requests `paginate` will spend on one call, across every re-read pass.
+ * A quiet list finishes in a handful; this only bounds the pathological case
+ * below, and is never hit by a well-formed window.
+ */
+const MAX_REQUESTS = 200;
+
+/**
+ * `paginate` spent `MAX_REQUESTS` before the scan reached its natural end, so
+ * any rows it holds are a partial window. Returning them would look like a
+ * short, trustworthy count to callers that compare `rows.length` against a
+ * limit (#15691).
+ */
+export class PaginationBudgetExceededError extends Error {
+  constructor(path: string) {
+    super(`pagination budget of ${MAX_REQUESTS} requests exhausted scanning ${path}`);
+    this.name = "PaginationBudgetExceededError";
+  }
+}
+
+/**
  * Matching items, each once, newest update first. The list is live: an item
  * updated between two requests moves to the top, so the next page repeats a
  * row and the moved one was never read. Once past the first page, the top is
- * read again until it reaches what the first request already saw.
+ * read again until it reaches what the first request already saw — or until
+ * `MAX_REQUESTS` is spent, because on a repo under constant automation
+ * activity the top never stops moving and that convergence can never be
+ * reached (#15690 — this looped forever, never returning, on every run).
  */
+/**
+ * `sort=created` when only `created:` is bounded: `created_at` is immutable, so
+ * old issues/PRs touched by recent comments or labels never pollute the scan
+ * (#15692). Otherwise `sort=updated` is required because `closed_at`/`merged_at`
+ * only imply `updated_at >= cutoff`.
+ */
+function sortMode(filters: SearchFilters): "created" | "updated" {
+  return filters.createdSince !== undefined &&
+    filters.closedSince === undefined &&
+    filters.mergedSince === undefined
+    ? "created"
+    : "updated";
+}
+
 function paginate(
   ctx: RestContext,
   path: string,
   params: URLSearchParams,
   filters: SearchFilters,
   limit: number,
-  skip: (item: Listable) => boolean
+  skip: (item: Listable) => boolean,
+  sort: "created" | "updated"
 ): Listable[] {
-  const cutoff = updatedCutoff(filters);
+  const cutoff = sort === "created" ? filters.createdSince : updatedCutoff(filters);
+  const stampOf = (item: Listable) => (sort === "created" ? item.created_at : item.updated_at);
   const results = new Map<number, Listable>();
   const perPage = 100;
+  let requests = 0;
 
-  /** Reads pages from the top; stops at the end, at `limit`, or before `oldest`. */
+  /** Reads pages from the top; stops at the end, at `limit`, before `oldest`, or at the request budget. */
   const readBackTo = (oldest: string | undefined) => {
     let newest: string | undefined;
     let page = 0;
-    for (let exhausted = false; !exhausted && results.size < limit;) {
+    for (let exhausted = false; !exhausted && results.size < limit && requests < MAX_REQUESTS;) {
       page++;
+      requests++;
       const query = new URLSearchParams(params);
       query.set("per_page", String(perPage));
       query.set("page", String(page));
       const { json } = apiRequest(ctx, "GET", `${path}?${query}`);
       const items = Array.isArray(json) ? (json as Listable[]) : [];
-      newest ??= items[0]?.updated_at;
+      newest ??= items[0] ? stampOf(items[0]) : undefined;
 
       exhausted = items.length < perPage;
       for (const item of items) {
-        // Sorted by `updated` desc: once past `oldest` nothing later can match.
-        if (oldest !== undefined && (item.updated_at ?? "") < oldest) {
+        // Sorted desc by `sort`: once past `oldest` nothing later can match.
+        if (oldest !== undefined && (stampOf(item) ?? "") < oldest) {
           exhausted = true;
           break;
         }
@@ -152,9 +193,18 @@ function paginate(
 
   let read = readBackTo(cutoff);
   let seen: string | undefined;
-  while (read.pages > 1 && read.newest !== seen && results.size < limit) {
+  while (
+    read.pages > 1 &&
+    read.newest !== seen &&
+    results.size < limit &&
+    requests < MAX_REQUESTS
+  ) {
     seen = read.newest;
     read = readBackTo(seen);
+  }
+  const converged = read.pages <= 1 || read.newest === seen;
+  if (!converged && results.size < limit && requests >= MAX_REQUESTS) {
+    throw new PaginationBudgetExceededError(path);
   }
   return [...results.values()].slice(0, limit);
 }
@@ -178,10 +228,19 @@ function listFiltered(
 ): Listable[] {
   const seen = new Set<number>();
   const merged: Listable[] = [];
+  const sort = sortMode(filters);
+  const cutoff = sort === "updated" ? updatedCutoff(filters) : undefined;
+  const since =
+    serverSideLabels && cutoff !== undefined
+      ? cutoff.includes("T")
+        ? cutoff
+        : `${cutoff}T00:00:00Z`
+      : undefined;
   for (const labels of serverSideLabels ? labelParamSets(filters) : [undefined]) {
-    const params = new URLSearchParams({ state, sort: "updated", direction: "desc" });
+    const params = new URLSearchParams({ state, sort, direction: "desc" });
+    if (since) params.set("since", since);
     if (labels) params.set("labels", labels);
-    for (const item of paginate(ctx, path, params, filters, limit, skip)) {
+    for (const item of paginate(ctx, path, params, filters, limit, skip, sort)) {
       if (!seen.has(item.number)) {
         seen.add(item.number);
         merged.push(item);

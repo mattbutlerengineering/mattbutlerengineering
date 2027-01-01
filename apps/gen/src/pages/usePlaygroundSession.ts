@@ -118,7 +118,8 @@ export interface PlaygroundSession {
   interruptedPrompt: string | null;
 
   // Session verbs — own transition choreography lives here, not in the caller.
-  submit: (prompt: string) => void;
+  /** `fresh` starts a new UI even in refine mode, as a picked template does. */
+  submit: (prompt: string, options?: { fresh?: boolean }) => void;
   refine: () => void;
   /** Regenerate only the subtree at `key`, splice it into the displayed spec, and save the result. */
   refineNode: (key: string, instruction: string) => void;
@@ -183,6 +184,8 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
   // editing (`failedPrompt` below). State, not a ref — it's read during
   // render, and react-hooks/refs forbids reading ref.current at render time.
   const [rawPrompt, setRawPrompt] = useState("");
+  // A node instruction is not a page prompt: the prompt bar must not offer it.
+  const [isNodeInstruction, setIsNodeInstruction] = useState(false);
   // The spec being refined at submit-time, captured because useGenStream's
   // own send() resets its reactive `spec` to null at request start — so by
   // the time a refine attempt has failed, displaySpec is already gone and
@@ -372,7 +375,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
   const activeSpecId = heldId ?? (!isStreaming && activeId ? activeId : null);
   // Only the live generation's failure restores rawPrompt; a selected history
   // entry's failure is unrelated to whatever was last typed.
-  const failedPrompt = activeId === null && displayError ? rawPrompt : null;
+  const failedPrompt = activeId === null && displayError && !isNodeInstruction ? rawPrompt : null;
 
   const clearNodeRefine = useCallback(() => {
     movedOnRef.current = true;
@@ -396,7 +399,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
   );
 
   const submit = useCallback(
-    (prompt: string) => {
+    (prompt: string, { fresh = false }: { fresh?: boolean } = {}) => {
       // send() ignores a request while one is in flight; abort the old one first
       // so it never completes under this prompt.
       if (isStreaming) stop();
@@ -404,13 +407,15 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
       setHeldId(null);
       rememberPendingPrompt(prompt);
       setRawPrompt(prompt);
+      setIsNodeInstruction(false);
       clearNodeRefine();
       // A failed refine leaves no spec, or a partial one, on screen: refine its
       // base again. A pinned spec (undo, node refine) is newer than that run.
       const liveFailed = activeId === null && !pinnedSpec && Boolean(validationError ?? error);
       const base =
         (liveFailed ? refineSpecRef.current : null) ?? displaySpec ?? refineSpecRef.current;
-      if (mode === "refine" && base) {
+      if (fresh) exitRefinement();
+      if (!fresh && mode === "refine" && base) {
         refineSpecRef.current = base;
         const refinementPrompt = createRefinementPrompt(base, prompt);
         promptRef.current = prompt;
@@ -436,6 +441,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
       send,
       stop,
       clearNodeRefine,
+      exitRefinement,
     ]
   );
 
@@ -462,6 +468,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
         ? createErrorRecoveryPrompt(basePrompt, recoveryError.message)
         : basePrompt;
       setRawPrompt(instruction);
+      setIsNodeInstruction(true);
       promptRef.current = instruction;
       kindRef.current = recoveryError ? "recover" : "refine";
       refineSpecRef.current = null;
@@ -569,6 +576,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
       promptRef.current = prompt;
       kindRef.current = "generate";
       setRawPrompt(prompt);
+      setIsNodeInstruction(false);
       refineSpecRef.current = null;
       resetTo(null);
       void send(prompt);
@@ -612,6 +620,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
       ? null
       : (validationError ?? (error && !isTransportError(error) ? error : null));
     setRawPrompt(retryPrompt);
+    setIsNodeInstruction(false);
     promptRef.current = retryPrompt;
     if (activeEntry) refineSpecRef.current = null;
     const refineSpec = refineSpecRef.current;

@@ -23,14 +23,24 @@ export class RangeTruncatedError extends Error {}
  * @returns {Row[]}
  */
 export function fetchDayRange(list, fromDay, toDay, limit = RANGE_FETCH_LIMIT) {
-  const rows = list(`${fromDay}..${toDay}`, limit);
-  if (rows.length < limit) return rows;
+  let rows;
+  let unfinished = false;
+  try {
+    rows = list(`${fromDay}..${toDay}`, limit);
+  } catch (err) {
+    // #15691: the lister spent its request budget mid-scan, so the window is
+    // incomplete; treat it like a full page, never like a short count.
+    if (err?.name !== "PaginationBudgetExceededError") throw err;
+    unfinished = true;
+    rows = [];
+  }
+  if (!unfinished && rows.length < limit) return rows;
 
   const fromMs = Date.parse(fromDay);
   const toMs = Date.parse(toDay);
   if (fromMs >= toMs) {
     throw new RangeTruncatedError(
-      `fetch truncated: ${rows.length} rows on ${fromDay} reached the limit of ${limit}`
+      `fetch truncated: ${fromDay} reached the limit of ${limit} rows or the request budget`
     );
   }
   const midMs = fromMs + Math.floor((toMs - fromMs) / DAY_MS / 2) * DAY_MS;

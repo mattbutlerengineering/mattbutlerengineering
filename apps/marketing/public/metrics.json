@@ -1,6 +1,6 @@
 {
   "schema": "acmm-metrics/v1",
-  "generatedAt": "2026-12-30T11:41:43.065Z",
+  "generatedAt": "2027-01-01T12:20:10.887Z",
   "level": 6,
   "levelName": "Fully Autonomous",
   "role": "Strategist",
@@ -14,9 +14,9 @@
     "total": 8
   },
   "behavioral": {
-    "ciFlakeRate": 0.047094188376753505,
-    "agentPrAcceptanceRate": 0.9793548387096774,
-    "agentPrRevertRate": 0.0013175230566534915,
+    "ciFlakeRate": 0.035035035035035036,
+    "agentPrAcceptanceRate": 0.9735576923076923,
+    "agentPrRevertRate": 0.0012345679012345679,
     "evalPassRate": 0.2857,
     "evalsStale": false,
     "evalsLastRun": "2026-12-25T17:16:41.860Z",
@@ -942,128 +942,134 @@
       "level": 6,
       "detected": 83,
       "total": 83
+    },
+    {
+      "date": "2027-01-01",
+      "level": 6,
+      "detected": 83,
+      "total": 83
     }
   ],
   "recentAgentChanges": [
     {
-      "number": 15231,
-      "title": "fix(rialto): announce Checkbox, RadioGroup, FileUpload and ImageUpload errors to screen readers",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15231",
-      "mergedAt": "2026-12-30T11:24:37Z"
+      "number": 15641,
+      "title": "docs(gotchas): shallow-clone file-provenance misread (mbe-auditor held)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15641",
+      "mergedAt": "2027-01-01T11:24:53Z"
     },
     {
-      "number": 15229,
-      "title": "feat(reservations): surge phase 0, race tests, guarded writers, replayable confirms and a load baseline",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15229",
-      "mergedAt": "2026-12-30T11:03:35Z"
+      "number": 15640,
+      "title": "docs(claude-reference): correct PR number in #15639's gotchas-ui.md citation (mbe-auditor)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15640",
+      "mergedAt": "2027-01-01T10:58:54Z"
     },
     {
-      "number": 15228,
-      "title": "perf(users): finish the cold-buildApp() isolate split services/users already claimed (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15228",
-      "mergedAt": "2026-12-30T10:50:26Z"
+      "number": 15639,
+      "title": "docs(claude-reference): fix stale gotchas citation for Rialto setState entry (mbe-auditor)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15639",
+      "mergedAt": "2027-01-01T10:49:45Z"
     },
     {
-      "number": 15227,
-      "title": "fix(ci): hold merges for every required check, shadow related-test selection, add diff-catcher",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15227",
-      "mergedAt": "2026-12-30T10:44:52Z"
+      "number": 15637,
+      "title": "fix(rialto-catalog): take a re-sent spec's new preset in the remaining controls (mbe-bug-hunt)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15637",
+      "mergedAt": "2027-01-01T09:55:59Z"
     },
     {
-      "number": 15225,
-      "title": "fix(hospitality): name the chat panel button by what it shows",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15225",
-      "mergedAt": "2026-12-30T10:32:21Z"
+      "number": 15629,
+      "title": "test(rialto): cover useFloatingPortal's dialog-layer/RTL branches (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15629",
+      "mergedAt": "2027-01-01T09:02:52Z"
     },
     {
-      "number": 15223,
-      "title": "fix(hospitality): filter History to the one day picked in the date field (mbe-bug-hunt)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15223",
-      "mergedAt": "2026-12-30T10:20:07Z"
+      "number": 15635,
+      "title": "chore(ui-quality): ledger 2027-01-01",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15635",
+      "mergedAt": "2027-01-01T08:36:08Z"
     },
     {
-      "number": 15219,
-      "title": "fix(hospitality): steady side nav, a real Chat link, labelled chat controls and aligned Activity cards",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15219",
-      "mergedAt": "2026-12-30T10:14:47Z"
+      "number": 15633,
+      "title": "fix(hospitality,agent): drop apostrophes from a new menu's web address (mbe-bug-hunt)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15633",
+      "mergedAt": "2027-01-01T08:32:31Z"
     },
     {
-      "number": 15220,
-      "title": "fix(hospitality): validate staff event-inquiry email with isValidGuestEmail (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15220",
-      "mergedAt": "2026-12-30T09:54:53Z"
+      "number": 15631,
+      "title": "fix(rialto): step through Select options that share a first letter (mbe-bug-hunt)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15631",
+      "mergedAt": "2027-01-01T07:42:17Z"
     },
     {
-      "number": 15218,
-      "title": "fix(hospitality): restore side-nav Search hint tertiary colour and hover shift (mbe-feature-drain #15217)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15218",
-      "mergedAt": "2026-12-30T09:41:52Z"
+      "number": 15628,
+      "title": "fix(agent): declare Playwright in scripts, drop unused intent extractor",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15628",
+      "mergedAt": "2027-01-01T06:37:01Z"
     },
     {
-      "number": 15216,
-      "title": "feat(hospitality): show who is signed in on every staff page",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15216",
-      "mergedAt": "2026-12-30T09:33:47Z"
+      "number": 15627,
+      "title": "feat(hospitality,sites): one menu, installable app, booking step counts, easier-to-read pages",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15627",
+      "mergedAt": "2027-01-01T06:22:22Z"
     },
     {
-      "number": 15214,
-      "title": "fix(reservations): list each opening period on the public venue page (mbe-bug-hunt)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15214",
-      "mergedAt": "2026-12-30T09:10:16Z"
+      "number": 15625,
+      "title": "fix(availability): suggest equal tables in counting order (mbe-bug-hunt)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15625",
+      "mergedAt": "2027-01-01T05:28:47Z"
     },
     {
-      "number": 15191,
-      "title": "fix(hospitality): honest waitlist offers, dated staff notes, Activity venue filter",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15191",
-      "mergedAt": "2026-12-30T09:08:57Z"
+      "number": 15619,
+      "title": "feat(hospitality): ask or offer undo before something is lost",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15619",
+      "mergedAt": "2027-01-01T05:23:48Z"
     },
     {
-      "number": 15210,
-      "title": "fix(rialto): space ChatPanel standalone toolbar off the header divider (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15210",
-      "mergedAt": "2026-12-30T09:07:54Z"
+      "number": 15616,
+      "title": "fix(hospitality): sold-out toggle shows its short label, not an aria sentence (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15616",
+      "mergedAt": "2027-01-01T05:06:28Z"
     },
     {
-      "number": 15199,
-      "title": "fix(marketing): never let scroll restoration stop the mount",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15199",
-      "mergedAt": "2026-12-30T09:06:27Z"
+      "number": 15618,
+      "title": "fix(hospitality): keep a waitlist draft from crossing venues (mbe-bug-hunt)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15618",
+      "mergedAt": "2027-01-01T04:38:38Z"
     },
     {
-      "number": 15211,
-      "title": "fix(hospitality): space the side-nav Search icon, keycaps and label (mbe-feature-drain #15200)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15211",
-      "mergedAt": "2026-12-30T09:02:34Z"
+      "number": 15615,
+      "title": "feat(rialto): readable small text, softer lines, still cards and no gold words",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15615",
+      "mergedAt": "2027-01-01T04:21:20Z"
     },
     {
-      "number": 15198,
-      "title": "fix: ten staff-screen and service bugs from the diff-catcher pilot",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15198",
-      "mergedAt": "2026-12-30T08:45:37Z"
+      "number": 15614,
+      "title": "fix(hospitality): let dining experience number fields be cleared (mbe-bug-hunt)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15614",
+      "mergedAt": "2027-01-01T03:52:07Z"
     },
     {
-      "number": 15207,
-      "title": "chore(ui-quality): ledger 2026-12-30",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15207",
-      "mergedAt": "2026-12-30T08:37:43Z"
+      "number": 15611,
+      "title": "fix(cli): check staged files whose names contain dist or generated (mbe-bug-hunt)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15611",
+      "mergedAt": "2027-01-01T03:15:35Z"
     },
     {
-      "number": 15196,
-      "title": "fix(reservations): quote the overstay wait for a party still at its table (mbe-bug-hunt)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15196",
-      "mergedAt": "2026-12-30T08:19:02Z"
+      "number": 15608,
+      "title": "fix(hospitality): give each reservation and table status one color and one name",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15608",
+      "mergedAt": "2027-01-01T03:07:52Z"
     },
     {
-      "number": 15180,
-      "title": "fix(hospitality,cli): stop five untrue messages and unread spending limits",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15180",
-      "mergedAt": "2026-12-30T08:06:01Z"
+      "number": 15607,
+      "title": "fix(cli): show a session's real cost and drop the empty per-turn view",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15607",
+      "mergedAt": "2027-01-01T02:36:42Z"
     },
     {
-      "number": 15176,
-      "title": "fix(hospitality): show event clients the venue's address and blocked invite links",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15176",
-      "mergedAt": "2026-12-30T08:03:25Z"
+      "number": 15606,
+      "title": "fix(reservations): show the venue closed between lunch and dinner on the booking page (mbe-bug-hunt)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15606",
+      "mergedAt": "2027-01-01T02:08:32Z"
     }
   ],
   "detectedByLevel": {
@@ -1078,35 +1084,35 @@
       "level": 3,
       "name": "ci-flake-rate",
       "passed": true,
-      "value": 0.047094188376753505,
+      "value": 0.035035035035035036,
       "threshold": 0.2
     },
     {
       "level": 4,
       "name": "agent-pr-acceptance",
       "passed": true,
-      "value": 0.9793548387096774,
+      "value": 0.9735576923076923,
       "threshold": 0.5
     },
     {
       "level": 5,
       "name": "auto-qa-tuning-history",
       "passed": true,
-      "value": 85,
+      "value": 87,
       "threshold": 1
     },
     {
       "level": 6,
       "name": "agent-pr-revert-rate",
       "passed": true,
-      "value": 0.0013175230566534915,
+      "value": 0.0012345679012345679,
       "threshold": 0.1
     },
     {
       "level": 6,
       "name": "human-touch-ratio",
       "passed": true,
-      "value": 0.35177865612648224,
+      "value": 0.19382716049382717,
       "threshold": 0.5
     }
   ]
