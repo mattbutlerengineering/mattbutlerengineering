@@ -1457,6 +1457,59 @@ export default {
         };
       },
     },
+    "no-aria-key-as-visible-label": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            'Disallow passing a translation key whose name ends in "Aria" — this codebase\'s ' +
+            "convention for a per-item accessible-name string (dragAria, showAria, moveUpAria, " +
+            "deleteItemAria, ...) — to any JSX attribute other than aria-label/aria-labelledby/" +
+            "aria-description/aria-placeholder/aria-roledescription/aria-valuetext. Passed to a " +
+            'visible-text prop like "label" instead, it renders a full sentence ("Grilled Salmon ' +
+            'sold out") as on-screen UI copy next to content that already says the same thing ' +
+            "(MenuItemRow.tsx's sold-out Toggle).",
+        },
+        schema: [],
+      },
+      create(context) {
+        const ARIA_ATTRS = new Set([
+          "aria-label",
+          "aria-labelledby",
+          "aria-description",
+          "aria-placeholder",
+          "aria-roledescription",
+          "aria-valuetext",
+        ]);
+
+        const ariaKeyCallKey = (node) => {
+          if (node?.type !== "CallExpression") return null;
+          if (node.callee.type !== "Identifier" || node.callee.name !== "t") return null;
+          const keyArg = node.arguments[0];
+          if (keyArg?.type !== "Literal" || typeof keyArg.value !== "string") return null;
+          return keyArg.value.endsWith("Aria") ? keyArg.value : null;
+        };
+
+        return {
+          JSXAttribute(node) {
+            if (node.name.type !== "JSXIdentifier" || ARIA_ATTRS.has(node.name.name)) return;
+            const value =
+              node.value?.type === "JSXExpressionContainer" ? node.value.expression : null;
+            const key = ariaKeyCallKey(value);
+            if (!key) return;
+            context.report({
+              node,
+              message:
+                `"${node.name.name}" is set to t("${key}"), a translation key ending in ` +
+                '"Aria" — this codebase\'s convention for a per-item accessible name. That ' +
+                `belongs on "aria-label" (or aria-labelledby/aria-description/...), not the ` +
+                `visible "${node.name.name}" prop. Pass the short visible string to ` +
+                `"${node.name.name}" and move this key to aria-label.`,
+            });
+          },
+        };
+      },
+    },
     "no-unguarded-use-query": {
       meta: {
         type: "problem",

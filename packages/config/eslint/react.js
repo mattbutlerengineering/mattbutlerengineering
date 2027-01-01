@@ -93,6 +93,7 @@ export default [
       "mbe-local/no-early-return-before-open-prop": "error",
       "mbe-local/require-submit-pending-guard": "error",
       "mbe-local/require-selection-aware-paste-splice": "error",
+      "mbe-local/no-aria-key-as-visible-label": "error",
       "react/jsx-no-undef": "off",
       // Warn on hardcoded hex colors in JSX — prefer Rialto CSS tokens (var(--rialto-*))
       "no-restricted-syntax": [

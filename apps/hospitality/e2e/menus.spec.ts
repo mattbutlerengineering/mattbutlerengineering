@@ -78,7 +78,12 @@ test.describe("Menus — operator to guest loop (#7073)", () => {
         (r) => r.request().method() === "PATCH" && r.url().includes("/items/")
       ),
       // The switch input is visually hidden (1px, clipped); its label is the click target.
-      mockedPage.getByText("Soup sold out", { exact: true }).click(),
+      // The label text itself ("Sold out") is shared by every row, so scope to Soup's row.
+      mockedPage
+        .getByRole("listitem")
+        .filter({ hasText: "Soup" })
+        .getByText("Sold out", { exact: true })
+        .click(),
     ]);
 
     await mockedPage.goto(GUEST_URL);

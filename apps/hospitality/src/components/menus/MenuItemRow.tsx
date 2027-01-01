@@ -191,7 +191,8 @@ export function MenuItemRow({
       ) : (
         <Toggle
           ref={switchRef}
-          label={t("menus.editor.soldOutAria", { name: item.name })}
+          label={t("menus.editor.soldOut")}
+          aria-label={t("menus.editor.soldOutAria", { name: item.name })}
           checked={soldOut}
           onCheckedChange={(next) => onToggleSoldOut(item, next)}
         />
