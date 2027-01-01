@@ -23,28 +23,19 @@ export type NightReservation = Pick<Reservation, "id" | "partySize" | "tableId">
 
 export type NightWaitlistEntry = Pick<WaitlistEntry, "id" | "partySize"> & {
   status: "waiting" | "seated";
-  /** Told their table is ready and not sat yet: `seated` above, but still owed a free table. */
-  called?: boolean;
   /** Minutes on the night's clock when the party joined; absent means "since doors opened" (0). */
   joinedAt?: number;
   /** Display label for proposal reasons (for example "the Garcias"). */
   label?: string;
 };
 
-/** An active joining table combination as the autopilot rules see it. */
-export interface NightTableCombination {
-  minSeats: number;
-  maxSeats: number;
-  tableIds: readonly string[];
-}
-
 /** Snapshot of the floor at one instant. Never mutated; each event yields a new one. */
 export interface NightState {
   tables: readonly NightTable[];
+  /** Tables kept for parties already called: nobody is offered one or moved onto one. */
+  heldTableIds?: readonly string[];
   reservations: readonly NightReservation[];
   waitlist: readonly NightWaitlistEntry[];
-  /** Active joining table combinations for the venue. */
-  combinations?: readonly NightTableCombination[];
 }
 
 /** Events a night is made of. `at` is minutes since doors opened and must be non-decreasing. */

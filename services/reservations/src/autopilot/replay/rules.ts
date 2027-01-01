@@ -12,35 +12,6 @@ export function fits(table: NightTable, partySize: number): boolean {
   return partySize >= table.minCovers && partySize <= (table.maxCovers ?? table.capacity);
 }
 
-function tableAvailabilityBlocker(
-  state: NightState,
-  table: NightTable,
-  ignoreReservationId?: string
-): string | null {
-  if (!table.isActive) return "table inactive";
-  // Reuse the real table state machine: only a table that may move to OCCUPIED can be sat.
-  if (!tableMachine.canTransition(table.status, "OCCUPIED")) return `table is ${table.status}`;
-  const holder = state.reservations.find(
-    (r) =>
-      r.id !== ignoreReservationId &&
-      reservationHoldsTable(r, table.id) &&
-      HOLDING_PHASES.has(r.phase)
-  );
-  if (holder) return `table already held by reservation ${holder.id}`;
-  return null;
-}
-
-/** Why `tableId` cannot be sat right now regardless of party size, or null if it is free. */
-export function tableFreeBlocker(
-  state: NightState,
-  tableId: string,
-  ignoreReservationId?: string
-): string | null {
-  const table = state.tables.find((t) => t.id === tableId);
-  if (!table) return "unknown table";
-  return tableAvailabilityBlocker(state, table, ignoreReservationId);
-}
-
 /** Why `partySize` cannot take `table` right now, or null if it can. `ignoreReservationId` is the party being moved. */
 export function tableBlocker(
   state: NightState,
@@ -50,9 +21,17 @@ export function tableBlocker(
 ): string | null {
   const table = state.tables.find((t) => t.id === tableId);
   if (!table) return "unknown table";
-  const availabilityBlocker = tableAvailabilityBlocker(state, table, ignoreReservationId);
-  if (availabilityBlocker !== null) return availabilityBlocker;
+  if (!table.isActive) return "table inactive";
+  // Reuse the real table state machine: only a table that may move to OCCUPIED can be sat.
+  if (!tableMachine.canTransition(table.status, "OCCUPIED")) return `table is ${table.status}`;
   if (!fits(table, partySize)) return "party size outside table capacity";
+  const holder = state.reservations.find(
+    (r) =>
+      r.id !== ignoreReservationId &&
+      reservationHoldsTable(r, tableId) &&
+      HOLDING_PHASES.has(r.phase)
+  );
+  if (holder) return `table already held by reservation ${holder.id}`;
   return null;
 }
 

@@ -1,4 +1,4 @@
-import { fits, harmReason, tableBlocker, tableFreeBlocker } from "./replay/rules.js";
+import { fits, harmReason, tableBlocker } from "./replay/rules.js";
 import type {
   NightReservation,
   NightState,
@@ -112,46 +112,13 @@ function needsTable(
 }
 
 /**
- * Tables held for each called party, in line order, so no other party is offered them or moved onto
- * them: the smallest free single table that fits, or the members of the smallest free joining
- * combination that fits, as `waitlistService.listSeatableNow` does (#14368, #15713).
- */
-function tablesForCalled(state: NightState): Set<string> {
-  const claimed = new Set<string>();
-  const calledParties = state.waitlist.filter((w) => w.called);
-  if (calledParties.length === 0) return claimed;
-  const bySize = [...state.tables].sort((a, b) => a.capacity - b.capacity);
-  const combosBySize = [...(state.combinations ?? [])].sort((a, b) => a.maxSeats - b.maxSeats);
-  for (const called of calledParties) {
-    const single = bySize.find(
-      (t) => !claimed.has(t.id) && tableBlocker(state, t.id, called.partySize) === null
-    );
-    if (single) {
-      claimed.add(single.id);
-      continue;
-    }
-    const combo = combosBySize.find(
-      (c) =>
-        c.tableIds.length > 0 &&
-        c.minSeats <= called.partySize &&
-        called.partySize <= c.maxSeats &&
-        c.tableIds.every((id) => !claimed.has(id) && tableFreeBlocker(state, id) === null)
-    );
-    if (combo) {
-      for (const id of combo.tableIds) claimed.add(id);
-    }
-  }
-  return claimed;
-}
-
-/**
  * Waiting parties are filled longest-waiting first, each with the legal free table that wastes the
  * fewest seats. A table is held back from a party when taking it would leave a materially larger
  * waiting party (or a chain of them) with no table, so the scarce big tables reach the parties
  * that need them.
  */
 function offerCandidates(state: NightState, at: number, waiting: NightWaitlistEntry[]) {
-  const claimed = tablesForCalled(state);
+  const claimed = new Set(state.heldTableIds);
   const held = new Set<string>();
   const legal = legalTablesByEntry(state, waiting);
   const out: Candidate[] = [];
@@ -224,7 +191,7 @@ function reseatCandidates(
   for (const res of state.reservations) {
     if (res.phase !== "booked" && res.phase !== "arrived") continue;
     const from = state.tables.find((t) => t.id === res.tableId);
-    if (!from) continue;
+    if (!from || claimed.has(from.id)) continue;
     const open = waiting.filter((w) => !usedWaiters.has(w.id) && fits(from, w.partySize));
     if (open.length === 0) continue;
     const move = bestReseat(state, res, from, open, usedTables);

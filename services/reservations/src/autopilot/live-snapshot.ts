@@ -3,7 +3,6 @@ import type {
   NightReservation,
   NightState,
   NightTable,
-  NightTableCombination,
   NightWaitlistEntry,
   ReservationPhase,
 } from "./replay/types.js";
@@ -44,21 +43,14 @@ export interface LiveWaitlistEntry {
   createdAt: Instant;
 }
 
-/** The fields of an active table combination the snapshot reads. */
-export interface LiveTableCombination {
-  minSeats: number;
-  maxSeats: number;
-  tableIds: readonly string[];
-}
-
 export interface LiveSnapshotInput {
   now: Instant;
   tables: readonly LiveTable[];
+  /** From `waitlistService.tablesHeldForCalled`. */
+  heldTableIds?: readonly string[];
   /** Today's reservations for the venue. */
   reservations: readonly LiveReservation[];
   waitlist: readonly LiveWaitlistEntry[];
-  /** Active joining table combinations for the venue. */
-  combinations?: readonly LiveTableCombination[];
   /** Reservations the host has marked arrived. The database has no arrival state, so this comes from the host stand. */
   arrivedReservationIds?: readonly string[];
 }
@@ -109,7 +101,6 @@ function mapWaitlist(entries: readonly LiveWaitlistEntry[], nowMs: number): Nigh
       id: w.id,
       partySize: w.partySize,
       status: w.status === "waiting" ? "waiting" : "seated",
-      ...(w.status === "notified" ? { called: true } : {}),
       joinedAt: -waited,
       label: w.guestName,
     });
@@ -139,20 +130,7 @@ export function buildLiveSnapshot(input: LiveSnapshotInput): LiveSnapshot {
     ...(r.occupiedTableIds?.length ? { occupiedTableIds: r.occupiedTableIds } : {}),
     ...(r.guestName ? { label: r.guestName } : {}),
   }));
-  const combinations: NightTableCombination[] | undefined = input.combinations?.length
-    ? input.combinations.map((c) => ({
-        minSeats: c.minSeats,
-        maxSeats: c.maxSeats,
-        tableIds: [...c.tableIds],
-      }))
-    : undefined;
-  return {
-    at: 0,
-    state: {
-      tables,
-      reservations,
-      waitlist: mapWaitlist(input.waitlist, nowMs),
-      ...(combinations ? { combinations } : {}),
-    },
-  };
+  const { heldTableIds = [] } = input;
+  const waitlist = mapWaitlist(input.waitlist, nowMs);
+  return { at: 0, state: { tables, heldTableIds, reservations, waitlist } };
 }
