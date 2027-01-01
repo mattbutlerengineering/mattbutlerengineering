@@ -133,6 +133,22 @@ describe("computeStatsFromReservations", () => {
     expect(stats.upcomingCount).toBe(1);
   });
 
+  it.each([
+    ["is seated", { seatedTableIds: ["t1"] }],
+    ["has already left", { leftTableIds: ["t1"] }],
+  ])("does not count a party that %s ahead of its start time as upcoming", (_, arrived) => {
+    const reservations = [
+      makeReservation({
+        id: "r-early",
+        status: "CONFIRMED",
+        startTime: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+        ...arrived,
+      }),
+    ];
+
+    expect(computeStatsFromReservations(reservations).upcomingCount).toBe(0);
+  });
+
   it("does not count cancelled reservations in upcomingCount", () => {
     const now = new Date();
     const inOneHour = new Date(now.getTime() + 60 * 60 * 1000);
