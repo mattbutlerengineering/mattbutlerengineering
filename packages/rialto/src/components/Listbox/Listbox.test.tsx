@@ -66,6 +66,20 @@ describe("Listbox", () => {
     expect(activeLabel()).toBe("Delta");
   });
 
+  it("repeating a letter steps through every option that starts with it (#15671)", async () => {
+    const user = userEvent.setup();
+    renderListbox({
+      options: ["Monday", "Saturday", "Sunday"].map((label) => ({ value: label, label })),
+    });
+    await user.tab();
+    const visited: (string | null)[] = [];
+    for (let press = 0; press < 3; press++) {
+      await user.keyboard("s");
+      visited.push(activeLabel());
+    }
+    expect(visited).toEqual(["Saturday", "Sunday", "Saturday"]);
+  });
+
   it("type-ahead ignores accents (#14765)", async () => {
     const user = userEvent.setup();
     renderListbox({

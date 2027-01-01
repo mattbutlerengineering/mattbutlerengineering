@@ -4,11 +4,11 @@
  * definition deliberately does not model: auth stays a server concern, so the
  * token model is untouched.
  *
- * The 200 and the route's own 401 are HTML pages (the guest opens the link in
- * a browser). The scope's own denials are RFC 7807 JSON: 400 token missing,
- * 401 invalid or malformed, 403 token email does not match, 410 expired.
- * Every status the route answers today is declared, so a handler that sends an
- * undeclared status fails `tsc`.
+ * The 200, the route's own 401, and the 409 are HTML pages (the guest opens
+ * the link in a browser). The scope's own denials are RFC 7807 JSON: 400
+ * token missing, 401 invalid or malformed, 403 token email does not match,
+ * 410 expired. Every status the route answers today is declared, so a
+ * handler that sends an undeclared status fails `tsc`.
  */
 import { z } from "zod";
 import { defineEndpoint, problem } from "./define.js";
@@ -38,6 +38,10 @@ export const confirmAttendanceEndpoint = defineEndpoint({
       body: z.union([z.string(), problemBody]),
     },
     403: problem("Manage token does not match the reservation"),
+    409: {
+      description: "HTML page: reservation is cancelled, completed or a no-show",
+      body: z.string(),
+    },
     410: problem("Manage link has expired"),
   },
 });

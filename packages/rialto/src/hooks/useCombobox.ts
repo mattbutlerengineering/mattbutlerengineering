@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from "react";
 import { searchText } from "../utils/search-text";
+import { findTypeaheadMatch } from "../utils/typeahead";
 
 /**
  * A single item in the combobox listbox. `value` is the stable identity,
@@ -151,21 +152,10 @@ export function useCombobox({
 
       const query = typeaheadRef.current;
       const current = open ? focusedIndex : items.findIndex((o) => o.value === value);
-      // First enabled match at or after `start`, wrapping around.
-      const find = (prefix: string, start: number) => {
-        for (let i = 0; i < items.length; i++) {
-          const idx = (Math.max(start, 0) + i) % items.length;
-          const opt = items[idx];
-          if (opt && !opt.disabled && searchText(opt.label).startsWith(prefix)) return idx;
-        }
-        return -1;
-      };
-
-      // A first letter moves on; more letters keep the current match while it still fits.
-      let match = find(query, query.length > 1 ? current : current + 1);
-      // Like a native select, one letter repeated steps through its matches.
-      const first = query.charAt(0);
-      if (match < 0 && query === first.repeat(query.length)) match = find(first, current + 1);
+      const match = findTypeaheadMatch(query, current, items.length, (idx, prefix) => {
+        const opt = items[idx];
+        return !!opt && !opt.disabled && searchText(opt.label).startsWith(prefix);
+      });
 
       const found = items[match];
       if (!found) return;

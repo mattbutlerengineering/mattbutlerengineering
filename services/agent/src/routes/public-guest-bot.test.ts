@@ -1069,9 +1069,9 @@ describe("default upstream fetchers for publicGuestBotRoutes (#12949)", () => {
     const body = res.json() as { slotChips: Array<{ timeSlot: string; label: string }> };
     expect(body.slotChips).toHaveLength(2);
     // 23:00 UTC on 2026-12-25 is 6:00 PM EST in America/New_York
-    expect(body.slotChips[0]!.label).toBe("6:00 PM · Patio · 2");
+    expect(body.slotChips[0]!.label).toBe("6:00 PM · Patio");
     // Floating local timestamp stays as-is
-    expect(body.slotChips[1]!.label).toBe("7:00 PM · Main · 2");
+    expect(body.slotChips[1]!.label).toBe("7:00 PM · Main");
   });
 
   it("names the day on each chip when the chips cover more than one date (#15082)", async () => {
@@ -1151,8 +1151,8 @@ describe("default upstream fetchers for publicGuestBotRoutes (#12949)", () => {
     expect(res.statusCode).toBe(200);
     const body = res.json() as { slotChips: Array<{ label: string }> };
     expect(body.slotChips.map((c) => c.label)).toEqual([
-      "Fri, Dec 25 · 7:00 PM · 2",
-      "Sat, Dec 26 · 7:00 PM · 2",
+      "Fri, Dec 25 · 7:00 PM",
+      "Sat, Dec 26 · 7:00 PM",
     ]);
   });
 
@@ -1243,10 +1243,10 @@ describe("default upstream fetchers for publicGuestBotRoutes (#12949)", () => {
     expect(res.statusCode).toBe(200);
     const body = res.json() as { slotChips: Array<{ partySize: number; label: string }> };
     expect(body.slotChips.map((c) => c.label)).toEqual([
-      "6:00 PM · 2",
-      "7:30 PM · 2",
-      "6:00 PM · 4",
-      "7:30 PM · 4",
+      "6:00 PM",
+      "7:30 PM",
+      "6:00 PM",
+      "7:30 PM",
     ]);
   });
 
@@ -1312,7 +1312,7 @@ describe("default upstream fetchers for publicGuestBotRoutes (#12949)", () => {
     });
 
     const body = res.json() as { slotChips: Array<{ label: string }> };
-    expect(body.slotChips.map((c) => c.label)).toEqual(clocks.map((clock) => `${clock} · 2`));
+    expect(body.slotChips.map((c) => c.label)).toEqual(clocks);
   });
 
   it("does not cache null 404 venue lookups so bogus slugs cannot evict real venues", async () => {
