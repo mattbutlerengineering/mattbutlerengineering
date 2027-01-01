@@ -97,7 +97,8 @@
   color: var(--rialto-text-tertiary);
   padding: calc(var(--rialto-space-2xs) / 2);
   cursor: default;
-  letter-spacing: var(--rialto-tracking-wide);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- ellipsis dot spacing (0.1em) */
+  letter-spacing: 0.1em;
 }
 
 /* Touch devices: the link is a 44px target without moving the trail (WCAG 2.5.8, ADR-054). */

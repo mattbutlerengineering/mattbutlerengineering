@@ -48,7 +48,8 @@
   font-size: var(--rialto-text-xl);
   font-weight: var(--rialto-weight-regular);
   line-height: var(--rialto-leading-tight);
-  letter-spacing: var(--rialto-tracking-tight);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- display text intermediate negative tracking (-0.01em) */
+  letter-spacing: -0.01em;
   color: var(--rialto-text-primary);
 }
 

@@ -108,7 +108,8 @@
   height: 32px;
   font-size: var(--rialto-text-sm);
   color: var(--rialto-text-tertiary);
-  letter-spacing: var(--rialto-tracking-wide);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- ellipsis dot spacing (0.1em) */
+  letter-spacing: 0.1em;
   cursor: default;
 }
 

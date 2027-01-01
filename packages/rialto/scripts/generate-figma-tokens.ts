@@ -324,6 +324,9 @@ function categoryToType(category: string): string {
   switch (category) {
     case "shadow":
       return "shadow";
+    case "shade":
+    case "highlight":
+      return "color";
     case "ease":
       return "cubicBezier";
     case "duration":

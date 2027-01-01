@@ -801,6 +801,16 @@
         "$type": "number",
         "$description": "Command palette, drawers (nominal)"
       }
+    },
+    "shade": {
+      "$value": "#1a1918",
+      "$type": "color",
+      "$description": "Shadow ink for drop and inset shadows — stays dark in both light and dark themes"
+    },
+    "highlight": {
+      "$value": "#ffffff",
+      "$type": "color",
+      "$description": "Specular highlight — stays white in both light and dark themes"
     }
   },
   "rialto/transacting": {

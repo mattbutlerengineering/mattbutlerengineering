@@ -21,8 +21,8 @@
   border-bottom-color: var(--rialto-border-strong);
   border-radius: var(--rialto-radius-sharp);
   box-shadow:
-    0 1px 0 color-mix(in srgb, var(--rialto-text-primary) 4%, transparent),
-    inset 0 1px 0 color-mix(in srgb, var(--rialto-surface-elevated) 15%, transparent);
+    0 1px 0 color-mix(in srgb, var(--rialto-shade) 4%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--rialto-highlight) 15%, transparent);
   white-space: nowrap;
   user-select: none;
   vertical-align: baseline;
