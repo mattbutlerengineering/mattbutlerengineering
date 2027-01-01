@@ -1,8 +1,14 @@
-import { describe, it, expect } from "vitest";
-import { parseSearchFilters } from "./rest-search-filters.js";
+import { describe, it, expect, vi } from "vitest";
+import { listIssuesByFilters, parseSearchFilters } from "./rest-search-filters.js";
 import { parseArgs } from "./rest-args.js";
+import type { RestContext } from "./rest-http.js";
+import type { SyncHttp } from "./sync-http.js";
 
 const none = parseArgs([]);
+
+function makeCtx(http: SyncHttp): RestContext {
+  return { token: "t", owner: "owner", repo: "repo", http };
+}
 
 describe("parseSearchFilters", () => {
   it("parses label OR groups and date qualifiers", () => {
@@ -32,4 +38,35 @@ describe("parseSearchFilters", () => {
       expect(parseSearchFilters(term, none)).toBeNull();
     }
   );
+});
+
+describe("listIssuesByFilters", () => {
+  it("terminates against a continuously-updated list instead of looping forever (#15689)", () => {
+    // Every page returns a full 100 items none of which match the filter, and
+    // each page's `updated_at` is later than the one before — exactly what a
+    // repo under constant automation activity looks like mid-scan. Neither the
+    // per-call exhaustion check (items.length < perPage) nor the date cutoff
+    // (updated_at < oldest) ever fires, so this would loop forever pre-fix.
+    let call = 0;
+    const http = vi.fn(() => {
+      call += 1;
+      const minute = String(call % 60).padStart(2, "0");
+      const items = Array.from({ length: 100 }, (_, i) => ({
+        number: call * 1000 + i,
+        title: `issue ${i}`,
+        state: "open",
+        labels: [],
+        created_at: "2020-01-01T00:00:00Z",
+        updated_at: `2027-01-01T00:${minute}:00Z`,
+      }));
+      return { status: 200, body: JSON.stringify(items) };
+    });
+    const filters = parseSearchFilters("created:2026-12-25..2027-01-01", none);
+    expect(filters).not.toBeNull();
+
+    const result = listIssuesByFilters(makeCtx(http as SyncHttp), none, filters!, 1000);
+
+    expect(result).toEqual([]);
+    expect(http.mock.calls.length).toBeLessThan(500);
+  });
 });

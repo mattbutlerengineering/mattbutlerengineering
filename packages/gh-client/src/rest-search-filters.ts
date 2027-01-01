@@ -107,10 +107,20 @@ function updatedCutoff(filters: SearchFilters): string | undefined {
 }
 
 /**
+ * Requests `paginate` will spend on one call, across every re-read pass.
+ * A quiet list finishes in a handful; this only bounds the pathological case
+ * below, and is never hit by a well-formed window.
+ */
+const MAX_REQUESTS = 200;
+
+/**
  * Matching items, each once, newest update first. The list is live: an item
  * updated between two requests moves to the top, so the next page repeats a
  * row and the moved one was never read. Once past the first page, the top is
- * read again until it reaches what the first request already saw.
+ * read again until it reaches what the first request already saw — or until
+ * `MAX_REQUESTS` is spent, because on a repo under constant automation
+ * activity the top never stops moving and that convergence can never be
+ * reached (#15689 — this looped forever, never returning, on every run).
  */
 function paginate(
   ctx: RestContext,
@@ -123,13 +133,15 @@ function paginate(
   const cutoff = updatedCutoff(filters);
   const results = new Map<number, Listable>();
   const perPage = 100;
+  let requests = 0;
 
-  /** Reads pages from the top; stops at the end, at `limit`, or before `oldest`. */
+  /** Reads pages from the top; stops at the end, at `limit`, before `oldest`, or at the request budget. */
   const readBackTo = (oldest: string | undefined) => {
     let newest: string | undefined;
     let page = 0;
-    for (let exhausted = false; !exhausted && results.size < limit;) {
+    for (let exhausted = false; !exhausted && results.size < limit && requests < MAX_REQUESTS;) {
       page++;
+      requests++;
       const query = new URLSearchParams(params);
       query.set("per_page", String(perPage));
       query.set("page", String(page));
@@ -152,7 +164,12 @@ function paginate(
 
   let read = readBackTo(cutoff);
   let seen: string | undefined;
-  while (read.pages > 1 && read.newest !== seen && results.size < limit) {
+  while (
+    read.pages > 1 &&
+    read.newest !== seen &&
+    results.size < limit &&
+    requests < MAX_REQUESTS
+  ) {
     seen = read.newest;
     read = readBackTo(seen);
   }
