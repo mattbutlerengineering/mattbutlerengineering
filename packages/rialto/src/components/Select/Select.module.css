@@ -23,6 +23,7 @@
   gap: var(--rialto-space-sm);
   min-width: 200px;
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
+  border-color: var(--rialto-border);
   border-radius: var(--rialto-radius-default);
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-sm);

@@ -40,7 +40,8 @@ function classesOf(css) {
       if (/:(?:hover|focus|active|disabled)/.test(state)) entry.operable = true;
       rule.each((decl) => {
         if (decl.type !== "decl") return;
-        if (/^border(?:-color)?$/.test(decl.prop) && !state) {
+        // A border inside an at-rule (forced colors, print) is not the one it rests with.
+        if (/^border(?:-color)?$/.test(decl.prop) && !state && rule.parent.type === "root") {
           entry.subtle = decl.value.includes("--rialto-border-subtle");
         }
         if (decl.prop === "cursor" && decl.value === "pointer") entry.operable = true;
@@ -83,6 +84,10 @@ describe("the subtle line (ADR-096)", () => {
     [".a { border: 1px solid var(--rialto-border); cursor: pointer; }", []],
     [".a { border: 1px solid var(--rialto-border-subtle); }", []],
     ['.a { composes: row from "./panel.css"; } .a:hover { color: red; }', ["a"]],
+    [
+      '.a { composes: row from "./panel.css"; cursor: pointer; } @media (forced-colors: active) { .a { border: 1px solid CanvasText; } }',
+      ["a"],
+    ],
     [
       '.a { composes: row from "./panel.css"; border-color: var(--rialto-border); cursor: pointer; }',
       [],

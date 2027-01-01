@@ -18,6 +18,11 @@
   }
 }
 
+/* A card that is clicked is a control, so it keeps the edge of one (ADR-096). */
+.interactive {
+  border-color: var(--rialto-border);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .interactive:hover {
     transform: none;
