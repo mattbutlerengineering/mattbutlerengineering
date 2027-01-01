@@ -57,6 +57,18 @@ describe.skipIf(!DATABASE_URL)("guest search (real Postgres)", () => {
         SELECT ${venueId} || '-zoe-' || i, ${venueId}, 'Zoé ' || i, '2020-01-01T19:00:00Z', now()
         FROM generate_series(1, 1000) AS i
       `;
+      // 50 recent visitors who merely contain "ann", ahead of two never-visited guests named "Ann".
+      await tx.$executeRaw`
+        INSERT INTO guests (id, venue_id, name, last_visit, updated_at)
+        SELECT ${venueId} || '-joanna-' || i, ${venueId}, 'Joanna ' || i, '2026-02-01T19:00:00Z', now()
+        FROM generate_series(1, 50) AS i
+      `;
+      await tx.guest.createMany({
+        data: [
+          { venueId, name: "Ann" },
+          { venueId, name: "Ánn" },
+        ],
+      });
       const { id: tableId } = await tx.table.create({
         data: { venueId, name: "Search 1", capacity: 4 },
       });
@@ -134,6 +146,20 @@ describe.skipIf(!DATABASE_URL)("guest search (real Postgres)", () => {
       guestService.search({ venueId, query: "zoe" })
     );
     expect(data[0]?.name).toBe("Zoé Recent");
+  });
+
+  it.each(["Ann", " ann "])("lists guests named exactly %j first (#15675)", async (query) => {
+    const { data, pagination } = await runWithVenueContext(venueId, () =>
+      guestService.search({ venueId, query })
+    );
+    expect(
+      data
+        .slice(0, 2)
+        .map((guest) => guest.name)
+        .sort()
+    ).toEqual(["Ann", "Ánn"]);
+    expect(new Set(data.map((guest) => guest.id)).size).toBe(50);
+    expect(pagination.total).toBe(52);
   });
 
   it.each([

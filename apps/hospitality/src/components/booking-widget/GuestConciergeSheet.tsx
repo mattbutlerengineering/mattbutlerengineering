@@ -248,7 +248,7 @@ export function GuestConciergeSheet({
                     size="sm"
                     onClick={() => onSelectSlotChip?.(chip)}
                   >
-                    {chip.label}
+                    {`${chip.label} · ${t("bookingWidget.guests", { count: chip.partySize })}`}
                   </Button>
                 ))}
               </div>

@@ -10,7 +10,7 @@ describe("confirmAttendanceEndpoint", () => {
 
   it("declares every status the route answers today", () => {
     expect(Object.keys(confirmAttendanceEndpoint.responses).map(Number)).toEqual([
-      200, 400, 401, 403, 410,
+      200, 400, 401, 403, 409, 410,
     ]);
   });
 

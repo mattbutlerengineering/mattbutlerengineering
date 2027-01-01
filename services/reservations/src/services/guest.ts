@@ -22,7 +22,7 @@ import { findGuestIdByOldPhone } from "./guest-old-phone.js";
 import type { CountryCode } from "libphonenumber-js";
 import { normalizeGuestPhone } from "./guest-phone.js";
 import { getPhoneCountry } from "./venue-phone-country.js";
-import { guestTextMatch } from "./guest-search-text.js";
+import { guestTextMatch, sameNameGuestIds } from "./guest-search-text.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 import type { GuestExportRecord } from "./guest-export.js";
 import { sameEmail } from "./email-match.js";
@@ -618,15 +618,36 @@ export const guestService = {
     }
 
     const SEARCH_LIMIT = 50;
-    const [guests, total] = await Promise.all([
-      prisma.guest.findMany({
-        where,
-        ...paginate({ page: 1, limit: SEARCH_LIMIT }),
-        // Postgres puts nulls first on DESC, which would fill the page with never-visited guests.
-        orderBy: [{ lastVisit: { sort: "desc", nulls: "last" } }, { name: "asc" }],
-      }),
+    const orderBy: Prisma.GuestOrderByWithRelationInput[] = [
+      // Postgres puts nulls first on DESC, which would fill the page with never-visited guests.
+      { lastVisit: { sort: "desc", nulls: "last" } },
+      { name: "asc" },
+    ];
+    // Guests whose name is exactly the query go first, so 50 longer names can't push them off (#15675).
+    const sameNameIds = query
+      ? await sameNameGuestIds(
+          query,
+          venueId,
+          (work) => inVenueTransaction(prisma, venueId, work),
+          SEARCH_LIMIT
+        )
+      : [];
+    const [sameName, page, total] = await Promise.all([
+      sameNameIds.length > 0
+        ? prisma.guest.findMany({
+            where: { AND: [where, { id: { in: sameNameIds } }] },
+            orderBy,
+            take: SEARCH_LIMIT,
+          })
+        : Promise.resolve([]),
+      prisma.guest.findMany({ where, ...paginate({ page: 1, limit: SEARCH_LIMIT }), orderBy }),
       prisma.guest.count({ where }),
     ]);
+    const sameNameSeen = new Set(sameName.map((g) => g.id));
+    const guests = [...sameName, ...page.filter((g) => !sameNameSeen.has(g.id))].slice(
+      0,
+      SEARCH_LIMIT
+    );
 
     return {
       data: guests.map((g) => mapPrismaGuest(g)),

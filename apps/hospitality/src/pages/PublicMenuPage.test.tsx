@@ -402,7 +402,7 @@ describe("PublicMenuPage", () => {
                 partySize: 4,
                 sectionId: "sec-patio",
                 tableId: "tbl-9",
-                label: "7:00 PM · Patio · 4",
+                label: "7:00 PM · Patio",
               },
             ],
             citations: [],
@@ -456,7 +456,7 @@ describe("PublicMenuPage", () => {
       const input = await screen.findByPlaceholderText("Ask about tables or menu…");
       await user.type(input, "Patio for 4?");
       await user.click(screen.getByRole("button", { name: "Ask" }));
-      await user.click(await screen.findByRole("button", { name: "7:00 PM · Patio · 4" }));
+      await user.click(await screen.findByRole("button", { name: "7:00 PM · Patio · 4 guests" }));
 
       const route = await screen.findByTestId("book-route");
       expect(route.textContent).toBe(

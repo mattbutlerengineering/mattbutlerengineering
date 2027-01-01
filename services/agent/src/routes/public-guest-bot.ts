@@ -165,7 +165,6 @@ function mentionsDietaryTopic(text: string): boolean {
 
 function formatSlotLabel(
   time: string,
-  partySize: number,
   sectionName: string | undefined,
   timeZone: string,
   locale: string | undefined
@@ -179,7 +178,7 @@ function formatSlotLabel(
     const suffix = hour >= 12 ? "PM" : "AM";
     const h12 = hour % 12 === 0 ? 12 : hour % 12;
     const clock = `${h12}:${String(minute).padStart(2, "0")} ${suffix}`;
-    return sectionName ? `${clock} · ${sectionName} · ${partySize}` : `${clock} · ${partySize}`;
+    return sectionName ? `${clock} · ${sectionName}` : clock;
   }
   const parsed = new Date(time);
   if (!Number.isNaN(parsed.getTime())) {
@@ -191,21 +190,17 @@ function formatSlotLabel(
       }).format(parsed);
     try {
       const formatted = formatWithLocale(locale ?? "en-US");
-      return sectionName
-        ? `${formatted} · ${sectionName} · ${partySize}`
-        : `${formatted} · ${partySize}`;
+      return sectionName ? `${formatted} · ${sectionName}` : formatted;
     } catch {
       try {
         const formatted = formatWithLocale("en-US");
-        return sectionName
-          ? `${formatted} · ${sectionName} · ${partySize}`
-          : `${formatted} · ${partySize}`;
+        return sectionName ? `${formatted} · ${sectionName}` : formatted;
       } catch {
-        return `${time.slice(0, 16)} · ${partySize}`;
+        return time.slice(0, 16);
       }
     }
   }
-  return `${time.slice(0, 16)} · ${partySize}`;
+  return time.slice(0, 16);
 }
 
 /** Chips for two dates can share a time, so each one then names its day. */
@@ -655,7 +650,6 @@ export const publicGuestBotRoutes: FastifyPluginAsync<PublicGuestBotDeps> = asyn
                 ...(slot.tableId ? { tableId: slot.tableId } : {}),
                 label: formatSlotLabel(
                   slot.time,
-                  partySize,
                   slot.sectionName,
                   venue.ianaTimezone,
                   parsed.data.locale

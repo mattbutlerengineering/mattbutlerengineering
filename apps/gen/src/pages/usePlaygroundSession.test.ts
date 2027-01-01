@@ -578,6 +578,26 @@ describe("usePlaygroundSession", () => {
       expect(mockSend.mock.calls[0]?.[2]).toEqual({ target: { key: "card", type: "Stack" } });
     });
 
+    it("keeps a failed node instruction out of the prompt bar, which would generate a new UI", () => {
+      const { result, rerender } = setup();
+      act(() => result.current.refineNode("card", "make this red"));
+      genStreamState = { ...genStreamState, spec: null, error: new Error("boom") };
+      rerender();
+
+      expect(result.current.displayError?.message).toBe("boom");
+      expect(result.current.failedPrompt).toBeNull();
+    });
+
+    it("restores a whole-page prompt that fails after a failed node refine", () => {
+      const { result, rerender } = setup();
+      act(() => result.current.refineNode("card", "make this red"));
+      act(() => result.current.submit("pricing page"));
+      genStreamState = { ...genStreamState, spec: null, error: new Error("boom") };
+      rerender();
+
+      expect(result.current.failedPrompt).toBe("pricing page");
+    });
+
     it("marks a failed node refine, also when its error-context retry fails", () => {
       const { result, rerender } = setup();
       act(() => result.current.refineNode("card", "grid"));
