@@ -1,3 +1,4 @@
+import { slugify } from "@mbe/types";
 import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
@@ -11,16 +12,6 @@ import { runWrite } from "./gen-write-outcome.js";
  * a menu's sections or a section's items in a new order. Each write runs only
  * after the user confirms. Deleting stays on the Menus page.
  */
-
-/** "late-night-bar-bites" from "Late Night & Bar Bites"; empty when no letter or digit is left. */
-function slugOf(name: string): string {
-  return name
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
 
 interface Named {
   readonly id: string;
@@ -84,7 +75,7 @@ export function createMenuStructureTools(
           async (steps) => {
             if (!venueId) return NO_VENUE;
             log.info({ venueId }, "create_menu tool called");
-            const slug = slugOf(name);
+            const slug = slugify(name);
             if (slug === "") {
               return { error: "A menu name needs letters or digits in it." };
             }

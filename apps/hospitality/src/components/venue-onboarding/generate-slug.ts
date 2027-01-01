@@ -1,16 +1,7 @@
-/**
- * Generate a URL-safe slug from a venue name.
- * Lowercase, drop accents and apostrophes, turn each run of anything else into one hyphen, trim edges.
- */
-export function generateSlug(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/['’‘]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-}
+import { slugify } from "@mbe/types";
+
+/** The URL slug suggested from a venue name. */
+export const generateSlug = slugify;
 
 /** A nearby slug to offer when `slug` is taken: bumps a trailing `-N`, else appends `-2`. */
 export function suggestAlternativeSlug(slug: string): string {
