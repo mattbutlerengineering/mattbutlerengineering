@@ -426,6 +426,19 @@ describe("menu chat tools", () => {
     });
   });
 
+  it.each([
+    ["USD", "16.105"],
+    ["EUR", "1.250"],
+    ["VND", "50.000"],
+  ])("never saves a %s price of %s, which may mean thousands", async (currencyCode, price) => {
+    api.venues.get.mockResolvedValue({ id: "v1", currencyCode });
+
+    const result = await run("update_menu_item", { menu: "Dinner", item: "Burrata", price });
+
+    expect(result).toMatchObject({ error: expect.stringMatching(/Nothing was changed/) });
+    expect(api.menus.updateItem).not.toHaveBeenCalled();
+  });
+
   describe("a currency with three decimals (#15724)", () => {
     beforeEach(() => {
       api.venues.get.mockResolvedValue({ id: "v1", currencyCode: "KWD" });

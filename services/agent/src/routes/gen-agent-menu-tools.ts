@@ -32,11 +32,12 @@ export const sameName = (a: string, b: string): boolean =>
 
 /**
  * 1610 from "16.1" in dollars, by digits so no floating-point rounding can reach a price.
- * `null` when the price is finer than the currency's smallest unit.
+ * `null` when the price is finer than the currency's smallest unit, or has three decimals in a
+ * currency without them: "1.250" is how many places write 1250, so it's never read as 1.25.
  */
 function priceToMinor(price: string, digits: number): number | null {
   const [whole = "0", fraction = ""] = price.split(".");
-  if (/[1-9]/.test(fraction.slice(digits))) return null;
+  if (fraction.length > Math.max(digits, 2) || /[1-9]/.test(fraction.slice(digits))) return null;
   return Number(whole) * 10 ** digits + Number(fraction.slice(0, digits).padEnd(digits, "0"));
 }
 
