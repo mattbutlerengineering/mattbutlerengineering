@@ -1,5 +1,19 @@
 # @mattbutlerengineering/rialto
 
+## 4.2.10
+
+### Patch Changes
+
+- [#15589](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15589) [`17a3c7d`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/17a3c7dc7ead5316aff573da2d07512ed1a6cfe5) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Button: `isLoading` now sets `aria-disabled` instead of native `disabled`, so a focused button keeps focus. It still ignores click and keyboard activation and does not submit its form. A focused `aria-disabled` Button also shows its focus ring.
+
+- [#15588](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15588) [`82d8f2b`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/82d8f2b386a5ce3ff44731b50db1831fa64bb4e6) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - A menu, list or popover opened while its dialog is still opening now lines up with its trigger.
+
+- [#15587](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15587) [`915b454`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/915b4540f4ce6b14b5d6fc57eee1576085e11b2b) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - NumberInput no longer keeps changing its value after two overlapping presses on its stepper buttons.
+
+- [#15562](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15562) [`4674ca3`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/4674ca3503b7210c1f8995191cf48f037d13dd8a) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - The typed date field reads an abbreviated month that starts only one month name, such as "5 Sep" in en-GB.
+
+- [#15577](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15577) [`8d47891`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/8d47891761a15c6e920d286f1f90c8f1a1705d86) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - The neon sign's plate is flat, so it no longer reads as a button, and headings share their words over their lines instead of leaving one alone.
+
 ## 4.2.9
 
 ### Patch Changes
