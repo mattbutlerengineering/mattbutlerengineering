@@ -1,0 +1,34 @@
+import { expect, test } from "@playwright/test";
+import { readingTextProblems } from "@mbe/ui-quality-capture/reading-text";
+
+// ADR-104 (underlined links), ADR-105 (the page title is the largest heading) and ADR-106
+// (16px and about 65 characters a line), measured on the pages as they are drawn.
+const ROUTES = [
+  "/",
+  "/status",
+  "/metrics",
+  "/acmm",
+  "/ai-health",
+  "/observability",
+  "/shipped",
+  "/work/chat-fills-forms",
+  "/designs",
+  "/designs/testing-model",
+] as const;
+
+for (const width of [1280, 390]) {
+  for (const route of ROUTES) {
+    test(`reading text at ${width}px: ${route}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(route);
+      await expect(page.locator("h1").first()).toBeVisible();
+      expect(await readingTextProblems(page)).toEqual({
+        small: [],
+        wide: [],
+        links: [],
+        headings: [],
+      });
+    });
+  }
+}

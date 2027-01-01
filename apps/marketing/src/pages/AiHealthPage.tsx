@@ -550,7 +550,7 @@ export function AiHealthPage() {
             View raw JSON
           </a>
         </Text>
-        <Text className={styles.statNote} data-testid="ai-health-freshness-note">
+        <Text color="secondary" data-testid="ai-health-freshness-note">
           The sensor panels refresh with each report. PRs Merged (30d) is a weekly count with its
           own date, so it can trail the report time above.
         </Text>
@@ -678,7 +678,7 @@ export function AiHealthPage() {
                   <Text className={styles.statNote}>{describeSensor(key)}</Text>
                 )}
                 {describeSensorNote(key, sensor) != null && (
-                  <Text className={styles.statNote}>{describeSensorNote(key, sensor)}</Text>
+                  <Text color="secondary">{describeSensorNote(key, sensor)}</Text>
                 )}
               </div>
               <div className={styles.sensorBadge}>

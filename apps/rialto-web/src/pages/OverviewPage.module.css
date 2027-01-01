@@ -197,6 +197,11 @@
 }
 
 @media (max-width: 639px) {
+  /* Below the page title, which steps down here too (ADR-105). */
+  .page h2 {
+    font-size: var(--rialto-text-xl);
+  }
+
   .stats {
     flex-direction: column;
     gap: var(--rialto-space-md);

@@ -59,6 +59,13 @@
   margin-bottom: var(--rialto-space-sm);
 }
 
+@media (max-width: 639px) {
+  /* Below the page title, which steps down here too (ADR-105). */
+  h2.sectionHeading {
+    font-size: var(--rialto-text-2xl);
+  }
+}
+
 .flow {
   margin: 0 0 var(--rialto-space-2xl);
   padding-inline-start: var(--rialto-space-lg);

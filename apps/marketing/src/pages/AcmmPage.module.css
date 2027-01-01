@@ -9,6 +9,10 @@
   margin-bottom: var(--rialto-space-2xl);
 }
 
+.header p {
+  margin-inline: auto;
+}
+
 /* Heading defaults to the display scale (~4.3rem) sized for hero sections;
    at that size the unbreakable word "Dashboard" doesn't fit a 360px mobile
    viewport and overflows horizontally (see #3902). Match the MetricsPage /

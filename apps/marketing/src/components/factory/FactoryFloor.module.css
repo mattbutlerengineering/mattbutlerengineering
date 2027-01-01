@@ -5,6 +5,13 @@
   margin-block-end: var(--rialto-space-2xl);
 }
 
+@media (max-width: 639px) {
+  /* Below the page title, which steps down here too (ADR-105). */
+  .floor h2 {
+    font-size: var(--rialto-text-2xl);
+  }
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
