@@ -42,14 +42,6 @@ function account(t: Translate): NavSection {
   });
 }
 
-function admin(t: Translate): NavSection {
-  return section({
-    id: "Admin",
-    label: t("nav.sections.admin"),
-    items: [route("admin", t("nav.items.users"), "/admin")],
-  });
-}
-
 function tools(t: Translate): NavSection {
   return section({
     id: "Tools",
@@ -69,10 +61,10 @@ function setupSections(props: SideNavProps, t: Translate): readonly NavSection[]
       },
     ],
   });
-  return props.flags.isAdmin ? [getStarted, account(t), admin(t)] : [getStarted, account(t)];
+  return [getStarted, account(t)];
 }
 
-function operationalSections(props: SideNavProps, t: Translate): readonly NavSection[] {
+function operationalSections(t: Translate): readonly NavSection[] {
   const primary = section({
     items: [
       route("briefing", t("nav.items.tonightsService"), "/briefing"),
@@ -93,16 +85,12 @@ function operationalSections(props: SideNavProps, t: Translate): readonly NavSec
       route("booking-widget", t("nav.items.bookingWidget"), "/booking-widget"),
     ],
   });
-  return props.flags.isAdmin
-    ? [primary, manage, account(t), admin(t)]
-    : [primary, manage, account(t)];
+  return [primary, manage, account(t)];
 }
 
 export function sections(props: SideNavProps): readonly NavSection[] {
   const t: Translate = (key, params) => translate(props.locale, key, params);
   const base =
-    props.readiness.status === "operational"
-      ? operationalSections(props, t)
-      : setupSections(props, t);
+    props.readiness.status === "operational" ? operationalSections(t) : setupSections(props, t);
   return freeze([...base, tools(t)]);
 }

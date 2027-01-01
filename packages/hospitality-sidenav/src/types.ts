@@ -44,7 +44,7 @@ export interface SideNavProps {
   readonly locale: string;
   readonly direction: "ltr" | "rtl";
   readonly flags: {
-    /** A display hint only. `RequireAdmin` and the API stay the enforcement. */
+    /** A display hint only, which no item reads today. `RequireAdmin` and the API stay the enforcement. */
     readonly isAdmin: boolean;
   };
   readonly readiness: SideNavReadiness;
