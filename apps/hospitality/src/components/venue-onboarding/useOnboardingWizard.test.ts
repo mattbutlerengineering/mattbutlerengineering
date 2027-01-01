@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import type { Venue, CreateTableRequest } from "@mbe/types";
+import { ApiClientError } from "@mbe/api-client";
 import { SHAPE_DEFAULTS } from "../floor-plan/floor-plan-geometry.js";
 import { EMPTY_FLOOR_PLAN_DRAFT } from "./floor-plan-draft.js";
 import { draftFromTemplate } from "./floor-plan-templates.js";
@@ -9,6 +10,10 @@ import { INITIAL_LAUNCH_PROGRESS } from "./launch-sequence.js";
 import type { LaunchProgress } from "./launch-sequence.js";
 import { applyPreset, emptyDraft } from "../availability/quick-setup-draft.js";
 import { useOnboardingWizard, buildOnboardingPayload, TOTAL_STEPS } from "./useOnboardingWizard.js";
+
+function apiError(status: number): ApiClientError {
+  return new ApiClientError({ type: "about:blank", title: "Error", status, detail: "Error" });
+}
 
 /** Minimal valid CreateTableRequest for addDraftTable — localId ends up === name. */
 function makeCreateTableRequest(name: string, x = 100, y = 100): CreateTableRequest {
@@ -281,7 +286,7 @@ describe("useOnboardingWizard", () => {
         p2 = result.current.actions.checkSlugAvailability(check2);
       });
 
-      reject2(new Error("404 Not Found"));
+      reject2(apiError(404));
       await act(async () => {
         await p2;
       });
@@ -325,10 +330,22 @@ describe("useOnboardingWizard", () => {
     it("rejected check (404) marks slugStatus available and clears the slug error", async () => {
       const { result } = renderHook(() => useOnboardingWizard());
       await act(async () => {
-        await result.current.actions.checkSlugAvailability(Promise.reject(new Error("not found")));
+        await result.current.actions.checkSlugAvailability(Promise.reject(apiError(404)));
       });
       expect(result.current.slugStatus).toBe("available");
       expect(result.current.errors.basicInfo.slug).toBeUndefined();
+    });
+
+    it.each([
+      ["rate limited", apiError(429)],
+      ["server error", apiError(500)],
+      ["offline", new TypeError("Failed to fetch")],
+    ])("a check that fails (%s) claims neither available nor taken", async (_name, failure) => {
+      const { result } = renderHook(() => useOnboardingWizard());
+      await act(async () => {
+        await result.current.actions.checkSlugAvailability(Promise.reject(failure));
+      });
+      expect(result.current.slugStatus).toBe("idle");
     });
   });
 
