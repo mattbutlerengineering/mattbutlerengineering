@@ -25,6 +25,10 @@ const ROUTES_REQUIRING_PHONE_FORMAT_CHECK: Readonly<Record<string, readonly stri
   // only runs because this route calls `.safeParse` on the Zod schema directly (unlike the
   // JSON-Schema-only routes above, where a Zod `.refine()` would be silently unenforced).
   "public-slot-alerts.ts": ["CreateSlotAlertBodySchema.safeParse("],
+  // Same shape as public-slot-alerts.ts: validates via `EventRequestBodySchema.safeParse`, whose
+  // `guestPhone` field carries its own `.refine(isValidGuestPhone, ...)`. This route was missing
+  // from this map, so a malformed phone reached storage and the owner notification email unchecked.
+  "public-event-requests.ts": ["EventRequestBodySchema.safeParse("],
 };
 
 describe("every public route that accepts a guest-submitted phone number validates its format", () => {

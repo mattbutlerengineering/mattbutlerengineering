@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidGuestPhone } from "./guest-phone.js";
 
 /** Venue-local wall-clock time in 24-hour `HH:MM` format (`00:00`–`23:59`). */
 export const EVENT_TIME_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -92,7 +93,13 @@ export const EventRequestBodySchema = z
   .object({
     guestName: z.string().max(200).regex(/\S/),
     guestEmail: z.email().max(320),
-    guestPhone: z.string().max(40).optional(),
+    guestPhone: z
+      .string()
+      .trim()
+      .min(1)
+      .max(40)
+      .refine(isValidGuestPhone, "Invalid phone number")
+      .optional(),
     partySize: z.number().int().min(1).max(10_000),
     requestedDate: z.iso.date(),
     startTime: EventTimeSchema.optional(),

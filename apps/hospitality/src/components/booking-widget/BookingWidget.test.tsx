@@ -795,8 +795,8 @@ describe("BookingWidget", () => {
 
     // Step 4: Payment — real PaymentStep renders (only Stripe internals mocked).
     // 4 guests × $10.00 = $40.00 is the amount Stripe actually authorizes.
-    await waitFor(() => expect(screen.getByText(/Authorize \$40\.00/)).toBeDefined());
-    fireEvent.click(screen.getByText(/Authorize \$40\.00/));
+    await screen.findByTestId("payment-element");
+    fireEvent.click(screen.getByRole("button", { name: "Authorize $40.00" }));
 
     // Step 5: Confirmation — the deposit notice must show the
     // charged TOTAL ($40.00), never the per-person base ($10.00).
@@ -881,7 +881,8 @@ describe("BookingWidget", () => {
 
     // Venue's general policy is disabled — the risky-guest override must
     // still route to the payment step.
-    await waitFor(() => expect(screen.getByText(/Authorize \$50\.00/)).toBeDefined());
+    // The loader can render the same amount before the Stripe form mounts.
+    await screen.findByTestId("payment-element");
     // Payment came first: the booking confirms only once the card is authorised.
     expect(mockApi.holds.confirmForVenue).toHaveBeenCalledTimes(1);
     mockApi.holds.confirmForVenue.mockResolvedValue({
@@ -896,7 +897,7 @@ describe("BookingWidget", () => {
       manageToken: "tok_test123",
       depositRequired: false,
     });
-    fireEvent.click(screen.getByText(/Authorize \$50\.00/));
+    fireEvent.click(screen.getByRole("button", { name: "Authorize $50.00" }));
 
     // Confirmation must show the correct cancellation terms for the deposit
     // actually collected via the override — not the blank/no-deposit case.
@@ -1625,6 +1626,8 @@ describe("BookingWidget", () => {
     });
 
     it("moves focus to the time step's heading when the hold expires on details", async () => {
+      vi.useRealTimers();
+      vi.useFakeTimers({ now: FIXED_NOW, toFake: ["Date", "setInterval", "clearInterval"] });
       mockApi.availability.getPublicAvailability.mockResolvedValue({ data: slots });
       renderWidget();
       findTimes();
@@ -1633,12 +1636,9 @@ describe("BookingWidget", () => {
 
       // The hold runs 10 minutes; the flow's 1 s expiry check sees the clock past it.
       vi.setSystemTime(new Date(FIXED_NOW.getTime() + 11 * 60_000));
+      await act(() => vi.advanceTimersByTimeAsync(1000));
 
-      const heading = await screen.findByRole(
-        "heading",
-        { name: "Choose an available time" },
-        { timeout: 3000 }
-      );
+      const heading = await screen.findByRole("heading", { name: "Choose an available time" });
       await waitFor(() => expect(heading).toHaveFocus());
     });
   });
@@ -1934,7 +1934,8 @@ describe("BookingWidget", () => {
       });
       await reachPaymentWithUpgradedTable();
 
-      fireEvent.click(await screen.findByRole("button", { name: "Authorize $40.00" }));
+      await screen.findByTestId("payment-element");
+      fireEvent.click(screen.getByRole("button", { name: "Authorize $40.00" }));
 
       await waitFor(() => expect(screen.getByText("Reservation Confirmed!")).toBeDefined());
       expect(screen.getByText(/your card secures a deposit of/i).textContent).toContain("$40.00");

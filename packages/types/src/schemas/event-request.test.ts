@@ -45,6 +45,7 @@ describe("EventRequestBodySchema", () => {
     ["zero party size", { partySize: 0 }],
     ["impossible date", { requestedDate: "2027-02-31" }],
     ["unknown budget band", { budgetBand: "lots" }],
+    ["a phone with too few digits", { guestPhone: "call me" }],
     ["invalid startTime format", { startTime: "6:00" }],
     ["out-of-range startTime", { startTime: "24:00" }],
     ["invalid endTime format", { startTime: "18:00", endTime: "25:00" }],
