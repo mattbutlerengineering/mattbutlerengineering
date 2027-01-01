@@ -636,7 +636,7 @@ describe("floorPlanService", () => {
         reservation: {
           findMany: vi.fn().mockResolvedValue(reservations),
           updateMany: vi.fn().mockResolvedValue({ count: reservations.length }),
-          update: vi.fn().mockResolvedValue({}),
+          update: vi.fn().mockResolvedValue({ id: "res-combo" }),
         },
         reservationHold: {
           findMany: vi.fn().mockResolvedValue(holds),
