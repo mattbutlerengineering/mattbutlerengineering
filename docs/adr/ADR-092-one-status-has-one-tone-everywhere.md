@@ -25,9 +25,10 @@ Gold and the warning color share a hue, so Confirmed and Pending blocks looked a
 
 ## Consequences
 
-- `src/status-tone.test.ts` fails on a second map, on a timeline block that leaves the shared tone, and on a second stylesheet with status classes.
+- `src/status-tone.test.ts` fails on a second literal map from a status to a tone, on a timeline block whose edge or fill leaves the shared tone, and on a second stylesheet with selectors named after a status. A tone chosen some other way is for review to catch.
+- `gen-table-status-words.test.ts` in `services/agent` holds the assistant to the floor plan's table words in every language.
 - A cancelled booking no longer stands out in red. It is settled, so nobody has to act on it.
-- Completed and Cancelled share a tone, so the word tells them apart.
+- Completed and Cancelled share a tone, so the timeline grid shows both words.
 
 ## Alternatives
 

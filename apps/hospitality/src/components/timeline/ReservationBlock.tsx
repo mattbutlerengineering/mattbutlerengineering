@@ -35,11 +35,12 @@ const STATUS_CLASS: Record<ReservationStatus, string> = {
   NO_SHOW: styles.statusNoShow ?? "",
 };
 
-/** Statuses that get a visible word; confirmed and completed are the quiet defaults. */
+/** Statuses that get a visible word; confirmed is the quiet default (ADR-092). */
 const STATUS_WORD_STATUSES: ReadonlySet<ReservationStatus> = new Set([
   "PENDING",
   "NO_SHOW",
   "CANCELLED",
+  "COMPLETED",
 ]);
 
 /** Placeholder so the label hook runs unconditionally; its output is used only with a real badge. */

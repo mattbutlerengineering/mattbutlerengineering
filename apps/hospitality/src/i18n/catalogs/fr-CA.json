@@ -6067,7 +6067,7 @@
       "section": "Une partie nommée d'un plan de salle, comme la terrasse ou le bar. Les tables appartiennent à une section, et une fermeture peut en couvrir une.",
       "guest": "Une personne qui a visité ou réservé dans votre établissement. Ses visites, ses préférences et ses notes sont réunies dans un seul profil.",
       "reservation": "Une heure à une table pour un groupe, de en attente ou confirmée jusqu'à terminée, annulée ou absence sans préavis.",
-      "table": "Une place pour asseoir des clients. Son état passe de disponible à occupée, sale et prête, puis revient à disponible.",
+      "table": "Une place pour asseoir des clients. Son état passe de disponible à occupée, à desservir et prête, puis revient à disponible.",
       "partySize": "Le nombre de personnes d'une réservation ou d'un client sans réservation. Il décide quelles tables conviennent.",
       "bookingWidget": "La page que les clients utilisent pour réserver en ligne : date et taille du groupe, puis une heure, puis leurs coordonnées, et un dépôt si vous en demandez un.",
       "deposit": "Une retenue sur la carte du client pour garantir une réservation. Elle est libérée lorsque le client vient manger, et peut être conservée en tout ou en partie en cas d'annulation tardive ou de non-présentation. Les frais de surclassement de table sont facturés lorsqu'il vient manger.",
