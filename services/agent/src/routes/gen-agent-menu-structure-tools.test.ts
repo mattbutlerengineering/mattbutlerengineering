@@ -89,6 +89,15 @@ describe("menu structure chat tools", () => {
       expect(result).toMatchObject({ created: true, menu: "Weekend Brunch!", status: "DRAFT" });
     });
 
+    it("drops apostrophes from the slug (#15632)", async () => {
+      await run("create_menu", { name: "Chef’s Tasting" });
+
+      expect(api.menus.create).toHaveBeenCalledWith(
+        "v1",
+        expect.objectContaining({ slug: "chefs-tasting" })
+      );
+    });
+
     it("refuses a name with no letters or digits, naming nothing changed", async () => {
       const result = await run("create_menu", { name: "!!!" });
 

@@ -1329,3 +1329,17 @@ none this run (0 `agent-skip`).
 **Step 4 (regression triage):** not run — `sensorResult.regressions` is `[]` (composite 0.759, carried over from `2026-12-30T11:41:43.145Z` per `carried_over_from` — live `gh`/GraphQL collection again hit the usual CCR 403s, so the prior `available:true` reading was reused per the carry-over rule, not a fresh measurement). 0 issues filed under this step.
 **Step 5 (async eval):** fired detached per the routine ("either way", unconditional on regression) — see command/PID below.
 **Issues filed:** 0 (no regression, no tooling finding cleared the Step 3d bar; the context-budget finding resolves to the same documented policy decision already on record).
+
+## 2027-01-01 — mbe-ui-quality
+
+- State: `state.mjs checkout` source `branch` (ui-quality/ledger, merged origin/main 95a3ea04; auto-resolved `metrics/ui-quality-ledger.jsonl`).
+- Routes: 15 due / 14 captured / 14 audited; 30 `unreachable:auth`, 1 `unreachable:build` (rialto-web `*`, no-fixture). All 3 app builds green; marketing 1, rialto-web 3, hospitality 10 captured.
+- Judged: 14 routes, 0 unjudged, 0 dropped tells, 0 judged findings.
+- Mechanical findings: 0 (marketing `ai-health` /gen/ link out of inventory, no finding).
+- Calibration stamp: `failed` (claude-opus-5-5 / r3: agreement 0.4, 3 inversions vs pass 0.8/0). Rating pairs + record skipped.
+- Rubric migration: ran r1→r3 and r2→r3, nothing rekeyed or retired.
+- Issues created 0 / reopened 0 / commented 0; seeds 0.
+- Fix PRs: none (no `fix_pr_candidate` actions).
+- P1 breaches escalated: 0 (0 open P1 issues).
+- Coverage before this fire: 100% (183/183).
+- Judge side-notes (not rubric tells, unfiled): hospitality `book/:venueSlug` @375 sticky "Find Available Times" CTA still overlaps Party Size buttons in full-page capture (also noted 2026-12-31); rialto-web `demos/layouts` @375 cookie-consent banner overlaps hero subtitle/CTA, text wraps one word per line.
