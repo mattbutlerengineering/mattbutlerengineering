@@ -121,7 +121,7 @@
 }
 
 .subtitle {
-  font-size: var(--rialto-text-base);
+  font-size: var(--rialto-text-md);
   color: var(--rialto-text-secondary);
   max-width: 560px;
   line-height: 1.6;
@@ -160,5 +160,9 @@
 
   .title {
     font-size: var(--rialto-text-2xl);
+  }
+
+  .subtitle {
+    font-size: var(--rialto-text-base);
   }
 }
