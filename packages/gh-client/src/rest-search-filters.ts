@@ -114,6 +114,19 @@ function updatedCutoff(filters: SearchFilters): string | undefined {
 const MAX_REQUESTS = 200;
 
 /**
+ * `paginate` spent `MAX_REQUESTS` before the scan reached its natural end, so
+ * any rows it holds are a partial window. Returning them would look like a
+ * short, trustworthy count to callers that compare `rows.length` against a
+ * limit (#15691).
+ */
+export class PaginationBudgetExceededError extends Error {
+  constructor(path: string) {
+    super(`pagination budget of ${MAX_REQUESTS} requests exhausted scanning ${path}`);
+    this.name = "PaginationBudgetExceededError";
+  }
+}
+
+/**
  * Matching items, each once, newest update first. The list is live: an item
  * updated between two requests moves to the top, so the next page repeats a
  * row and the moved one was never read. Once past the first page, the top is
@@ -172,6 +185,10 @@ function paginate(
   ) {
     seen = read.newest;
     read = readBackTo(seen);
+  }
+  const converged = read.pages <= 1 || read.newest === seen;
+  if (!converged && results.size < limit && requests >= MAX_REQUESTS) {
+    throw new PaginationBudgetExceededError(path);
   }
   return [...results.values()].slice(0, limit);
 }

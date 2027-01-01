@@ -1,5 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
-import { listIssuesByFilters, parseSearchFilters } from "./rest-search-filters.js";
+import {
+  listIssuesByFilters,
+  PaginationBudgetExceededError,
+  parseSearchFilters,
+} from "./rest-search-filters.js";
 import { parseArgs } from "./rest-args.js";
 import type { RestContext } from "./rest-http.js";
 import type { SyncHttp } from "./sync-http.js";
@@ -64,9 +68,10 @@ describe("listIssuesByFilters", () => {
     const filters = parseSearchFilters("created:2026-12-25..2027-01-01", none);
     expect(filters).not.toBeNull();
 
-    const result = listIssuesByFilters(makeCtx(http as SyncHttp), none, filters!, 1000);
-
-    expect(result).toEqual([]);
+    // Bounded, and loud: a scan cut off by the budget must not look complete (#15691).
+    expect(() => listIssuesByFilters(makeCtx(http as SyncHttp), none, filters!, 1000)).toThrow(
+      PaginationBudgetExceededError
+    );
     expect(http.mock.calls.length).toBeLessThan(500);
   });
 });
