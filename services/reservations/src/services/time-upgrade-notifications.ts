@@ -395,7 +395,7 @@ export async function reconcileTimeUpgradeReminders(
   const ops = buildReminderOps(reservation, now, "replace-if-present");
   for (const op of ops) {
     if (op.op === "cancel") {
-      await jobs.cancel(op.jobId, ...(op.forMove ? [{ forMove: true }] : []));
+      await jobs.cancel(op.jobId, { forMove: true, venueId: op.moveVenueId });
     } else if (op.op === "replace-if-present") {
       if (jobs.replaceIfPresent) {
         await jobs.replaceIfPresent(op.jobType, op.payload, op.delayMs, op.jobId);

@@ -198,7 +198,7 @@ describe("planEffects — the effects table", () => {
       ]);
       expect(planned[0]!.effect).toEqual({
         port: "jobs",
-        op: { op: "cancel", jobId: "booking-reminder_res-1", forMove: true },
+        op: { op: "cancel", jobId: "booking-reminder_res-1", moveVenueId: "venue-1" },
       });
     });
 
