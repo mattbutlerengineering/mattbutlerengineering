@@ -1121,6 +1121,9 @@ describe("waitlistService", () => {
     it("holds both joined tables for a called party that fits no single one", async () => {
       expect(await held([a!, b!])).toEqual(["a", "b"]);
       expect(await held([a!, { ...b!, status: "OCCUPIED" }])).toEqual([]);
+      expect(prisma.tableCombination.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({ where: { venueId: "venue-1", isActive: true } })
+      );
     });
 
     it("holds the pair while one table is cleared, set, or booked much later", async () => {
