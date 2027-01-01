@@ -12,12 +12,6 @@
   cursor: pointer;
 }
 
-@media (pointer: coarse) {
-  .control {
-    min-block-size: 44px;
-  }
-}
-
 .wrapper[aria-disabled="true"] {
   filter: saturate(0.6) brightness(0.95);
   cursor: not-allowed;
@@ -137,6 +131,10 @@
 @media (pointer: coarse) {
   .wrapper {
     min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+
+  .control {
     min-block-size: 44px;
   }
 }
