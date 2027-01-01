@@ -283,3 +283,24 @@
     flex-direction: column-reverse;
   }
 }
+
+/* ADR-054's touch floor for Undo and close. The toast reserves room for the larger
+   close, which `overflow: hidden` would otherwise clip. */
+@media (pointer: coarse) {
+  .toast {
+    min-block-size: calc(44px + 2 * var(--rialto-space-xs));
+    padding-inline-end: var(--rialto-space-3xl);
+  }
+
+  .action {
+    display: flex;
+    align-items: center;
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+
+  .close {
+    inline-size: 44px;
+    block-size: 44px;
+  }
+}

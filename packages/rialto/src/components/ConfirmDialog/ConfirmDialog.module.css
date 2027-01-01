@@ -69,3 +69,10 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+/* ADR-054's touch floor: these buttons are not Button, so they set it themselves. */
+@media (pointer: coarse) {
+  .button {
+    min-block-size: 44px;
+  }
+}
