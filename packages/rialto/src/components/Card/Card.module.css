@@ -24,9 +24,11 @@
 }
 
 /* A transform makes the card the containing block of a fixed overlay, which would squeeze an open
-   dialog into the card. No transition either: the lift has to be gone before the dialog paints. */
-.card:has([data-rialto-dialog-overlay]) {
-  transform: none;
+   dialog into the card. Important because a tilt card sets its transform inline. No transition either:
+   the lift has to be gone before the dialog paints. */
+.card:has([data-rialto-dialog-overlay]),
+.flat:has([data-rialto-dialog-overlay]) {
+  transform: none !important;
   transition: none;
 }
 

@@ -44,9 +44,9 @@ describe("overlay layering", () => {
     const css = fs.readFileSync(path.join(COMPONENTS, "Card", "Card.module.css"), "utf-8");
     const lift = css.indexOf("translateY(-3px)");
     const still = css.search(
-      /\.card:has\(\[data-rialto-dialog-overlay\]\)\s*\{[^}]*transform: none;[^}]*transition: none;/
+      /\.card:has\(\[data-rialto-dialog-overlay\]\),\s*\.flat:has\(\[data-rialto-dialog-overlay\]\)\s*\{[^}]*transform: none !important;[^}]*transition: none;/
     );
-    // Same specificity as `.card:hover`, so it has to come after it.
+    // `!important` because a tilt card carries its transform inline.
     expect(still).toBeGreaterThan(lift);
   });
 });
