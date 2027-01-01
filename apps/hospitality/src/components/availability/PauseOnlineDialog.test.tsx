@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import { ApiClientError } from "@mbe/api-client";
@@ -26,10 +26,14 @@ const SAVED = {
 const STATE: AvailabilityConfigV2State = { config: fixtureConfigV2(), version: 7, source: "rows" };
 
 beforeEach(() => {
+  // The date picker opens on the device's month, so the device has to agree that it is TODAY.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T12:00:00`) });
   window.HTMLElement.prototype.scrollIntoView = vi.fn();
   resetFakeApi();
   fakeApi.availability.createClosureV2.mockResolvedValue(SAVED);
 });
+
+afterEach(() => vi.useRealTimers());
 
 function renderDialog(extra: Partial<PauseOnlineDialogProps> = {}) {
   const onClose = vi.fn();
