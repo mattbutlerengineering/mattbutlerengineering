@@ -23,6 +23,8 @@ export type NightReservation = Pick<Reservation, "id" | "partySize" | "tableId">
 
 export type NightWaitlistEntry = Pick<WaitlistEntry, "id" | "partySize"> & {
   status: "waiting" | "seated";
+  /** Told their table is ready and not sat yet: `seated` above, but still owed a free table. */
+  called?: boolean;
   /** Minutes on the night's clock when the party joined; absent means "since doors opened" (0). */
   joinedAt?: number;
   /** Display label for proposal reasons (for example "the Garcias"). */
