@@ -1370,7 +1370,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "789d670e0015e86e27f35b3a598b866877da9d41fc1b41fb81a96b75a929c29b"
+    "responseSha256": "932a2c6e97fe4bb90508d00a5a71ce815e4b0223a228a13ce7c1e23a0402a300"
   },
   "floorPlanEndpoints.updateTablePositions": {
     "method": "POST",

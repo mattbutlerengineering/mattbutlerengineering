@@ -186,7 +186,19 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
     handler: venueScoped(
       { venue: { ...floorPlanVenue, load: (id) => floorPlanService.getById(id) } },
       async (_request, reply, { entity: floorPlan }) => {
-        const updated = await floorPlanService.setActive(floorPlan.id, floorPlan.venueId);
+        let updated;
+        try {
+          updated = await floorPlanService.setActive(floorPlan.id, floorPlan.venueId);
+        } catch (err: unknown) {
+          if (
+            err instanceof Error &&
+            "code" in err &&
+            err.code === "FLOOR_PLAN_ACTIVATION_CONFLICT"
+          ) {
+            return reply.code(409).send(createProblemDetails(409, "Conflict", err.message));
+          }
+          throw err;
+        }
         if (!updated) {
           return reply.code(404).send(createProblemDetails(404, "Not Found", FLOOR_PLAN_NOT_FOUND));
         }
