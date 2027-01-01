@@ -12,10 +12,11 @@ export function fits(table: NightTable, partySize: number): boolean {
   return partySize >= table.minCovers && partySize <= (table.maxCovers ?? table.capacity);
 }
 
-/** Why nobody can take `table` right now, whatever their size, or null if it is free. `ignoreReservationId` is the party being moved. */
-export function notFreeReason(
+/** Why `partySize` cannot take `table` right now, or null if it can. `ignoreReservationId` is the party being moved. */
+export function tableBlocker(
   state: NightState,
   tableId: string,
+  partySize: number,
   ignoreReservationId?: string
 ): string | null {
   const table = state.tables.find((t) => t.id === tableId);
@@ -23,6 +24,7 @@ export function notFreeReason(
   if (!table.isActive) return "table inactive";
   // Reuse the real table state machine: only a table that may move to OCCUPIED can be sat.
   if (!tableMachine.canTransition(table.status, "OCCUPIED")) return `table is ${table.status}`;
+  if (!fits(table, partySize)) return "party size outside table capacity";
   const holder = state.reservations.find(
     (r) =>
       r.id !== ignoreReservationId &&
@@ -31,19 +33,6 @@ export function notFreeReason(
   );
   if (holder) return `table already held by reservation ${holder.id}`;
   return null;
-}
-
-/** Why `partySize` cannot take `table` right now, or null if it can. `ignoreReservationId` is the party being moved. */
-export function tableBlocker(
-  state: NightState,
-  tableId: string,
-  partySize: number,
-  ignoreReservationId?: string
-): string | null {
-  const notFree = notFreeReason(state, tableId, ignoreReservationId);
-  if (notFree) return notFree;
-  const table = state.tables.find((t) => t.id === tableId);
-  return table && fits(table, partySize) ? null : "party size outside table capacity";
 }
 
 /** The reason a suggestion would hurt the host if followed at this state, or null if it is safe. */

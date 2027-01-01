@@ -1,6 +1,5 @@
 import type { ReservationStatus, TableStatus, WaitlistStatus } from "@mbe/types";
 import type {
-  NightCombination,
   NightReservation,
   NightState,
   NightTable,
@@ -47,8 +46,8 @@ export interface LiveWaitlistEntry {
 export interface LiveSnapshotInput {
   now: Instant;
   tables: readonly LiveTable[];
-  /** The venue's tables that join. */
-  combinations?: readonly NightCombination[];
+  /** From `waitlistService.tablesHeldForCalled`. */
+  heldTableIds?: readonly string[];
   /** Today's reservations for the venue. */
   reservations: readonly LiveReservation[];
   waitlist: readonly LiveWaitlistEntry[];
@@ -102,7 +101,6 @@ function mapWaitlist(entries: readonly LiveWaitlistEntry[], nowMs: number): Nigh
       id: w.id,
       partySize: w.partySize,
       status: w.status === "waiting" ? "waiting" : "seated",
-      ...(w.status === "notified" ? { called: true } : {}),
       joinedAt: -waited,
       label: w.guestName,
     });
@@ -132,7 +130,7 @@ export function buildLiveSnapshot(input: LiveSnapshotInput): LiveSnapshot {
     ...(r.occupiedTableIds?.length ? { occupiedTableIds: r.occupiedTableIds } : {}),
     ...(r.guestName ? { label: r.guestName } : {}),
   }));
-  const { combinations = [] } = input;
+  const { heldTableIds = [] } = input;
   const waitlist = mapWaitlist(input.waitlist, nowMs);
-  return { at: 0, state: { tables, combinations, reservations, waitlist } };
+  return { at: 0, state: { tables, heldTableIds, reservations, waitlist } };
 }

@@ -1,4 +1,4 @@
-import { fits, harmReason, notFreeReason, tableBlocker } from "./replay/rules.js";
+import { fits, harmReason, tableBlocker } from "./replay/rules.js";
 import type {
   NightReservation,
   NightState,
@@ -112,37 +112,13 @@ function needsTable(
 }
 
 /**
- * One table for each called party, in line order, so no other party is offered it or moved onto it:
- * the smallest free one that fits, as `waitlistService.listSeatableNow` does (#14368). A party that
- * fits no single free table gets every table of the smallest free combination instead (#15713).
- */
-function tablesForCalled(state: NightState): Set<string> {
-  const claimed = new Set<string>();
-  const bySize = [...state.tables].sort((a, b) => a.capacity - b.capacity);
-  const joins = [...(state.combinations ?? [])].sort((a, b) => a.maxSeats - b.maxSeats);
-  for (const called of state.waitlist.filter((w) => w.called)) {
-    const table = bySize.find(
-      (t) => !claimed.has(t.id) && tableBlocker(state, t.id, called.partySize) === null
-    );
-    const join = joins.find(
-      (c) =>
-        c.minSeats <= called.partySize &&
-        called.partySize <= c.maxSeats &&
-        c.tableIds.every((id) => !claimed.has(id) && notFreeReason(state, id) === null)
-    );
-    for (const id of table ? [table.id] : (join?.tableIds ?? [])) claimed.add(id);
-  }
-  return claimed;
-}
-
-/**
  * Waiting parties are filled longest-waiting first, each with the legal free table that wastes the
  * fewest seats. A table is held back from a party when taking it would leave a materially larger
  * waiting party (or a chain of them) with no table, so the scarce big tables reach the parties
  * that need them.
  */
 function offerCandidates(state: NightState, at: number, waiting: NightWaitlistEntry[]) {
-  const claimed = tablesForCalled(state);
+  const claimed = new Set(state.heldTableIds);
   const held = new Set<string>();
   const legal = legalTablesByEntry(state, waiting);
   const out: Candidate[] = [];

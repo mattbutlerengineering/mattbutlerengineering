@@ -14,6 +14,7 @@ import {
   OVERSTAY_LOOKBACK_MS,
   type EstimateCombination,
   type EstimateHold,
+  type EstimateQueueParty,
   type EstimateReservation,
   type EstimateTable,
 } from "./waitlist-estimate.js";
@@ -339,6 +340,52 @@ async function reportImproved(
   );
 }
 
+/** Whether nobody is at the table, or due at it before the party would be done; being cleared counts as free. */
+function isFreeFor(
+  snap: EstimatorSnapshot,
+  table: EstimateTable | undefined,
+  party: EstimateQueueParty
+): boolean {
+  if (!table) return false;
+  const anyParty = { ...table, minCovers: 1, maxCovers: null, capacity: party.partySize };
+  const status = table.status === "DIRTY" ? "AVAILABLE" : table.status;
+  const tables = [{ ...anyParty, status }];
+  const queue = [party];
+  return estimateWaitlistQueue({ ...snap, tables, queue }).get(party.id) === 0;
+}
+
+/** The smallest table, or tables that join, the party could take now, leaving out `taken` ones. */
+function tablesFor(
+  snap: EstimatorSnapshot,
+  party: EstimateQueueParty,
+  taken: ReadonlySet<string>
+): string[] | undefined {
+  const byId = new Map(snap.tables.map((table) => [table.id, table]));
+  return [
+    ...snap.tables
+      .filter((table) => partyFitsTable(table, party.partySize))
+      .sort((a, b) => a.capacity - b.capacity)
+      .map(({ id }) => [id]),
+    ...snap.combinations
+      .filter((c) => c.minSeats <= party.partySize && party.partySize <= c.maxSeats)
+      .sort((a, b) => a.maxSeats - b.maxSeats)
+      .map(({ tableIds }) => [...tableIds]),
+  ].find(
+    (ids) =>
+      ids.length > 0 && ids.every((id) => !taken.has(id) && isFreeFor(snap, byId.get(id), party))
+  );
+}
+
+/** The tables each called party is about to take, first called first. */
+function holdForCalled(
+  snap: EstimatorSnapshot,
+  called: readonly EstimateQueueParty[]
+): Set<string> {
+  const held = new Set<string>();
+  for (const party of called) for (const id of tablesFor(snap, party, held) ?? []) held.add(id);
+  return held;
+}
+
 export const waitlistService = {
   async create(input: CreateWaitlistEntryInput): Promise<WaitlistEntryData> {
     const { venueId, partySize, guestName, guestPhone, avgTurnTimeMinutes } = input;
@@ -433,36 +480,24 @@ export const waitlistService = {
     const snap = await loadEstimatorSnapshot(venueId, now);
     if (snap.tables.length === 0) return waiting;
 
-    const isFreeFor = (table: EstimateTable | undefined, party: WaitlistEntryData): boolean => {
-      if (!table) return false;
-      const anyParty = { ...table, minCovers: 1, maxCovers: null, capacity: party.partySize };
-      const status = table.status === "DIRTY" ? "AVAILABLE" : table.status;
-      const tables = [{ ...anyParty, status }];
-      const queue = [party];
-      return estimateWaitlistQueue({ ...snap, tables, queue }).get(party.id) === 0;
-    };
-    const byId = new Map(snap.tables.map((table) => [table.id, table]));
-    const taken = new Set<string>();
-    /** The smallest table, or tables that join, the party could take now. */
-    const tablesFor = (party: WaitlistEntryData): string[] | undefined =>
-      [
-        ...snap.tables
-          .filter((table) => partyFitsTable(table, party.partySize))
-          .sort((a, b) => a.capacity - b.capacity)
-          .map(({ id }) => [id]),
-        ...snap.combinations
-          .filter((c) => c.minSeats <= party.partySize && party.partySize <= c.maxSeats)
-          .sort((a, b) => a.maxSeats - b.maxSeats)
-          .map(({ tableIds }) => [...tableIds]),
-      ].find(
-        (ids) =>
-          ids.length > 0 && ids.every((id) => !taken.has(id) && isFreeFor(byId.get(id), party))
-      );
+    const held = holdForCalled(
+      snap,
+      inLine.filter((entry) => entry.status === "notified")
+    );
+    return waiting.filter((party) => tablesFor(snap, party, held) !== undefined);
+  },
 
-    for (const called of inLine.filter((entry) => entry.status === "notified")) {
-      for (const id of tablesFor(called) ?? []) taken.add(id);
-    }
-    return waiting.filter((party) => tablesFor(party) !== undefined);
+  /**
+   * The tables kept for parties already called, by the rule `listSeatableNow` calls the next party
+   * with, so Autopilot never gives one away (#15713). `called` is in line order.
+   */
+  async tablesHeldForCalled(
+    venueId: string,
+    called: readonly EstimateQueueParty[],
+    now: Date
+  ): Promise<string[]> {
+    if (called.length === 0) return [];
+    return [...holdForCalled(await loadEstimatorSnapshot(venueId, now), called)];
   },
 
   /** Whether staff paused tonight's walk-in list (#14447). */

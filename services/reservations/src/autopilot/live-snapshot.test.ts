@@ -164,37 +164,7 @@ describe("live snapshot to proposals", () => {
     expect(out[0]!.reason).toContain("Table 1");
   });
 
-  it("holds a called party's table back from offers to the rest of the line", () => {
-    const table = { minCovers: 1, maxCovers: 4, capacity: 4, isActive: true };
-    const entry = (id: string, status: "waiting" | "notified", partySize: number, at: string) => ({
-      id,
-      status,
-      partySize,
-      guestName: id,
-      createdAt: at,
-    });
-    const alice = entry("alice", "notified", 4, "2026-11-24T18:20:00.000Z");
-    const bob = entry("bob", "waiting", 2, "2026-11-24T18:50:00.000Z");
-    const offers = (tableIds: string[]) => {
-      const { state, at } = buildLiveSnapshot(
-        input({
-          tables: tableIds.map((id) => ({
-            ...table,
-            id,
-            name: id,
-            status: "AVAILABLE" as const,
-          })),
-          waitlist: [alice, bob],
-        })
-      );
-      return proposeMoves(state, at);
-    };
-
-    expect(offers(["T1"])).toEqual([]);
-    expect(offers(["T1", "T2"])).toMatchObject([{ entryId: "bob", tableId: "T2" }]);
-  });
-
-  it("moves no booking onto the table held for a called party", () => {
+  it("offers nobody a table held for a called party, and moves no booking onto one", () => {
     const table = (id: string, capacity: number) => ({
       id,
       name: id,
@@ -204,107 +174,29 @@ describe("live snapshot to proposals", () => {
       isActive: true,
       status: "AVAILABLE" as const,
     });
-    const entry = (id: string, status: "waiting" | "notified", partySize: number) => ({
-      id,
-      status,
+    const bob = (partySize: number) => ({
+      id: "bob",
+      status: "waiting" as const,
       partySize,
-      guestName: id,
+      guestName: "bob",
       createdAt: "2026-11-24T18:35:00.000Z",
     });
-    const moves = (called: ReturnType<typeof entry>[]) => {
-      const { state, at } = buildLiveSnapshot(
-        input({
-          tables: [table("T2", 2), table("T4", 4)],
-          reservations: [reservation("r", "CONFIRMED", "T4", "2026-11-24T20:00:00.000Z")],
-          waitlist: [...called, entry("bob", "waiting", 4)],
-        })
-      );
-      return proposeMoves(state, at);
-    };
-
-    expect(moves([])).toMatchObject([{ kind: "reseat", toTableId: "T2" }]);
-    expect(moves([entry("alice", "notified", 2)])).toEqual([]);
-  });
-
-  describe("a called party that only fits tables that join (#15713)", () => {
-    const table = (
-      id: string,
-      capacity: number,
-      status: "AVAILABLE" | "OCCUPIED" = "AVAILABLE"
-    ) => ({
-      id,
-      name: id,
-      capacity,
-      minCovers: 1,
-      maxCovers: capacity,
-      isActive: true,
-      status,
-    });
-    const entry = (id: string, status: "waiting" | "notified", partySize: number) => ({
-      id,
-      status,
-      partySize,
-      guestName: id,
-      createdAt: "2026-11-24T18:35:00.000Z",
-    });
-    const pair = { minSeats: 3, maxSeats: 4, tableIds: ["A", "B"] };
     const moves = (overrides: Partial<LiveSnapshotInput>) => {
-      const { state, at } = buildLiveSnapshot(
-        input({
-          tables: [table("A", 2), table("B", 2)],
-          combinations: [pair],
-          waitlist: [entry("alice", "notified", 4), entry("bob", "waiting", 2)],
-          ...overrides,
-        })
-      );
+      const { state, at } = buildLiveSnapshot(input(overrides));
       return proposeMoves(state, at);
     };
 
-    it("keeps every table of the pair from the rest of the line", () => {
-      expect(moves({})).toEqual([]);
-      expect(moves({ tables: [table("A", 2), table("B", 2), table("C", 2)] })).toMatchObject([
-        { entryId: "bob", tableId: "C" },
-      ]);
-    });
+    const pair = { tables: [table("A", 2), table("B", 2)], waitlist: [bob(2)] };
+    expect(moves({ ...pair, heldTableIds: ["A"] })).toMatchObject([{ tableId: "B" }]);
+    expect(moves({ ...pair, heldTableIds: ["A", "B"] })).toEqual([]);
 
-    it("moves no booking onto either table of the pair", () => {
-      const floor = {
-        tables: [table("A", 2), table("B", 2), table("T6", 6)],
-        reservations: [
-          {
-            ...reservation("r", "CONFIRMED", "T6", "2026-11-24T20:00:00.000Z"),
-            partySize: 2,
-          },
-        ],
-      };
-      const cat = entry("cat", "waiting", 6);
-      expect(moves({ ...floor, waitlist: [cat] })).toMatchObject([{ kind: "reseat" }]);
-      expect(moves({ ...floor, waitlist: [entry("alice", "notified", 4), cat] })).toEqual([]);
-    });
-
-    it("offers the pair's tables when the called party has a single table that fits", () => {
-      const tables = [table("A", 2), table("B", 2), table("T4", 4)];
-      expect(moves({ tables })).toMatchObject([{ entryId: "bob", tableId: "A" }]);
-    });
-
-    it("holds nothing when one table of the pair is taken, or the pair is the wrong size", () => {
-      const free = [{ entryId: "bob", tableId: "A" }];
-      expect(moves({ tables: [table("A", 2), table("B", 2, "OCCUPIED")] })).toMatchObject(free);
-      expect(moves({ combinations: [{ ...pair, maxSeats: 3 }] })).toMatchObject(free);
-    });
-
-    it("holds a second pair for the second called party, smallest first", () => {
-      const tables = ["A", "B", "C", "D", "E"].map((id) => table(id, 2));
-      const combinations = [{ ...pair, maxSeats: 6, tableIds: ["C", "D"] }, pair];
-      const [alice, ann] = ["alice", "ann"].map((id) => entry(id, "notified", 4));
-      const bob = entry("bob", "waiting", 2);
-      expect(moves({ tables, combinations, waitlist: [alice!, bob] })).toMatchObject([
-        { entryId: "bob", tableId: "C" },
-      ]);
-      expect(moves({ tables, combinations, waitlist: [alice!, ann!, bob] })).toMatchObject([
-        { entryId: "bob", tableId: "E" },
-      ]);
-    });
+    const booked = {
+      tables: [table("T2", 2), table("T4", 4)],
+      reservations: [reservation("r", "CONFIRMED", "T4", "2026-11-24T20:00:00.000Z")],
+      waitlist: [bob(4)],
+    };
+    expect(moves(booked)).toMatchObject([{ kind: "reseat", toTableId: "T2" }]);
+    expect(moves({ ...booked, heldTableIds: ["T2"] })).toEqual([]);
   });
 
   it("blocks waitlist offers on secondary member tables of a table-combination reservation", () => {
