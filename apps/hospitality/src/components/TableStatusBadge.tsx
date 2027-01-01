@@ -1,12 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { Tag } from "@mattbutlerengineering/rialto";
+import { Badge } from "@mattbutlerengineering/rialto";
 import type { TableStatus } from "@mbe/types";
-
-interface TableStatusBadgeProps {
-  status: TableStatus;
-  size?: "sm" | "md";
-  onClick?: () => void;
-}
 
 const STATUS_LABEL_KEYS = {
   AVAILABLE: "floorPlan.tableStatus.available",
@@ -15,21 +9,15 @@ const STATUS_LABEL_KEYS = {
   READY: "floorPlan.tableStatus.ready",
 } as const satisfies Record<TableStatus, string>;
 
-const STATUS_VARIANTS: Record<TableStatus, "success" | "error" | "default" | "accent"> = {
+/** The tones of the floor plan and the timeline's table menu, so the drawer matches what was tapped. */
+const STATUS_VARIANTS: Record<TableStatus, "success" | "error" | "warning" | "neutral"> = {
   AVAILABLE: "success",
   OCCUPIED: "error",
-  DIRTY: "default",
-  READY: "accent",
+  DIRTY: "warning",
+  READY: "neutral",
 };
 
-export function TableStatusBadge({ status, size: _size = "md", onClick }: TableStatusBadgeProps) {
+export function TableStatusBadge({ status }: { status: TableStatus }) {
   const { t } = useTranslation();
-  const label = t(STATUS_LABEL_KEYS[status]);
-  const variant = STATUS_VARIANTS[status];
-
-  return (
-    <Tag variant={variant} onClick={onClick} className={onClick ? "clickable" : undefined}>
-      {label}
-    </Tag>
-  );
+  return <Badge variant={STATUS_VARIANTS[status]}>{t(STATUS_LABEL_KEYS[status])}</Badge>;
 }

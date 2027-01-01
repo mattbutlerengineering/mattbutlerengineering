@@ -1,6 +1,6 @@
 # UX skills audit, December 2026
 
-Components and apps, judged against the ten other `ux-design` skills in `wondelai/skills`. The `refactoring-ui` pass is in [refactoring-ui-2026-12.md](./refactoring-ui-2026-12.md). The ADRs below are drafts. None is in effect until accepted and moved to `docs/adr/`.
+Components and apps, judged against the ten other `ux-design` skills in `wondelai/skills`. The `refactoring-ui` pass is in [refactoring-ui-2026-12.md](./refactoring-ui-2026-12.md). The Owner accepted all eight draft ADRs on 2027-01-01 (#15533). Each takes effect when it lands in `docs/adr/` with its change.
 
 ## Scores
 

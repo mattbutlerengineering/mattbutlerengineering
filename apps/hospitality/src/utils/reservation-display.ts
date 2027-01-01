@@ -2,9 +2,8 @@ import type { ReservationStatus } from "@mbe/types";
 import { formatInstant } from "./format.js";
 
 /**
- * Maps a reservation status to the Rialto Badge variant prop.
- * Shared between ReservationsPage and any other consumer that renders
- * a Rialto <Badge> for reservation status.
+ * The one tone of each reservation status, as a Rialto Badge variant (ADR-092).
+ * Every badge reads this map, and the timeline grid's block colours are pinned to it.
  */
 export const STATUS_BADGE_VARIANT: Record<
   ReservationStatus,
@@ -12,7 +11,7 @@ export const STATUS_BADGE_VARIANT: Record<
 > = {
   PENDING: "warning",
   CONFIRMED: "success",
-  CANCELLED: "error",
+  CANCELLED: "neutral",
   COMPLETED: "neutral",
   NO_SHOW: "error",
 };

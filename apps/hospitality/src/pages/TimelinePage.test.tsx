@@ -396,6 +396,7 @@ vi.mock("@mattbutlerengineering/rialto", async () => {
   const { useLayoutEffect, useRef } = await vi.importActual<typeof React>("react");
   return {
     useToast: () => ({ toast: mockToast }),
+    Badge: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
     Drawer: ({
       children,
       open,
@@ -1999,13 +2000,13 @@ describe("TimelinePage", () => {
       });
     });
 
-    it("announces 'Table 1 is now occupied.' and focuses the trigger on success (item 16)", async () => {
+    it("announces 'Table 1 is now marked seated.' and focuses the trigger on success (item 16)", async () => {
       vi.mocked(useTimelineData).mockReturnValue(makeTimelineData());
 
       renderPage();
       fireEvent.click(await waitFor(() => screen.getByTestId("table-status-t1")));
       await waitFor(() => {
-        expect(screen.getByRole("status")).toHaveTextContent("Table 1 is now occupied.");
+        expect(screen.getByRole("status")).toHaveTextContent("Table 1 is now marked seated.");
       });
       await waitFor(() => {
         expect(document.activeElement).toBe(screen.getByTestId("table-status-t1"));
@@ -2038,7 +2039,7 @@ describe("TimelinePage", () => {
       await waitFor(() => {
         expect(screen.queryByRole("alert")).toBeNull();
       });
-      expect(screen.getByRole("status")).toHaveTextContent("Table 1 is now occupied.");
+      expect(screen.getByRole("status")).toHaveTextContent("Table 1 is now marked seated.");
     });
 
     it("the failure banner clears on retry, not by dismissal (item 16)", async () => {

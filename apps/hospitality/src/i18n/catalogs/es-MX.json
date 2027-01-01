@@ -875,7 +875,7 @@
     "tableStatus": {
       "available": "Disponible",
       "occupied": "Ocupada",
-      "dirty": "Sucia",
+      "dirty": "Por limpiar",
       "ready": "Lista"
     },
     "walls": {
@@ -6067,7 +6067,7 @@
       "section": "Una parte con nombre de un plano de sala, como la terraza o la barra. Las mesas pertenecen a una sección y un cierre puede cubrir una.",
       "guest": "Una persona que ha visitado o reservado en tu local. Sus visitas, preferencias y notas se guardan en un solo perfil.",
       "reservation": "Una hora en una mesa para un grupo, desde pendiente o confirmada hasta completada, cancelada o inasistencia.",
-      "table": "Un lugar donde sentar clientes. Su estado pasa de disponible a ocupada, sucia y lista, y luego vuelve a disponible.",
+      "table": "Un lugar donde sentar clientes. Su estado pasa de disponible a ocupada, por limpiar y lista, y luego vuelve a disponible.",
       "partySize": "El número de personas en una reservación o de un cliente sin reservación. Decide qué mesas le quedan.",
       "bookingWidget": "La página que usan los clientes para reservar en línea: fecha y tamaño del grupo, luego una hora, luego sus datos y un depósito si lo pides.",
       "deposit": "Una retención en la tarjeta del cliente para asegurar una reservación. Se libera cuando el cliente viene a comer, y se puede conservar todo o una parte si cancela tarde o no se presenta. La tarifa de mejora de mesa se cobra cuando viene a comer.",
@@ -6419,7 +6419,7 @@
       "noReservation": "No hay ninguna reservación activa en esta mesa.",
       "actionsHeading": "Acciones de la mesa",
       "seatWalkIn": "Sentar sin reserva",
-      "markDirty": "Marcar sucia",
+      "markDirty": "Marcar por limpiar",
       "markReady": "Marcar lista",
       "markAvailable": "Marcar disponible",
       "close": "Cerrar",
@@ -6490,7 +6490,7 @@
     "cancel": "Cancelar",
     "pausedStatus": "Reservas en línea pausadas por {{minutes}} min.",
     "tableCleanedStatus": "Mesa {{table}} marcada lista.",
-    "tableOccupied": "La mesa {{table}} está ocupada. Cuando el grupo se vaya, ábrela en Puesto de anfitrión, elige Marcar sucia y vuelve a ejecutar este comando.",
+    "tableOccupied": "La mesa {{table}} está ocupada. Cuando el grupo se vaya, ábrela en Puesto de anfitrión, elige Marcar por limpiar y vuelve a ejecutar este comando.",
     "tableNotFound": "No se encontró la mesa {{table}}. Revisa Planos o escribe su nombre o número exacto.",
     "tableAmbiguous": "Varias mesas coinciden con {{table}}. Escribe su nombre o número exacto o revisa Planos.",
     "item86Status": "{{item}} marcado como agotado.",

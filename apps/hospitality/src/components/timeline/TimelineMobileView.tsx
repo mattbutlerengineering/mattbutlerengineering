@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Reservation, Table } from "@mbe/types";
-import { Button, Card, Stack, StatusLED, Text, Tag } from "@mattbutlerengineering/rialto";
+import { Badge, Button, Card, Stack, StatusLED, Text, Tag } from "@mattbutlerengineering/rialto";
 import { useNow } from "../../hooks/useNow.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { minutesOfDayIn } from "../../utils/service-day.js";
 import { RESERVATION_STATUS_KEYS } from "./status-keys.js";
 import { reservationTableNames } from "./seat-guest.js";
+import { STATUS_BADGE_VARIANT } from "../../utils/reservation-display.js";
 import styles from "./TimelineMobileView.module.css";
 
 export type StatusFilter = "ALL" | "CONFIRMED" | "UPCOMING" | "CANCELLED";
@@ -23,22 +24,6 @@ function getSlotKey(isoString: string, timeZone: string): string {
   const minutes = minutesOfDayIn(new Date(isoString), timeZone);
   const slot = minutes % 60 < 30 ? 0 : 30;
   return `${Math.floor(minutes / 60)}:${String(slot).padStart(2, "0")}`;
-}
-
-function statusVariant(status: Reservation["status"]): "default" | "accent" | "success" | "error" {
-  switch (status) {
-    case "CONFIRMED":
-      return "accent";
-    case "PENDING":
-      return "default";
-    case "COMPLETED":
-      return "success";
-    case "CANCELLED":
-    case "NO_SHOW":
-      return "error";
-    default:
-      return "default";
-  }
 }
 
 interface ReservationCardProps {
@@ -115,7 +100,7 @@ function ReservationCard({
         </Stack>{" "}
         <Stack direction="row" gap="xs" align="center">
           {seated && <StatusLED variant="success" size="xs" label={t("timeline.mobile.seated")} />}
-          <Tag variant={statusVariant(reservation.status)}>{statusLabel}</Tag>
+          <Badge variant={STATUS_BADGE_VARIANT[reservation.status]}>{statusLabel}</Badge>
         </Stack>
       </Stack>
     </Button>

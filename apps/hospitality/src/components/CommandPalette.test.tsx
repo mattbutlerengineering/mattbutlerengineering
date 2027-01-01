@@ -338,7 +338,7 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     await user.type(screen.getByRole("combobox"), "clean T4");
     await user.click(await screen.findByRole("option", { name: /clean T4/i }));
 
-    expect(await screen.findByText(/T4 is occupied.*Mark dirty/i)).toBeInTheDocument();
+    expect(await screen.findByText(/T4 is occupied.*Mark needs bussing/i)).toBeInTheDocument();
     expect(mockApi.tables.updateStatus).not.toHaveBeenCalled();
   });
 

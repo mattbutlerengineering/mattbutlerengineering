@@ -130,7 +130,7 @@ describe("RecoveryCaseDrawer", () => {
     expect(screen.getByRole("heading", { name: "Waitlist" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Deposit" })).toBeInTheDocument();
     expect(screen.getByText("No Show")).toBeInTheDocument();
-    expect(screen.getByText("Available to Occupied")).toBeInTheDocument();
+    expect(screen.getByText("Available to Seated")).toBeInTheDocument();
     expect(screen.getByText("Party of 4, Seated")).toBeInTheDocument();
   });
 
