@@ -58,7 +58,7 @@ vi.mock("./assert-bookable.js", () => ({
 }));
 
 import { reservationService } from "./reservation.js";
-import type { ReservationStatus } from "@mbe/types";
+import { EVENT_HOLD_RELEASE_REASONS, type ReservationStatus } from "@mbe/types";
 import { guestService } from "./guest.js";
 import { currentServiceDay } from "./current-service-day.js";
 import { resolveGuestLink } from "./guest-link.js";
@@ -3226,6 +3226,13 @@ describe("reservationService.listForGuestScope (#13693)", () => {
   const now = new Date("2026-12-25T12:00:00.000Z");
   const closed = ["CANCELLED", "NO_SHOW", "COMPLETED"];
 
+  const notReleasedHold = {
+    OR: [
+      { cancellationReason: null },
+      { cancellationReason: { notIn: [...EVENT_HOLD_RELEASE_REASONS] } },
+    ],
+  };
+
   it.each([
     ["upcoming", { status: { notIn: closed }, endTime: { gte: now } }, "asc"],
     ["recent", { OR: [{ status: { in: closed } }, { endTime: { lt: now } }] }, "desc"],
@@ -3243,7 +3250,7 @@ describe("reservationService.listForGuestScope (#13693)", () => {
 
     expect(prisma.reservation.findMany).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        where: { venueId: "venue_1", guestId: "guest_1", ...filter },
+        where: { venueId: "venue_1", guestId: "guest_1", ...filter, AND: [notReleasedHold] },
         orderBy: [{ startTime: order }],
         take: 5,
       })
