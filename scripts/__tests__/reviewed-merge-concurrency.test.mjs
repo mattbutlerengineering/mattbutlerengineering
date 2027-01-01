@@ -132,3 +132,49 @@ describe("merge-queue reviewed-merge job (#10192, #13628)", () => {
     expect(group(sweep)).toBe(group({ ...sweep, run_id: 99 }));
   });
 });
+
+// #15652: `Hospitality E2E` is a commit status posted mid-run by `e2e.yml`
+// (workflow name `E2E Tests`), well before that workflow's advisory jobs
+// (Marketing E2E, Gen E2E, visual regression, ...) let the whole run
+// conclude. `workflow_run` only fires on that final conclusion, so a PR
+// handed to reviewed-merge while Hospitality E2E was still pending got no
+// wake-up when it turned green — only the 15/45 cron, hours later. A
+// `status` trigger fires the moment the commit status itself posts.
+describe("merge-queue reviewed-merge wakes on the Hospitality E2E status (#15652)", () => {
+  const statusEvent = (context, state, run_id = 1) => ({
+    event_name: "status",
+    event: { context, state },
+    run_id,
+  });
+  const runs = (github) => evaluateTemplate(`\${{ ${reviewed.if} }}`, github) === "true";
+
+  it("declares a status trigger", () => {
+    expect(wf.on.status).not.toBeUndefined();
+  });
+
+  it("runs reviewed-merge when Hospitality E2E posts success", () => {
+    expect(runs(statusEvent("Hospitality E2E", "success"))).toBe(true);
+  });
+
+  it("does not run for a pending or failing Hospitality E2E status", () => {
+    expect(runs(statusEvent("Hospitality E2E", "pending"))).toBe(false);
+    expect(runs(statusEvent("Hospitality E2E", "failure"))).toBe(false);
+  });
+
+  it("does not run for an unrelated status context", () => {
+    expect(runs(statusEvent("CI Gate", "success"))).toBe(false);
+  });
+
+  it("groups matching status events by context, apart from the cron and PR-label arms", () => {
+    const match = statusEvent("Hospitality E2E", "success");
+    expect(group(match)).toBe(group({ ...match, run_id: 2 }));
+    expect(group(match)).not.toBe(group(sweep));
+    expect(group(match)).not.toBe("merge-queue");
+  });
+
+  it("groups a non-matching status event as a noop, never the shared fallback group", () => {
+    const miss = statusEvent("CI Gate", "success");
+    expect(group(miss)).toContain("noop");
+    expect(group(miss)).not.toBe("merge-queue");
+  });
+});
