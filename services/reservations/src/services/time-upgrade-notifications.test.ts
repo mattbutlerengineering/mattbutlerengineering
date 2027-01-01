@@ -310,6 +310,7 @@ describe("reconcileTimeUpgradeReminders", () => {
 
     expect(jobs.cancel).toHaveBeenCalledWith(`${JOB_TYPES.BOOKING_REMINDER}_${RES_ID}`, {
       forMove: true,
+      venueId: VENUE_ID,
     });
     expect(jobs.replaceIfPresent).toHaveBeenCalledTimes(1);
     expect(jobs.replaceIfPresent).toHaveBeenCalledWith(

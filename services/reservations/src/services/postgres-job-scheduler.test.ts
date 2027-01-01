@@ -54,24 +54,6 @@ function createFakePrisma(initial: StoredJob[] = []) {
       $queryRaw: vi.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
         const sql = strings.join("?");
         rawCalls.push({ sql, values });
-        if (sql.includes("app_cancel_scheduled_job_for_move")) {
-          if (activeRole !== "app_reservations") {
-            throw new Error(
-              "expected SET LOCAL ROLE app_reservations before app_cancel_scheduled_job_for_move"
-            );
-          }
-          const jobKey = String(values[0]);
-          const row = rows.get(jobKey);
-          if (!row || row.status !== "PENDING") {
-            return [{ cancelled: false }];
-          }
-          row.status = "CANCELLED";
-          row.cancelledForMove = true;
-          row.lockedAt = null;
-          row.lockedBy = null;
-          row.updatedAt = new Date();
-          return [{ cancelled: true }];
-        }
         if (sql.includes("app_cancel_scheduled_job")) {
           if (activeRole !== "app_reservations") {
             throw new Error(
@@ -609,6 +591,19 @@ describe("PostgresJobScheduler", () => {
     const key = "booking-reminder_res-1";
     const payload = { reservationId: "res-1", venueId: "venue-a" };
 
+    it("leaves a pending reminder alone without a venue or with a conflicting venue", async () => {
+      const fake = createFakePrisma([makeJob({ jobKey: key, status: "PENDING" })]);
+      const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+      expect(await scheduler.cancel(key, { forMove: true })).toBe(false);
+      expect(await scheduler.cancel(key, { forMove: true, venueId: "venue-b" })).toBe(false);
+      expect(
+        await runWithVenueContext("venue-b", () =>
+          scheduler.cancel(key, { forMove: true, venueId: "venue-a" })
+        )
+      ).toBe(false);
+      expect(fake.rows.get(key)?.status).toBe("PENDING");
+    });
+
     it.each([
       ["inside", <T>(fn: () => Promise<T>) => runWithVenueContext("venue-a", fn)],
       ["outside", <T>(fn: () => Promise<T>) => fn()],
@@ -618,14 +613,18 @@ describe("PostgresJobScheduler", () => {
         const fake = createFakePrisma([makeJob({ jobKey: key, status: "PENDING" })]);
         const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
 
-        expect(await within(() => scheduler.cancel(key, { forMove: true }))).toBe(true);
+        expect(
+          await within(() => scheduler.cancel(key, { forMove: true, venueId: payload.venueId }))
+        ).toBe(true);
         expect(fake.rows.get(key)).toMatchObject({
           status: "CANCELLED",
           cancelledForMove: true,
         });
 
         // Repeated move close-in preserves the durable marker.
-        expect(await within(() => scheduler.cancel(key, { forMove: true }))).toBe(false);
+        expect(
+          await within(() => scheduler.cancel(key, { forMove: true, venueId: payload.venueId }))
+        ).toBe(false);
         expect(fake.rows.get(key)).toMatchObject({
           status: "CANCELLED",
           cancelledForMove: true,

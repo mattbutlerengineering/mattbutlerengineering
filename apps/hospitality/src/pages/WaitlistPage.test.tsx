@@ -454,6 +454,22 @@ describe("WaitlistPage", () => {
     vi.mocked(useVenueTeam).mockReturnValue(teamResult("manager"));
   });
 
+  it("does not carry a half-typed party over to another venue", () => {
+    mockQueue([]);
+    const { rerender } = renderPage();
+    fireEvent.change(screen.getByLabelText(/guest name/i), { target: { value: "Rivera" } });
+
+    // A venue whose queue is already cached renders without a loading state in between.
+    vi.mocked(useVenue).mockReturnValue({ ...mockVenue, selectedVenueId: "venue-other" });
+    rerender(
+      <MemoryRouter>
+        <WaitlistPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByLabelText(/guest name/i)).toHaveValue("");
+  });
+
   describe("waitlist closed tonight (ux.md F8)", () => {
     const tonightWith = (over: Record<string, unknown>): StaffTonight => ({
       serviceDate: "2026-10-23",

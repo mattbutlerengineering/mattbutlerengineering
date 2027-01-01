@@ -23,6 +23,8 @@ export interface CancelOptions {
    * restores the reminder, without marking already-sent or absent jobs (#15242).
    */
   forMove?: boolean;
+  /** Reservation venue for move effects running outside a request context. */
+  venueId?: string;
 }
 
 /** BullMQ states representing a job that has not started or finished running. */
