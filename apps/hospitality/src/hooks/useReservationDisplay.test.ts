@@ -3,7 +3,7 @@ import { renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { useReservationDisplay } from "./useReservationDisplay.js";
-import type { Reservation } from "@mbe/types";
+import { EVENT_HOLD_RELEASE_REASONS, type Reservation } from "@mbe/types";
 
 /* ── Mocks ──────────────────────────────────────────── */
 
@@ -235,6 +235,41 @@ describe("useReservationDisplay", () => {
       expect(result.current.stats.pending).toBe(1);
       expect(result.current.stats.cancelled).toBe(3);
     });
+
+    it.each(EVENT_HOLD_RELEASE_REASONS)(
+      "leaves tables let go with %s out of the cancelled count",
+      (cancellationReason) => {
+        const reservations = [
+          makeReservation({ id: "r1", status: "CONFIRMED" }),
+          makeReservation({ id: "r2", status: "CANCELLED" }),
+          ...Array.from({ length: 4 }, (_, i) =>
+            makeReservation({ id: `hold-${i}`, status: "CANCELLED", cancellationReason })
+          ),
+        ];
+        mockUseReservations.mockReturnValue({
+          data: reservations,
+          isLoading: false,
+          error: null,
+          refetch: vi.fn(),
+        });
+
+        const { result } = renderHook(
+          () =>
+            useReservationDisplay({
+              date: "2026-01-15",
+              venueId: "v1",
+              statusFilter: "all",
+              searchQuery: "",
+            }),
+          { wrapper: createWrapper() }
+        );
+
+        expect(result.current.stats.cancelled).toBe(1);
+        // The same list behind every count the page shows, and the rows it renders.
+        expect(result.current.reservations.map((r) => r.id)).toEqual(["r1", "r2"]);
+        expect(result.current.filteredData.map((r) => r.id)).toEqual(["r1", "r2"]);
+      }
+    );
 
     it("stats reflect full dataset regardless of statusFilter", () => {
       const reservations = [

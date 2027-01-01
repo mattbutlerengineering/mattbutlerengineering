@@ -79,6 +79,7 @@ vi.mock("../contexts/VenueContext.js", () => ({
 // render would loop forever.
 const DISPLAY = {
   data: [RESERVATION],
+  reservations: [RESERVATION],
   stats: { total: 1, confirmed: 1, pending: 0, cancelled: 0 },
   filteredData: [RESERVATION],
   isLoading: false,

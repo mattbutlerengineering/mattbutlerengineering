@@ -172,6 +172,7 @@ export function ReservationsPage() {
 
   const {
     data,
+    reservations,
     stats,
     filteredData: filteredReservations,
     isLoading,
@@ -258,7 +259,7 @@ export function ReservationsPage() {
   // KPIs are honest about not knowing: "—" (spoken "unavailable") until data lands, never 0.
   const kpisUnknown = showLoading || errorDescription !== null;
   const kpi = (value: number) => (kpisUnknown ? null : value);
-  const dayIsEmpty = loaded && (data ?? []).length === 0;
+  const dayIsEmpty = loaded && reservations.length === 0;
   // The book as a host reads it: arrivals in time order, by the hour, with the parties that will
   // not sit set apart at the end. Cards and table share the one order.
   const groups = useMemo(
@@ -269,16 +270,16 @@ export function ReservationsPage() {
     () => [...groups.hours.flatMap((hour) => hour.reservations), ...groups.inactive],
     [groups]
   );
-  const covers = useMemo(() => dayTotals(data ?? []).covers, [data]);
+  const covers = useMemo(() => dayTotals(reservations).covers, [reservations]);
   // The status menu carries each status's count, so a phone (which drops the three status
   // cards) still sees where the night's parties are before it filters.
   const statusCounts = useMemo(() => {
-    const counts = new Map<string, number>([["all", (data ?? []).length]]);
-    for (const reservation of data ?? []) {
+    const counts = new Map<string, number>([["all", reservations.length]]);
+    for (const reservation of reservations) {
       counts.set(reservation.status, (counts.get(reservation.status) ?? 0) + 1);
     }
     return counts;
-  }, [data]);
+  }, [reservations]);
   const COLUMN_COUNT = 7;
 
   const renderRow = (reservation: Reservation) => (

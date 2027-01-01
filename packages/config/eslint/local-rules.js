@@ -1548,5 +1548,128 @@ export default {
         };
       },
     },
+    "no-unguarded-cancelled-filter": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Picking the CANCELLED reservations out of a list that still holds the tables a " +
+            "released Big Table hold left behind (EVENT_HOLD_RELEASE_REASONS) treats rows nobody " +
+            "ever booked as guest cancellations, inflating every cancellation figure a venue " +
+            "reads (#15647 on the dashboard, the same bug on the Reservations page KPI row and " +
+            "status menu). Drop the released holds from the list first, or read the booked list " +
+            "`useReservationDisplay` already returns.",
+        },
+        schema: [],
+      },
+      create(context) {
+        const sourceCode = context.sourceCode ?? context.getSourceCode();
+        // Methods that only narrow or reorder a list, so a guard at the chain's root still holds.
+        const PASS_THROUGH = new Set([
+          "filter",
+          "slice",
+          "sort",
+          "toSorted",
+          "reverse",
+          "toReversed",
+        ]);
+
+        /** Does this expression, or the value it was declared from, already drop released holds? */
+        function dropsReleasedHolds(node, seen = new Set()) {
+          if (!node) return false;
+          const text = sourceCode.getText(node);
+          if (text.includes("RELEASED_HOLDS") || text.includes("EVENT_HOLD_RELEASE_REASONS")) {
+            return true;
+          }
+          if (
+            node.type === "CallExpression" &&
+            node.callee.type === "MemberExpression" &&
+            !node.callee.computed &&
+            node.callee.property.type === "Identifier" &&
+            PASS_THROUGH.has(node.callee.property.name)
+          ) {
+            return dropsReleasedHolds(node.callee.object, seen);
+          }
+          if (node.type !== "Identifier" || seen.has(node.name)) return false;
+          seen.add(node.name);
+          for (let scope = sourceCode.getScope(node); scope; scope = scope.upper) {
+            const variable = scope.variables.find((v) => v.name === node.name);
+            if (!variable) continue;
+            // The nearest declaration of the name wins: a parameter shadows an outer guarded
+            // list, so walking past it would clear a list nobody guarded.
+            const declarator = variable.defs[0]?.node;
+            if (declarator?.type !== "VariableDeclarator") return false;
+            // `const { reservations } = useReservationDisplay(…)` is the booked list: the hook
+            // dropped the released holds before it returned (useReservationDisplay.ts).
+            if (
+              declarator.id.type === "ObjectPattern" &&
+              declarator.init?.type === "CallExpression" &&
+              declarator.init.callee.type === "Identifier" &&
+              declarator.init.callee.name === "useReservationDisplay" &&
+              declarator.id.properties.some(
+                (prop) =>
+                  prop.type === "Property" &&
+                  !prop.computed &&
+                  prop.key.type === "Identifier" &&
+                  prop.key.name === "reservations" &&
+                  // This binding, not a sibling: `{ data, reservations }` must still report `data`.
+                  prop.value.type === "Identifier" &&
+                  prop.value.name === node.name
+              )
+            ) {
+              return true;
+            }
+            return dropsReleasedHolds(declarator.init, seen);
+          }
+          return false;
+        }
+
+        /** `(r) => r.status === "CANCELLED"`, block body or not. */
+        function isCancelledPredicate(fn) {
+          if (fn?.type !== "ArrowFunctionExpression" && fn?.type !== "FunctionExpression") {
+            return false;
+          }
+          if (fn.params.length !== 1 || fn.params[0].type !== "Identifier") return false;
+          const param = fn.params[0].name;
+          const body =
+            fn.body.type === "BlockStatement"
+              ? fn.body.body.find((s) => s.type === "ReturnStatement")?.argument
+              : fn.body;
+          if (body?.type !== "BinaryExpression" || body.operator !== "===") return false;
+          const { left, right } = body;
+          return (
+            left.type === "MemberExpression" &&
+            !left.computed &&
+            left.property.type === "Identifier" &&
+            left.property.name === "status" &&
+            left.object.type === "Identifier" &&
+            left.object.name === param &&
+            right.type === "Literal" &&
+            right.value === "CANCELLED"
+          );
+        }
+
+        return {
+          CallExpression(node) {
+            const callee = node.callee;
+            if (
+              callee.type !== "MemberExpression" ||
+              callee.computed ||
+              callee.property.type !== "Identifier" ||
+              callee.property.name !== "filter"
+            ) {
+              return;
+            }
+            if (!isCancelledPredicate(node.arguments[0])) return;
+            if (dropsReleasedHolds(callee.object)) return;
+            context.report({
+              node,
+              message:
+                'This list still holds the tables a released Big Table hold left behind, so .filter((r) => r.status === "CANCELLED") picks up rows no guest cancelled. Drop EVENT_HOLD_RELEASE_REASONS from the list first.',
+            });
+          },
+        };
+      },
+    },
   },
 };
