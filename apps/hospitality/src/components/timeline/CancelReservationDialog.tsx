@@ -6,7 +6,7 @@ import type { CancellationQuote } from "../../hooks/useCancellationQuote.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { UNLESS_COVERED, useFocusAfter } from "../../hooks/useFocusAfter.js";
 import {
-  describeApiError,
+  describeBookingError,
   describeGuestApiError,
   type ApiErrorDescription,
 } from "../../lib/describe-api-error.js";
@@ -101,7 +101,9 @@ export function CancelReservationDialog({
     try {
       await onConfirm(reason, note);
     } catch (err) {
-      setFailure(variant === "guest" ? describeGuestCancelError(err, t) : describeApiError(err));
+      setFailure(
+        variant === "guest" ? describeGuestCancelError(err, t) : describeBookingError(err)
+      );
       if (confirmRef.current)
         focusAfter({ kind: "element", element: confirmRef.current }, UNLESS_COVERED);
     } finally {

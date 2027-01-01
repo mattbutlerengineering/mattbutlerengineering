@@ -10,9 +10,11 @@
   line-height: 1;
 }
 
-/* In flight — the row's one gold surface (ux.md Screen 6): the LED pulses, the word turns accent. */
+/* In flight — the row's one gold surface (ux.md Screen 6): the LED pulses over a gold edge. The
+   word stays a text token: gold words fail contrast (#15545). */
 .pending {
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
+  box-shadow: inset 0 -2px 0 var(--rialto-accent);
 }
 
 /* NF INCLUSIVE: 44 px targets on tablets and any coarse pointer (ux.md Screen 6; A8.3). */

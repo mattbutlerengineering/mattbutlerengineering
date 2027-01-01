@@ -7,7 +7,7 @@ import {
   useRetryDepositRefund,
   useSettleDepositRefund,
 } from "../../hooks/useDeposits.js";
-import { describeApiError, type ApiErrorDescription } from "../../lib/describe-api-error.js";
+import { describeBookingError, type ApiErrorDescription } from "../../lib/describe-api-error.js";
 import { currencyMinorUnits, currencySymbol, formatCurrencyFromCents } from "../../utils/format.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useIsAdmin } from "../../hooks/useIsAdmin.js";
@@ -67,7 +67,7 @@ export function StaffDepositSection({
       });
       setShowForm(false);
     } catch (err) {
-      setError(describeApiError(err).detail);
+      setError(describeBookingError(err).detail);
     }
   }, [amountInput, reservationId, createDeposit, fmt.currency, t]);
 
@@ -83,7 +83,7 @@ export function StaffDepositSection({
       const deposit = await retryRefund.mutateAsync({ reservationId });
       setHasFailedAgain(!!deposit?.refundOwedCents);
     } catch (err) {
-      setRetryError(describeApiError(err));
+      setRetryError(describeBookingError(err));
     }
   };
 
@@ -99,7 +99,7 @@ export function StaffDepositSection({
         variant: "success",
       });
     } catch (err) {
-      setSettleError(describeApiError(err));
+      setSettleError(describeBookingError(err));
       setSettledAtError(existingDeposit?.refundSettledCents ?? 0);
     }
   };
@@ -114,7 +114,7 @@ export function StaffDepositSection({
   }
 
   if (fetchError) {
-    const described = describeApiError(fetchError);
+    const described = describeBookingError(fetchError);
     if (described.category === "forbidden") {
       return null;
     }

@@ -77,7 +77,7 @@
 /* ── Breathing Animation ─────────────────────── */
 @media (prefers-reduced-motion: no-preference) {
   .pulse:not(.off) {
-    animation: rialto-led-breathe 3.4s ease-in-out infinite;
+    animation: rialto-led-breathe calc(var(--rialto-duration-ambient) / 2) ease-in-out infinite;
   }
 }
 

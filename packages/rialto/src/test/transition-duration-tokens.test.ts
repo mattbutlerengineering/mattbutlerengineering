@@ -17,18 +17,18 @@ import { fileURLToPath } from "node:url";
 
 const SRC_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-const DECLARATION_PATTERN = /(?<![\w-])(transition(?:-duration)?)\s*:\s*([^;}]+)/g;
+const DECLARATION_PATTERN = /(?<![\w-])((?:transition|animation)(?:-duration)?)\s*:\s*([^;}]+)/g;
 const LITERAL_TIME_PATTERN = /(?<![\w.-])\d*\.?\d+m?s(?![\w-])/;
 
 /**
  * Intentional exceptions: `<path relative to src>` -> reason. A file listed
- * here may carry literal times in transition declarations.
+ * here may carry literal times in transition or animation declarations.
  */
 const ALLOWLIST: Readonly<Record<string, string>> = {
   "styles/global.css":
     "prefers-reduced-motion rule forces 0.01ms on everything; it must be a literal to override every token",
-  "components/Button/Button.module.css":
-    "0.6s background-position shimmer sweep is a decorative effect longer than any duration token, not a feedback transition",
+  "tokens/transitions.css":
+    "prefers-reduced-motion view-transition rule forces 0s on pseudo-elements to override tokens",
 };
 
 function findCssFiles(dir: string): string[] {
@@ -44,8 +44,8 @@ function findOffenders(file: string): string[] {
     .filter((declaration) => LITERAL_TIME_PATTERN.test(declaration));
 }
 
-describe("rialto transition durations", () => {
-  it("no transition uses a literal time instead of var(--rialto-duration-*)", () => {
+describe("rialto transition and animation durations", () => {
+  it("no transition or animation uses a literal time instead of var(--rialto-duration-*)", () => {
     const offenders = findCssFiles(SRC_DIR).flatMap((file) => {
       const path = relative(SRC_DIR, file);
       if (path in ALLOWLIST) return [];

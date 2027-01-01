@@ -61,16 +61,15 @@
   transition: color var(--rialto-duration-fast) var(--rialto-ease-precision);
 }
 
-.sortable:hover {
-  color: var(--rialto-text-secondary);
-}
-
 .sortActive {
   color: var(--rialto-text-primary);
 }
 
-.sortActive:hover {
-  color: var(--rialto-text-secondary);
+@media (hover: hover) and (pointer: fine) {
+  .sortable:hover,
+  .sortActive:hover {
+    color: var(--rialto-text-secondary);
+  }
 }
 
 .sortButton {
@@ -113,8 +112,10 @@
   transition: background var(--rialto-duration-fast) var(--rialto-ease-precision);
 }
 
-.tr:hover {
-  background: var(--rialto-plum-muted);
+@media (hover: hover) and (pointer: fine) {
+  .tr:hover {
+    background: var(--rialto-plum-muted);
+  }
 }
 
 /* ── Striped rows ────────────────────────────── */
@@ -122,8 +123,10 @@
   background: var(--rialto-surface-recessed);
 }
 
-.striped .tr:nth-child(even):hover {
-  background: var(--rialto-plum-muted);
+@media (hover: hover) and (pointer: fine) {
+  .striped .tr:nth-child(even):hover {
+    background: var(--rialto-plum-muted);
+  }
 }
 
 /* ── Density ─────────────────────────────────── */

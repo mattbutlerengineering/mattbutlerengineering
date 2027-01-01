@@ -1537,13 +1537,19 @@
     "timeout": "Ça a pris trop de temps. Le service n'a pas répondu à temps; réessayez.",
     "serverError": "Le service de réservations a rencontré un problème. Réessayez dans un instant.",
     "rateLimited": "Trop de requêtes à la fois. Patientez quelques secondes, puis réessayez.",
-    "conflict": "Quelqu'un vous a devancé : cette table ou cette heure vient d'être prise. Choisissez-en une autre.",
-    "validationError": "Un élément du formulaire n'est pas valide. Vérifiez la taille du groupe, l'heure et la table.",
-    "badRequest": "Un élément du formulaire n'est pas valide. Vérifiez la taille du groupe, l'heure et la table.",
+    "conflict": "Quelqu'un d'autre a modifié ceci avant vous. Actualisez, puis réessayez.",
+    "validationError": "Une information saisie n'est pas valide. Vérifiez-la, puis réessayez.",
+    "badRequest": "Une information saisie n'est pas valide. Vérifiez-la, puis réessayez.",
     "unauthorized": "Votre session est terminée. Reconnectez-vous pour continuer à travailler.",
     "forbidden": "Cette action dépasse votre rôle. Demandez à un gestionnaire d'effectuer ce changement.",
-    "notFound": "Cette réservation n'existe plus; elle a peut-être été annulée ou déplacée. Actualisation de la grille.",
+    "notFound": "Cet élément n'existe plus; il a peut-être été retiré ou modifié. Actualisez pour voir la version à jour.",
     "unknown": "Une erreur s'est produite. Réessayez; si le problème persiste, prévenez votre gestionnaire."
+  },
+  "bookingApiError": {
+    "notFound": "Cette réservation n'existe plus; elle a peut-être été annulée ou déplacée. Actualisation de la grille.",
+    "conflict": "Quelqu'un vous a devancé : cette table ou cette heure vient d'être prise. Choisissez-en une autre.",
+    "validationError": "Un élément du formulaire n'est pas valide. Vérifiez la taille du groupe, l'heure et la table.",
+    "badRequest": "Un élément du formulaire n'est pas valide. Vérifiez la taille du groupe, l'heure et la table."
   },
   "kpi": {
     "unavailable": "{{label}}, non disponible"
@@ -1975,8 +1981,13 @@
       "seating": "Installation…",
       "notify": "Aviser",
       "notifying": "Envoi de l’avis…",
-      "cancel": "Annuler",
-      "cancelling": "Annulation…",
+      "remove": "Retirer",
+      "removing": "Retrait…",
+      "removeConfirm": {
+        "title": "Retirer {{name}} de la liste d’attente?",
+        "description": "Groupe de {{size}}. Il perdra sa place dans la file.",
+        "keep": "Garder sur la liste"
+      },
       "selectTable": "Veuillez sélectionner une table.",
       "alreadySeated": "{{name}} était déjà installé.",
       "notNotified": "Non avisé.",

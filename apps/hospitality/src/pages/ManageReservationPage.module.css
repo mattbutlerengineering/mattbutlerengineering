@@ -50,7 +50,6 @@
 .calendarLink:hover,
 .callLink:hover {
   border-color: var(--rialto-accent);
-  color: var(--rialto-accent);
 }
 
 /* The Special Requests card: token inset, the guest's line breaks kept */

@@ -4,7 +4,7 @@ import { Alert, Button, Dialog, Stack, Text } from "@mattbutlerengineering/rialt
 import { ApiClientError } from "@mbe/api-client";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { UNLESS_COVERED, useFocusAfter } from "../../hooks/useFocusAfter.js";
-import { describeApiError, type ApiErrorDescription } from "../../lib/describe-api-error.js";
+import { describeBookingError, type ApiErrorDescription } from "../../lib/describe-api-error.js";
 import styles from "./MarkNoShowDialog.module.css";
 
 interface MarkNoShowDialogProps {
@@ -63,7 +63,7 @@ export function MarkNoShowDialog({ guestName, onConfirm, onClose }: MarkNoShowDi
     } catch (err) {
       if (err instanceof ApiClientError && err.problemDetails.code === "party-was-seated") {
         setIsSeatedOnRecord(true);
-      } else setFailure(describeApiError(err));
+      } else setFailure(describeBookingError(err));
       if (confirmRef.current)
         focusAfter({ kind: "element", element: confirmRef.current }, UNLESS_COVERED);
     } finally {

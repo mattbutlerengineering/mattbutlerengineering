@@ -96,9 +96,6 @@
     "color-no-hex": {
       "count": 1
     },
-    "declaration-property-value-disallowed-list": {
-      "count": 1
-    },
     "function-disallowed-list": {
       "count": 16
     }
@@ -412,11 +409,6 @@
   "packages/rialto/src/components/Popover/Popover.module.css": {
     "declaration-property-value-allowed-list": {
       "count": 1
-    }
-  },
-  "packages/rialto/src/components/Progress/Progress.module.css": {
-    "function-disallowed-list": {
-      "count": 3
     }
   },
   "packages/rialto/src/components/Select/Select.module.css": {

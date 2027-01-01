@@ -10,15 +10,24 @@
   position: relative;
 }
 
-.card:hover {
-  box-shadow: var(--rialto-shadow-luminous);
-  transform: translateY(-3px);
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    box-shadow: var(--rialto-shadow-luminous);
+    transform: translateY(-3px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .card:hover {
     transform: none;
   }
+}
+
+/* A transform makes the card the containing block of a fixed overlay, which would squeeze an open
+   dialog into the card. No transition either: the lift has to be gone before the dialog paints. */
+.card:has([data-rialto-dialog-overlay]) {
+  transform: none;
+  transition: none;
 }
 
 /* ── Identity edge ───────────────────────────────
@@ -104,9 +113,11 @@
   transition: opacity var(--rialto-duration-slow) var(--rialto-ease-precision);
 }
 
-.card[data-tilt]:hover::after,
-.flat[data-tilt]:hover::after {
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .card[data-tilt]:hover::after,
+  .flat[data-tilt]:hover::after {
+    opacity: 1;
+  }
 }
 
 /* ── Signature palette ──
