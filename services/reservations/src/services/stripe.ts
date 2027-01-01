@@ -154,7 +154,7 @@ export type DepositRefundLeg = "refundPartial" | "closureRefund";
  * Per-request Stripe timeout. The SDK default is 80s, longer than the 60s job
  * lease, so a slow call could let a second worker claim the same job (#15644).
  */
-export const STRIPE_CLIENT_TIMEOUT_MS = 30_000;
+const STRIPE_CLIENT_TIMEOUT_MS = 30_000;
 
 export class StripeService {
   private readonly apiKey: string;
