@@ -20,6 +20,7 @@ import { toTable } from "./serializers.js";
 import { materialiseSectionBlocks, type AvailabilityActor } from "./section-closure-materialise.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { upcomingReservationWhere } from "./upcoming-reservation.js";
+import { recordReservationEvent, toEventState } from "./reservation-events.js";
 
 /** Prisma reports a deadlock as P2034, but one in a raw query only by its Postgres code. */
 function isDeadlock(err: unknown): boolean {
@@ -141,6 +142,11 @@ async function moveUpcomingBookingsToTargetPlan(
       select: {
         id: true,
         tableId: true,
+        status: true,
+        date: true,
+        startTime: true,
+        endTime: true,
+        partySize: true,
         combinationId: true,
         combination: { select: { members: { select: { tableId: true } } } },
       },
@@ -205,6 +211,10 @@ async function moveUpcomingBookingsToTargetPlan(
 
   const plainResUpdates = new Map<string, string[]>();
   const comboResUpdates: Array<{ id: string; tableId: string; combinationId: string }> = [];
+  const movedEvents: Array<{
+    res: (typeof upcomingReservations)[number];
+    newTableId: string;
+  }> = [];
 
   for (const res of upcomingReservations) {
     const mappedTableId = resolveTable(res.tableId);
@@ -227,12 +237,14 @@ async function moveUpcomingBookingsToTargetPlan(
             tableId: mappedTableId,
             combinationId: mappedComboId,
           });
+          movedEvents.push({ res, newTableId: mappedTableId });
         }
       }
     } else if (mappedTableId && mappedTableId !== res.tableId) {
       const list = plainResUpdates.get(mappedTableId) ?? [];
       list.push(res.id);
       plainResUpdates.set(mappedTableId, list);
+      movedEvents.push({ res, newTableId: mappedTableId });
     }
   }
 
@@ -256,6 +268,16 @@ async function moveUpcomingBookingsToTargetPlan(
     await tx.reservationHold.updateMany({
       where: { id: { in: ids }, venueId },
       data: { tableId: newTableId },
+    });
+  }
+  for (const { res, newTableId } of movedEvents) {
+    await recordReservationEvent(tx, {
+      reservationId: res.id,
+      venueId,
+      kind: "moved",
+      actor: { type: "system", id: "floor-plan-activation" },
+      from: toEventState(res),
+      to: toEventState({ ...res, tableId: newTableId }),
     });
   }
 }

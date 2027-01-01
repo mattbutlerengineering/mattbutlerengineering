@@ -617,6 +617,11 @@ describe("floorPlanService", () => {
       reservations?: Array<{
         id: string;
         tableId: string;
+        status?: string;
+        date?: Date;
+        startTime?: Date;
+        endTime?: Date;
+        partySize?: number;
         combinationId: string | null;
         combination?: { members: Array<{ tableId: string }> } | null;
       }>;
@@ -634,9 +639,21 @@ describe("floorPlanService", () => {
           update: vi.fn().mockResolvedValue(activated),
         },
         reservation: {
-          findMany: vi.fn().mockResolvedValue(reservations),
+          findMany: vi.fn().mockResolvedValue(
+            reservations.map((r) => ({
+              status: "CONFIRMED",
+              date: new Date("2026-05-02T00:00:00Z"),
+              startTime: new Date("2026-05-02T19:00:00Z"),
+              endTime: new Date("2026-05-02T20:30:00Z"),
+              partySize: 2,
+              ...r,
+            }))
+          ),
           updateMany: vi.fn().mockResolvedValue({ count: reservations.length }),
           update: vi.fn().mockResolvedValue({ id: "res-combo" }),
+        },
+        reservationEvent: {
+          create: vi.fn().mockResolvedValue({ id: "ev-1" }),
         },
         reservationHold: {
           findMany: vi.fn().mockResolvedValue(holds),
@@ -720,6 +737,7 @@ describe("floorPlanService", () => {
         where: { id: { in: ["hold-1"] }, venueId: "venue-1" },
         data: { tableId: "t-new-2" },
       });
+      expect(tx.reservationEvent.create).toHaveBeenCalledTimes(2);
     });
 
     it("refuses activation when an upcoming booking or hold has no matching tableNumber in the target plan (#15646)", async () => {
