@@ -242,7 +242,7 @@ interface PinInputSpecProps {
  * carries no state store — needs the typed digits held here or the cells never fill.
  */
 function PinInputAdapter({ props, emit }: AdapterArgs<PinInputSpecProps>) {
-  const [value, setValue] = useState<string>(props.value ?? "");
+  const [value, setValue] = useHeldPreset<string>(props.value, "");
   return (
     <PinInput
       {...props}
@@ -273,7 +273,7 @@ interface NumberInputSpecProps {
 
 /** NumberInput is fully controlled, so the spec's value is held here as it steps. */
 function NumberInputAdapter({ props, emit }: AdapterArgs<NumberInputSpecProps>) {
-  const [value, setValue] = useState<number>(props.value ?? props.min ?? 0);
+  const [value, setValue] = useHeldPreset<number>(props.value, props.min ?? 0);
   return (
     <NumberInput
       {...props}
@@ -351,8 +351,8 @@ type ImageUploadSpecProps = Omit<
 
 /** ImageUpload previews only from `value`; hold a local preview URL and validation error here. */
 function ImageUploadAdapter({ props, emit }: AdapterArgs<ImageUploadSpecProps>) {
-  const [preview, setPreview] = useState<string | undefined>(props.value);
-  const [error, setError] = useState<string | undefined>(props.error);
+  const [preview, setPreview] = useHeldPreset<string | undefined>(props.value, undefined);
+  const [error, setError] = useHeldPreset<string | undefined>(props.error, undefined);
   useEffect(
     () => () => {
       if (preview?.startsWith("blob:")) URL.revokeObjectURL(preview);
@@ -376,7 +376,7 @@ function ImageUploadAdapter({ props, emit }: AdapterArgs<ImageUploadSpecProps>) 
 
 /** SegmentedControl is fully controlled, so the selected id is held here. */
 function SegmentedControlAdapter({ props, emit }: AdapterArgs<SegmentedControlSpecProps>) {
-  const [value, setValue] = useState<string>(props.value ?? props.segments[0]?.id ?? "");
+  const [value, setValue] = useHeldPreset<string>(props.value, props.segments[0]?.id ?? "");
   return (
     <SegmentedControl
       segments={props.segments}
@@ -399,7 +399,7 @@ interface PaginationSpecProps {
 
 /** Pagination is fully controlled, so the current page is held here. */
 function PaginationAdapter({ props, emit }: AdapterArgs<PaginationSpecProps>) {
-  const [page, setPage] = useState<number>(props.page);
+  const [page, setPage] = useHeldPreset<number>(props.page, props.page);
   return (
     <Pagination
       {...props}
@@ -426,6 +426,16 @@ function usePreset<T>(preset: T | undefined): [T | undefined, (next: T) => void]
       if (held.value !== undefined) setHeld({ preset: held.preset, value: next });
     },
   ];
+}
+
+/**
+ * `usePreset` for a component that is always controlled: it shows `fallback` until
+ * the spec or the user gives it a value.
+ */
+function useHeldPreset<T>(preset: T | undefined, fallback: T): [T, (next: T) => void] {
+  const [held, setHeld] = useState({ preset, value: preset ?? fallback });
+  if (preset !== undefined && !Object.is(held.preset, preset)) setHeld({ preset, value: preset });
+  return [held.value, (next) => setHeld({ preset: held.preset, value: next })];
 }
 
 function SelectAdapter({ props, emit }: AdapterArgs<ComponentProps<typeof Select>>) {
