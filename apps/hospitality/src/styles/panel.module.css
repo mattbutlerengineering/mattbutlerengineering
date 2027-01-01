@@ -15,3 +15,9 @@
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface-elevated);
 }
+
+/* A row that is itself the link, so it keeps the edge of a control (ADR-096). */
+.linkRow {
+  composes: row;
+  border-color: var(--rialto-border);
+}

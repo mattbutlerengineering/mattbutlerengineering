@@ -1,6 +1,6 @@
 /* ── Aluminum Matte ──────────────────────────────
    Subtle linear gradient with warm gray base.
-   The default interactive surface — buttons, toolbars.
+   The default surface of a container: a sidebar, a stat.
    ──────────────────────────────────────────────── */
 .aluminum {
   background: linear-gradient(
@@ -9,6 +9,13 @@
     var(--rialto-surface) 100%
   );
   border: 1px solid var(--rialto-border-subtle);
+}
+
+/* The same metal on a control, with the edge that shows where to press (ADR-096). A component cannot
+   set this itself: the order in which a bundle loads its sheet and this one is not fixed. */
+.aluminumControl {
+  composes: aluminum;
+  border-color: var(--rialto-border);
 }
 
 /* ── Aluminum Polished ───────────────────────────

@@ -58,14 +58,22 @@ function classesOf(css) {
   return classes;
 }
 
-/** Whether the class ends up with the subtle outline: its own border wins over a composed one. */
+/**
+ * Whether the class ends up with the subtle outline. Its own border wins over one composed in the
+ * same sheet only: the order in which a bundle loads two sheets is not fixed, so a class cannot
+ * override what it composes from another.
+ */
 function isSubtle(file, name, read) {
   const entry = classesOf(read(file)).get(name);
   if (!entry) return false;
-  if (entry.subtle !== undefined) return entry.subtle;
-  return entry.composes.some((other) =>
-    isSubtle(other.from ? join(dirname(file), other.from) : file, other.name, read)
+  const [near, far] = [false, true].map((isFar) =>
+    entry.composes
+      .filter(({ from }) => Boolean(from) === isFar)
+      .some((other) =>
+        isSubtle(other.from ? join(dirname(file), other.from) : file, other.name, read)
+      )
   );
+  return far || (entry.subtle ?? near);
 }
 
 function operableWithSubtleEdge(file, read) {
@@ -84,18 +92,20 @@ describe("the subtle line (ADR-096)", () => {
     [".a { border: 1px solid var(--rialto-border); cursor: pointer; }", []],
     [".a { border: 1px solid var(--rialto-border-subtle); }", []],
     ['.a { composes: row from "./panel.css"; } .a:hover { color: red; }', ["a"]],
+    ['.a { composes: linkRow from "./panel.css"; cursor: pointer; }', []],
     [
       '.a { composes: row from "./panel.css"; cursor: pointer; } @media (forced-colors: active) { .a { border: 1px solid CanvasText; } }',
       ["a"],
     ],
     [
       '.a { composes: row from "./panel.css"; border-color: var(--rialto-border); cursor: pointer; }',
-      [],
+      ["a"],
     ],
   ])("in %s is flagged on %j", (css, expected) => {
     const sheets = {
       "a.css": css,
-      "panel.css": ".row { border: 1px solid var(--rialto-border-subtle); }",
+      "panel.css":
+        ".row { border: 1px solid var(--rialto-border-subtle); } .linkRow { composes: row; border-color: var(--rialto-border); }",
     };
     expect(operableWithSubtleEdge("a.css", (file) => sheets[file])).toEqual(expected);
   });

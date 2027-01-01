@@ -14,7 +14,7 @@
 
 /* ── Trigger ─────────────────────────────────── */
 .trigger {
-  composes: aluminum from "../../styles/surfaces.module.css";
+  composes: aluminumControl from "../../styles/surfaces.module.css";
   composes: focusRing from "../../styles/surfaces.module.css";
 
   display: flex;
@@ -23,7 +23,6 @@
   gap: var(--rialto-space-sm);
   min-width: 200px;
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
-  border-color: var(--rialto-border);
   border-radius: var(--rialto-radius-default);
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-sm);

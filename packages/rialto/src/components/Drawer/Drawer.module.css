@@ -202,7 +202,7 @@
 
 /* ── Close button ────────────────────────────── */
 .close {
-  composes: aluminum from "../../styles/surfaces.module.css";
+  composes: aluminumControl from "../../styles/surfaces.module.css";
   composes: focusRing from "../../styles/surfaces.module.css";
 
   width: 28px;

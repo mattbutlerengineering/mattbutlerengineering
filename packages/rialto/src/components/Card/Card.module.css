@@ -18,8 +18,10 @@
   }
 }
 
-/* A card that is clicked is a control, so it keeps the edge of one (ADR-096). */
-.interactive {
+/* A card that is clicked is a control, so it keeps the edge of one (ADR-096). Two classes, to win over
+   the composed surface and over `.flat` whatever loads last. */
+.card.interactive,
+.flat.interactive {
   border-color: var(--rialto-border);
 }
 
