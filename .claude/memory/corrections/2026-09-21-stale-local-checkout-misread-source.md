@@ -15,3 +15,7 @@ This is a recurrence, not a new discovery — the class is already recorded — 
 The failure is not merely "read an old file". It is that the old file was internally coherent and plausible, so the wrong conclusion drawn from it was confident: I nearly reported that the nightly audit was executing an acmm build from outside the repository. A stale read does not look like an error, it looks like an answer.
 
 The cheap guard is the one-line distance check before any reasoning about current behaviour, and `git show origin/main:<path>` as the default read verb whenever the question is "what does CI run today".
+
+## Verification 2027-01-01 (monthly review, #15662)
+
+Kept active past 90 days: the trap came back in another form on 2027-01-01, when a shallow worktree clone hid real history (#15641). `.claude/rules/gotchas.md` also links here.

@@ -168,7 +168,7 @@ describe("listCorpusFiles", () => {
 
   it("does include the real correction and reflection entries", () => {
     const files = listCorpusFiles();
-    expect(files).toContain(".claude/memory/corrections/2026-04-25-zsh-status-reserved.md");
+    expect(files).toContain(".claude/memory/archive/corrections/2026-04-25-zsh-status-reserved.md");
     expect(files).toContain("docs/reflections/2026-04-25-trust-live-audit-output.md");
   });
 });
