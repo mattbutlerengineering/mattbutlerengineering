@@ -23,7 +23,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .reveal {
-    animation: reveal-in 240ms ease-out;
+    animation: reveal-in var(--rialto-duration-slow) var(--rialto-ease-smooth);
   }
 }
 

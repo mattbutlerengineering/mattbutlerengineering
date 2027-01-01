@@ -28,11 +28,13 @@
     0 2px 6px rgb(26 25 24 / 0.06);
 }
 
-.secondary:hover {
-  box-shadow:
-    0 2px 4px rgb(26 25 24 / 0.08),
-    0 4px 12px rgb(26 25 24 / 0.08),
-    0 0 0 0.5px var(--rialto-accent-glow);
+@media (hover: hover) and (pointer: fine) {
+  .secondary:hover {
+    box-shadow:
+      0 2px 4px rgb(26 25 24 / 0.08),
+      0 4px 12px rgb(26 25 24 / 0.08),
+      0 0 0 0.5px var(--rialto-accent-glow);
+  }
 }
 
 /* ── Primary (gold accent fill) ──────────────── */
@@ -64,18 +66,20 @@
   );
   background-size: 250% 100%;
   background-position: 200% center;
-  transition: background-position 0.6s var(--rialto-ease-smooth);
+  transition: background-position var(--rialto-duration-scene) var(--rialto-ease-smooth);
 }
 
-.primary:hover::after {
-  background-position: -50% center;
-}
+@media (hover: hover) and (pointer: fine) {
+  .primary:hover::after {
+    background-position: -50% center;
+  }
 
-.primary:hover {
-  box-shadow:
-    0 2px 4px rgb(26 25 24 / 0.12),
-    0 4px 12px rgb(196 146 42 / 0.25),
-    0 0 20px rgb(196 146 42 / 0.18);
+  .primary:hover {
+    box-shadow:
+      0 2px 4px rgb(26 25 24 / 0.12),
+      0 4px 12px rgb(196 146 42 / 0.25),
+      0 0 20px rgb(196 146 42 / 0.18);
+  }
 }
 
 /* ── Ghost (transparent) ─────────────────────── */
@@ -85,10 +89,12 @@
   color: var(--rialto-text-secondary);
 }
 
-.ghost:hover {
-  background: var(--rialto-button-ghost-bg-hover);
-  color: var(--rialto-text-primary);
-  border-color: var(--rialto-border);
+@media (hover: hover) and (pointer: fine) {
+  .ghost:hover {
+    background: var(--rialto-button-ghost-bg-hover);
+    color: var(--rialto-text-primary);
+    border-color: var(--rialto-border);
+  }
 }
 
 /* ── Pressed state (all variants) ────────────── */
@@ -148,7 +154,7 @@
 }
 
 .spinner {
-  animation: spin 1s linear infinite;
+  animation: spin var(--rialto-duration-cinematic) linear infinite;
   margin-inline-end: var(--rialto-space-xs);
 }
 
@@ -203,13 +209,15 @@
 
 /* The plum tint is translucent: layer it over the opaque sheet so plum text
    never sits on a band (velvet) showing through. */
-.secondary:hover {
-  background:
-    linear-gradient(
-      var(--rialto-button-secondary-bg-hover),
-      var(--rialto-button-secondary-bg-hover)
-    ),
-    var(--rialto-button-secondary-bg);
+@media (hover: hover) and (pointer: fine) {
+  .secondary:hover {
+    background:
+      linear-gradient(
+        var(--rialto-button-secondary-bg-hover),
+        var(--rialto-button-secondary-bg-hover)
+      ),
+      var(--rialto-button-secondary-bg);
+  }
 }
 
 .secondary:active {

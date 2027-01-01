@@ -151,7 +151,8 @@
     transparent 75%
   );
   background-size: 250% 100%;
-  animation: rialtoShimmer 3s var(--rialto-ease-smooth) infinite;
+  animation: rialtoShimmer calc(var(--rialto-duration-cinematic) * 2.5) var(--rialto-ease-smooth)
+    infinite;
 }
 
 :global([data-theme="dark"]) .shimmer::before {

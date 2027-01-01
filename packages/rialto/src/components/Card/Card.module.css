@@ -10,9 +10,11 @@
   position: relative;
 }
 
-.card:hover {
-  box-shadow: var(--rialto-shadow-luminous);
-  transform: translateY(-3px);
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    box-shadow: var(--rialto-shadow-luminous);
+    transform: translateY(-3px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -111,9 +113,11 @@
   transition: opacity var(--rialto-duration-slow) var(--rialto-ease-precision);
 }
 
-.card[data-tilt]:hover::after,
-.flat[data-tilt]:hover::after {
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .card[data-tilt]:hover::after,
+  .flat[data-tilt]:hover::after {
+    opacity: 1;
+  }
 }
 
 /* ── Signature palette ──

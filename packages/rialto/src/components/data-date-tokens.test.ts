@@ -14,7 +14,7 @@ const css = (name: string): string =>
 
 const body = (source: string, selector: string): string => {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const m = new RegExp(`(?:^|\\})\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(source);
+  const m = new RegExp(`(?:^|[{}])\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(source);
   if (!m) throw new Error(`Rule not found: ${selector}`);
   return m[1] as string;
 };

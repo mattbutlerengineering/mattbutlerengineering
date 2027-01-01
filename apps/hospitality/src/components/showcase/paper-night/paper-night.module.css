@@ -206,7 +206,7 @@
 }
 
 .drop {
-  animation: drop 0.55s linear infinite;
+  animation: drop var(--rialto-duration-scene) linear infinite;
 }
 @keyframes drop {
   from {
@@ -229,7 +229,7 @@
 }
 
 .sway {
-  animation: sway 6s ease-in-out infinite alternate;
+  animation: sway calc(var(--rialto-duration-ambient) * 0.75) ease-in-out infinite alternate;
 }
 @keyframes sway {
   from {
@@ -241,7 +241,7 @@
 }
 
 .bob {
-  animation: bob 7s ease-in-out infinite alternate;
+  animation: bob calc(var(--rialto-duration-ambient) * 0.875) ease-in-out infinite alternate;
 }
 @keyframes bob {
   from {
@@ -255,7 +255,7 @@
 .flap {
   transform-box: fill-box !important;
   transform-origin: center;
-  animation: flap 0.7s ease-in-out infinite;
+  animation: flap var(--rialto-duration-scene) ease-in-out infinite;
 }
 @keyframes flap {
   0%,
@@ -268,7 +268,7 @@
 }
 
 .fly {
-  animation: fly 26s linear infinite;
+  animation: fly calc(var(--rialto-duration-ambient) * 3.25) linear infinite;
 }
 @keyframes fly {
   from {
@@ -280,7 +280,7 @@
 }
 
 .flick {
-  animation: flick 2.4s steps(1, end) infinite;
+  animation: flick calc(var(--rialto-duration-cinematic) * 2) steps(1, end) infinite;
 }
 @keyframes flick {
   0% {
@@ -319,7 +319,7 @@
   height: 200%;
   pointer-events: none;
   mix-blend-mode: soft-light;
-  animation: sweep 16s ease-in-out infinite alternate;
+  animation: sweep calc(var(--rialto-duration-ambient) * 2) ease-in-out infinite alternate;
 }
 @keyframes sweep {
   from {

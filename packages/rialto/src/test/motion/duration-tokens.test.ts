@@ -11,9 +11,9 @@
  * it just cannot be reached.
  *
  * The rule is deliberately value-preserving: a literal is only a violation when
- * it equals a duration token's own value. `0.3s`, `1.5s`, and the ambient
- * `animation` loops match no token, so they stay literals — tokenizing them
- * would require inventing a token, which would change default-vibe output.
+ * it equals a duration token's own value. `0.3s` and `1.5s` match no token, so
+ * this guard leaves them alone. `transition-duration-tokens.test.ts` is the
+ * stricter rule: no literal time at all outside its allowlist.
  *
  * Scope: the ten HUD components the game vibe drives. The rest of the package
  * still carries literals; widening this list is how they get tokenized, and
@@ -77,11 +77,7 @@ describe("HUD duration tokens", () => {
   );
 
   it("leaves literals that match no token alone", () => {
-    // `animation` shorthands are ambient loops, not interaction feedback: their
-    // durations match no token, so the guard must not demand one be invented.
-    const progress = readFileSync(join(COMPONENTS_DIR, "Progress", "Progress.module.css"), "utf-8");
-
-    expect(progress).toContain("1.5s");
-    expect(findTokenizableLiterals(progress)).toEqual([]);
+    // No duration token holds 1.5s, so this guard must not demand one be invented.
+    expect(findTokenizableLiterals("a { animation: shimmer 1.5s linear infinite; }")).toEqual([]);
   });
 });

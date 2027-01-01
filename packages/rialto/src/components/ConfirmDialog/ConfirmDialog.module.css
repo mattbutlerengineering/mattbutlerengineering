@@ -46,7 +46,7 @@
 }
 
 .spinner {
-  animation: spin 1s linear infinite;
+  animation: spin var(--rialto-duration-cinematic) linear infinite;
   margin-inline-end: var(--rialto-space-xs);
 }
 
