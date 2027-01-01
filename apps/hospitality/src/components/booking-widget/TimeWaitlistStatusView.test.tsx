@@ -1,12 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import type * as RialtoModule from "@mattbutlerengineering/rialto";
 import { useState } from "react";
 import { describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TimeWaitlistStatusView } from "./TimeWaitlistStatusView.js";
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
-  Button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
+vi.mock("@mattbutlerengineering/rialto", async () => ({
+  Button: (await vi.importActual<typeof RialtoModule>("@mattbutlerengineering/rialto")).Button,
   Alert: ({ children, title }: any) => (
     <div data-testid="alert">
       {title}

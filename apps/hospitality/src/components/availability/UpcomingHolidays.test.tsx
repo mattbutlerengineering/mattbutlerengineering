@@ -153,6 +153,11 @@ const THANKSGIVING = "Thanksgiving, Thu, Nov 26";
 const CHRISTMAS_EVE = "Christmas Eve, Thu, Dec 24";
 const CHRISTMAS_DAY = "Christmas Day, Fri, Dec 25";
 
+/** A loading Button is aria-disabled, so it keeps focus; the rest are natively disabled. */
+function expectInert(button: HTMLElement) {
+  expect(button.matches(":disabled, [aria-disabled=true]")).toBe(true);
+}
+
 describe("UpcomingHolidays", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -327,10 +332,10 @@ describe("UpcomingHolidays", () => {
       const { props } = setup();
       closeUsual(3);
       for (const name of [THANKSGIVING, CHRISTMAS_DAY, "New Year’s Day, Fri, Jan 1"]) {
-        for (const b of within(choices(name)).getAllByRole("button")) expect(b).toBeDisabled();
+        for (const b of within(choices(name)).getAllByRole("button")) expectInert(b);
       }
-      expect(within(choices(CHRISTMAS_EVE)).getByRole("button", { name: "Closed" })).toBeDisabled();
-      expect(within(panel()).getByRole("button", { name: "Close these 3" })).toBeDisabled();
+      expectInert(within(choices(CHRISTMAS_EVE)).getByRole("button", { name: "Closed" }));
+      expectInert(within(panel()).getByRole("button", { name: "Close these 3" }));
 
       act(() => vi.mocked(props.onClose).mock.calls[0]![2].onSettled());
       expect(within(choices(THANKSGIVING)).getByRole("button", { name: "Closed" })).toBeEnabled();
@@ -519,11 +524,11 @@ describe("UpcomingHolidays", () => {
       press(THANKSGIVING, "Closed");
       // Group disabled, every choice: none can be pressed again.
       for (const b of within(choices(THANKSGIVING)).getAllByRole("button")) {
-        expect(b).toBeDisabled();
+        expectInert(b);
       }
       // Another holiday's press is blocked, not dropped or sent to the first request.
       const other = within(choices(CHRISTMAS_EVE)).getByRole("button", { name: "Closed" });
-      expect(other).toBeDisabled();
+      expectInert(other);
       fireEvent.click(other);
       expect(props.onClose).toHaveBeenCalledTimes(1);
 

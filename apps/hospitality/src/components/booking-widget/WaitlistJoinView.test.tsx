@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import type * as RialtoModule from "@mattbutlerengineering/rialto";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   render as renderBare,
@@ -16,12 +17,8 @@ import { WaitlistJoinView } from "./WaitlistJoinView.js";
 import enUS from "../../i18n/catalogs/en-US.json";
 import { localeRuntime } from "../../i18n/runtime.js";
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
-  Button: ({ children, disabled, ...props }: any) => (
-    <button disabled={disabled} {...props}>
-      {children}
-    </button>
-  ),
+vi.mock("@mattbutlerengineering/rialto", async () => ({
+  Button: (await vi.importActual<typeof RialtoModule>("@mattbutlerengineering/rialto")).Button,
   Input: ({
     label,
     value,
@@ -207,8 +204,7 @@ describe("WaitlistJoinView", () => {
 
   it("Join Waitlist button is reachable (enabled) on an empty form", () => {
     render(<WaitlistJoinView {...DEFAULT_PROPS} />);
-    const btn = screen.getByText(/Join Waitlist/i) as HTMLButtonElement;
-    expect(btn.disabled).toBe(false);
+    expect(screen.getByRole("button", { name: /Join Waitlist/i })).toBeEnabled();
   });
 
   it("marks name and phone as required", () => {
