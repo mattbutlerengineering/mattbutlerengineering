@@ -118,7 +118,8 @@ export interface PlaygroundSession {
   interruptedPrompt: string | null;
 
   // Session verbs — own transition choreography lives here, not in the caller.
-  submit: (prompt: string) => void;
+  /** `fresh` starts a new UI even in refine mode, as a picked template does. */
+  submit: (prompt: string, options?: { fresh?: boolean }) => void;
   refine: () => void;
   /** Regenerate only the subtree at `key`, splice it into the displayed spec, and save the result. */
   refineNode: (key: string, instruction: string) => void;
@@ -398,7 +399,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
   );
 
   const submit = useCallback(
-    (prompt: string) => {
+    (prompt: string, { fresh = false }: { fresh?: boolean } = {}) => {
       // send() ignores a request while one is in flight; abort the old one first
       // so it never completes under this prompt.
       if (isStreaming) stop();
@@ -413,7 +414,8 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
       const liveFailed = activeId === null && !pinnedSpec && Boolean(validationError ?? error);
       const base =
         (liveFailed ? refineSpecRef.current : null) ?? displaySpec ?? refineSpecRef.current;
-      if (mode === "refine" && base) {
+      if (fresh) exitRefinement();
+      if (!fresh && mode === "refine" && base) {
         refineSpecRef.current = base;
         const refinementPrompt = createRefinementPrompt(base, prompt);
         promptRef.current = prompt;
@@ -439,6 +441,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
       send,
       stop,
       clearNodeRefine,
+      exitRefinement,
     ]
   );
 
