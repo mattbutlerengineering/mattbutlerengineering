@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { useTimelineData } from "./useTimelineData.js";
 import { ApiClientError } from "@mbe/api-client";
-import type { Reservation, Table } from "@mbe/types";
+import { EVENT_HOLD_RELEASE_REASONS, type Reservation, type Table } from "@mbe/types";
 
 /* ── Mocks ──────────────────────────────────────────── */
 
@@ -660,6 +660,29 @@ describe("useTimelineData", () => {
       });
       expect(mockTablesList).not.toHaveBeenCalled();
     });
+  });
+
+  describe("released Big Table holds (#15682)", () => {
+    it.each(EVENT_HOLD_RELEASE_REASONS)(
+      "leaves tables let go with %s out of the returned list",
+      async (cancellationReason) => {
+        mockReservationsList.mockResolvedValue({
+          data: [
+            makeReservation({ id: "kept", status: "CANCELLED", cancellationReason: "guest asked" }),
+            makeReservation({ id: "hold", status: "CANCELLED", cancellationReason }),
+          ],
+        });
+        mockTablesList.mockResolvedValue({ data: [] });
+
+        const { result } = renderHook(
+          () => useTimelineData({ venueId: "venue-1", date: todayStr }),
+          { wrapper: createWrapper() }
+        );
+
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+        expect(result.current.reservations.map((r) => r.id)).toEqual(["kept"]);
+      }
+    );
   });
 
   describe("stats computation", () => {
