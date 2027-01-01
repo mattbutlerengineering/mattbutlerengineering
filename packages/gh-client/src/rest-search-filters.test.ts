@@ -41,7 +41,7 @@ describe("parseSearchFilters", () => {
 });
 
 describe("listIssuesByFilters", () => {
-  it("terminates against a continuously-updated list instead of looping forever (#15689)", () => {
+  it("terminates against a continuously-updated list instead of looping forever (#15690)", () => {
     // Every page returns a full 100 items none of which match the filter, and
     // each page's `updated_at` is later than the one before — exactly what a
     // repo under constant automation activity looks like mid-scan. Neither the

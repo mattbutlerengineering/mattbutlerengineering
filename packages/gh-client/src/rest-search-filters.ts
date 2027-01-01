@@ -120,7 +120,7 @@ const MAX_REQUESTS = 200;
  * read again until it reaches what the first request already saw — or until
  * `MAX_REQUESTS` is spent, because on a repo under constant automation
  * activity the top never stops moving and that convergence can never be
- * reached (#15689 — this looped forever, never returning, on every run).
+ * reached (#15690 — this looped forever, never returning, on every run).
  */
 function paginate(
   ctx: RestContext,
