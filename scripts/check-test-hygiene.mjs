@@ -12,6 +12,10 @@
  *     code and starting no process.
  *   - retries: `retries` / `retry` in each `playwright.config.*` and
  *     `vitest*.config.*` is literally `0` (or absent).
+ *   - grandfather-colocation (AGENTS.md § Testing & Validation): no test file
+ *     under `packages/agent-core/src/` or `tools/cli/src/` sits outside a
+ *     `__tests__/` directory — those two packages are documented as fully
+ *     `__tests__/`-based, never mixed with colocated tests.
  *
  * Existing hits live in `scripts/test-hygiene-allowlist.json` as
  * rule -> file -> count. A count above the recorded one fails; a recorded count
@@ -34,6 +38,14 @@ const CONFIG_FILE = /^(?:playwright|vitest)(?:\.[\w-]+)?\.config\.(?:ts|mts|mjs|
 const MODIFIER = /\.(only|skip|todo)\(/g;
 const ISSUE_REF = /#\d+/;
 const RETRIES = /\bretr(?:y|ies)\s*:\s*([^,\n}]+)/g;
+const GRANDFATHERED_PACKAGE_DIRS = ["packages/agent-core/src/", "tools/cli/src/"];
+
+/** True for a test file under a grandfathered package that sits outside `__tests__/`. */
+function isUngrandfatheredColocation(file) {
+  return (
+    GRANDFATHERED_PACKAGE_DIRS.some((dir) => file.startsWith(dir)) && !file.includes("__tests__/")
+  );
+}
 
 /** True when `prefix` ends inside an open string literal (odd quote count). */
 function insideString(prefix) {
@@ -87,6 +99,14 @@ export function scanTestFile(file, text) {
       rule: "prose-only",
       file,
       message: "only reads markdown and runs no code (.claude/rules/test-decisions.md)",
+    });
+  }
+  if (isUngrandfatheredColocation(file)) {
+    findings.push({
+      rule: "grandfather-colocation",
+      file,
+      message:
+        "colocated test in a fully __tests__/-based package (AGENTS.md § Testing & Validation) — move it under __tests__/",
     });
   }
   return findings;

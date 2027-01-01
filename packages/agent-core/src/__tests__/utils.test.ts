@@ -6,7 +6,7 @@ vi.mock("node:fs/promises", () => ({
 }));
 
 import { writeFile, mkdir } from "node:fs/promises";
-import { sanitizeForCommitMessage, storeVerificationLog } from "./utils.js";
+import { sanitizeForCommitMessage, storeVerificationLog } from "../utils.js";
 
 describe("sanitizeForCommitMessage", () => {
   it("replaces newlines with spaces", () => {
