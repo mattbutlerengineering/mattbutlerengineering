@@ -182,15 +182,18 @@ function reminderOps(
   });
 }
 
-/** The booking-confirmation email followed by its reminders, one background chain. */
+/**
+ * The booking-confirmation email followed by its reminders, one background chain. Each is `log`:
+ * a send that fails must not leave the booking without reminders (#15696).
+ */
 function confirmationChain(
   reservation: Reservation,
   manageToken: string,
   now: Date
 ): PlannedEffect[] {
   return [
-    background(message({ kind: "booking-confirmation", reservation, manageToken }), "propagate"),
-    ...reminderOps(reservation, now, "schedule").map((op) => background(job(op), "propagate")),
+    background(message({ kind: "booking-confirmation", reservation, manageToken }), "log"),
+    ...reminderOps(reservation, now, "schedule").map((op) => background(job(op), "log")),
   ];
 }
 
