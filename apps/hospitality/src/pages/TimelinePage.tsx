@@ -49,6 +49,8 @@ import { LiveStatus } from "../components/LiveStatus.js";
 import { OfflineBanner } from "../components/OfflineBanner.js";
 import { PageBody } from "../components/PageBody";
 import { PageHeader } from "../components/PageHeader";
+import { useKeepAwake } from "../hooks/useKeepAwake.js";
+import { KeepAwake } from "../components/KeepAwake.js";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useSSEStatus } from "../hooks/useSSESync.js";
 import { useGuest } from "../hooks/useGuests.js";
@@ -187,6 +189,7 @@ function LiveTimelinePage() {
   const [showWalkInDialog, setShowWalkInDialog] = useState(false);
   const [pendingTableId, setPendingTableId] = useState<string | null>(null);
   const [tableStatusFailure, setTableStatusFailure] = useState<TableStatusFailure | null>(null);
+  const keepAwake = useKeepAwake();
   const walkInButtonRef = useRef<HTMLButtonElement>(null);
   // Captured at event time (architecture § Decisions): the Edit button that opened the drawer.
   const editOpenerRef = useRef<HTMLElement | null>(null);
@@ -770,6 +773,7 @@ function LiveTimelinePage() {
             >
               {t("timeline.page.walkIn")}
             </Button>
+            <KeepAwake {...keepAwake} />
           </>
         }
       />

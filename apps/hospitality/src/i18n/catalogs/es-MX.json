@@ -6427,6 +6427,8 @@
       "statusUpdated": "{{table}} marcada como {{status}}.",
       "onlyMarkedReady": "{{table}} quedó marcada como lista, pero no se pudo marcar como disponible. {{detail}}"
     },
+    "keepAwake": "Mantener la pantalla encendida",
+    "wakeFailed": "Este dispositivo no pudo mantener la pantalla encendida.",
     "tableList": {
       "toggle": "Mesas en lista",
       "label": "Mesas"

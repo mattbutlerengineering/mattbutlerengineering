@@ -38,7 +38,9 @@ import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { venueDate } from "../utils/service-day.js";
 import { usePausedTableIds } from "../hooks/usePausedTableIds.js";
+import { useKeepAwake } from "../hooks/useKeepAwake.js";
 import { PageHeader } from "../components/PageHeader";
+import { KeepAwake } from "../components/KeepAwake.js";
 import { PageBody } from "../components/PageBody.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { OfflineBanner } from "../components/OfflineBanner.js";
@@ -136,6 +138,7 @@ export function HostStandPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const onPhone = useViewport() === "phone";
+  const keepAwake = useKeepAwake();
   const { selectedVenueId, selectedVenue } = useVenue();
   // Floor plans are managers' pages, so a host is told whom to ask instead.
   const isHost = useIsHost();
@@ -667,6 +670,8 @@ export function HostStandPage() {
   const tablesKnown = plans.data !== undefined && tables.data !== undefined;
   const loading = queries.some((q) => q.isLoading && q.data === undefined);
 
+  // On a phone the switch sits beside the list button; the header has it only when there is no list.
+  const showsTableList = onPhone && Boolean(plan) && planTables.length > 0;
   const header = (
     <PageHeader
       title={t("hostStand.title")}
@@ -677,6 +682,7 @@ export function HostStandPage() {
           <Text variant="label" color="primary" data-testid="host-stand-clock">
             {fmt.formatInstant(now, { hour: "numeric", minute: "2-digit" })}
           </Text>
+          {!showsTableList && !(onPhone && loading) && <KeepAwake {...keepAwake} />}
           <Button variant="primary" onClick={() => navigate("/timeline?walkin=true")}>
             {t("timeline.page.walkIn")}
           </Button>
@@ -736,6 +742,14 @@ export function HostStandPage() {
                   formatTableLabel={tableLabel}
                   onSelect={handleSelectSuggestion}
                 />
+                {showsTableList && (
+                  <HostStandTableList
+                    tables={planTables}
+                    statuses={displayStatuses}
+                    onSelect={handleTableSelect}
+                    aside={<KeepAwake {...keepAwake} />}
+                  />
+                )}
                 <FloorPlanCanvas
                   floorPlan={plan}
                   tables={planTables}
@@ -755,13 +769,6 @@ export function HostStandPage() {
                   walls={plan.layoutJson.walls}
                   suggestedTables={floorPlanSuggestions}
                 />
-                {onPhone && (
-                  <HostStandTableList
-                    tables={planTables}
-                    statuses={displayStatuses}
-                    onSelect={handleTableSelect}
-                  />
-                )}
               </>
             ) : (
               plans.data &&
