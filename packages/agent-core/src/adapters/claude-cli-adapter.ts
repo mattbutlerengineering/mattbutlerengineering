@@ -40,6 +40,10 @@ const ROOT_ALLOWED_TOOLS = [
   "Bash(pnpm typecheck:*)",
   "Bash(pnpm build:*)",
   "Bash(pnpm --dir *)",
+  // A dep-bump task has to regenerate pnpm-lock.yaml; denied, the agent hand-edits it
+  // instead and moves another package's resolved version with it (#11777).
+  "Bash(pnpm install)",
+  "Bash(pnpm install:*)",
   "Bash(pnpm view *)",
   "Bash(npm view *)",
   "Bash(git log *)",
