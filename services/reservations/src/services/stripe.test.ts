@@ -50,9 +50,18 @@ describe("StripeService", () => {
     it("builds the SDK with a timeout below the 60s job lease", async () => {
       mockPaymentIntents.retrieve.mockResolvedValue({ id: "pi_1" });
       await stripeService.retrievePaymentIntent("pi_1").catch(() => undefined);
-      const config = mockStripeCtor.mock.calls[0]?.[1] as { timeout?: number } | undefined;
-      expect(config?.timeout).toBeGreaterThan(0);
-      expect(config?.timeout).toBeLessThan(60_000);
+      const config = mockStripeCtor.mock.calls[0]?.[1] as
+        { timeout?: number; maxNetworkRetries?: number } | undefined;
+      const timeout = config?.timeout ?? Infinity;
+      const retries = config?.maxNetworkRetries ?? Infinity;
+      expect((retries + 1) * timeout).toBeLessThan(60_000);
+    });
+
+    it("surfaces a Stripe timeout from createPaymentIntent as a retriable StripeOperationError", async () => {
+      mockPaymentIntents.create.mockRejectedValue({ type: "StripeConnectionError" });
+      await expect(
+        stripeService.createPaymentIntent({ amountCents: 2500, currency: "usd" })
+      ).rejects.toMatchObject({ name: "StripeOperationError", isRetriable: true });
     });
   });
 
