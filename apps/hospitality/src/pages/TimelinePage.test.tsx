@@ -70,11 +70,20 @@ vi.mock("../hooks/useDeposits.js", () => ({
   DEPOSITS_QUERY_KEY: "deposits",
 }));
 
+vi.mock("../components/availability/TimelineTonight", () => ({
+  TimelineTonight: ({ selectedDate }: { selectedDate?: string }) => (
+    <button type="button" data-testid="timeline-tonight" data-selected-date={selectedDate}>
+      Close or pause
+    </button>
+  ),
+}));
+
 vi.mock("../components/PageHeader", () => ({
   // tabIndex={-1} like the real one: useFocusAfter's pageHeading target lands here after Retry.
-  PageHeader: ({ title }: { title: string }) => (
+  PageHeader: ({ title, aside }: { title: string; aside?: React.ReactNode }) => (
     <div data-testid="page-header">
       <h1 tabIndex={-1}>{title}</h1>
+      {aside}
     </div>
   ),
 }));
@@ -381,12 +390,15 @@ vi.mock("../components/timeline/WalkInDialog", async () => {
 });
 
 const mockToast = vi.hoisted(() => vi.fn());
-const offerClearUndo = vi.hoisted(() => vi.fn());
-vi.mock("../hooks/useClearUndo.js", () => ({ useClearUndo: () => offerClearUndo }));
+const offerStatusUndo = vi.hoisted(() => vi.fn());
+vi.mock("../hooks/useTableStatusUndo.js", () => ({
+  useTableStatusUndo: () => offerStatusUndo,
+}));
 vi.mock("@mattbutlerengineering/rialto", async () => {
   const { useLayoutEffect, useRef } = await vi.importActual<typeof React>("react");
   return {
     useToast: () => ({ toast: mockToast }),
+    Badge: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
     Drawer: ({
       children,
       open,
@@ -1932,16 +1944,20 @@ describe("TimelinePage", () => {
       });
     });
 
-    it("offers to undo a clear that ends the party's visit (#14683)", async () => {
-      const undo = { reservationId: "r1", forMs: 300_000 };
-      const updateTableStatus = vi.fn().mockResolvedValue({ table: makeTable(), undo });
+    it("offers to take the change back (#14683, ADR-099)", async () => {
+      const change = { table: makeTable(), stepBack: { status: "AVAILABLE", forMs: 300_000 } };
+      const updateTableStatus = vi.fn().mockResolvedValue(change);
       vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ updateTableStatus }));
 
       renderPage();
       fireEvent.click(await screen.findByTestId("table-status-t1"));
 
       await waitFor(() =>
-        expect(offerClearUndo).toHaveBeenCalledExactlyOnceWith("t1", expect.any(String), undo)
+        expect(offerStatusUndo).toHaveBeenCalledExactlyOnceWith(
+          { id: "t1", name: expect.any(String) },
+          expect.any(String),
+          change
+        )
       );
     });
 
@@ -1990,13 +2006,13 @@ describe("TimelinePage", () => {
       });
     });
 
-    it("announces 'Table 1 is now occupied.' and focuses the trigger on success (item 16)", async () => {
+    it("announces 'Table 1 is now marked seated.' and focuses the trigger on success (item 16)", async () => {
       vi.mocked(useTimelineData).mockReturnValue(makeTimelineData());
 
       renderPage();
       fireEvent.click(await waitFor(() => screen.getByTestId("table-status-t1")));
       await waitFor(() => {
-        expect(screen.getByRole("status")).toHaveTextContent("Table 1 is now occupied.");
+        expect(screen.getByRole("status")).toHaveTextContent("Table 1 is now marked seated.");
       });
       await waitFor(() => {
         expect(document.activeElement).toBe(screen.getByTestId("table-status-t1"));
@@ -2029,7 +2045,7 @@ describe("TimelinePage", () => {
       await waitFor(() => {
         expect(screen.queryByRole("alert")).toBeNull();
       });
-      expect(screen.getByRole("status")).toHaveTextContent("Table 1 is now occupied.");
+      expect(screen.getByRole("status")).toHaveTextContent("Table 1 is now marked seated.");
     });
 
     it("the failure banner clears on retry, not by dismissal (item 16)", async () => {
@@ -2251,7 +2267,7 @@ describe("TimelinePage", () => {
       expect(screen.queryByRole("alert")).toBeNull();
       const walkIn = screen.getByRole("button", { name: "Walk-in" });
       expect(walkIn).toBeDisabled();
-      expect(screen.getByText("Walk-ins need the tables loaded — Retry above.")).toBeDefined();
+      expect(screen.getByText("Walk-ins need the tables loaded. Retry first.")).toBeDefined();
       expect(screen.getAllByText("—")).toHaveLength(4);
       expect(screen.getByRole("group", { name: "Reservations, unavailable" })).toBeDefined();
 
@@ -3513,6 +3529,18 @@ describe("TimelinePage", () => {
       const walkIn = screen.getByRole("button", { name: "Walk-in" });
       expect(walkIn).toHaveAttribute("data-variant", "primary");
       expect(walkIn).toHaveAttribute("data-size", "md");
+    });
+
+    it("places the Close or pause control in the page header, outside the date row (#15549)", async () => {
+      renderPage(["/timeline?date=2026-01-01"]);
+      await waitFor(() => screen.getByTestId("date-navigation"));
+      const headerControl = within(screen.getByTestId("page-header")).getByTestId(
+        "timeline-tonight"
+      );
+      expect(headerControl).toHaveAttribute("data-selected-date", "2026-01-01");
+      expect(
+        within(screen.getByTestId("date-navigation")).queryByTestId("timeline-tonight")
+      ).toBeNull();
     });
   });
   describe("module CSS (item 15)", () => {

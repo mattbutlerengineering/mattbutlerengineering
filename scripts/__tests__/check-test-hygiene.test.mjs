@@ -114,6 +114,27 @@ describe("prose-only rule (ADR-085)", () => {
   });
 });
 
+describe("grandfather-colocation rule (AGENTS.md § Testing & Validation)", () => {
+  it("flags a colocated test file inside a fully __tests__/-based package", () => {
+    expect(rules(scanTestFile("packages/agent-core/src/utils.test.ts", CLEAN))).toEqual([
+      "grandfather-colocation",
+    ]);
+    expect(rules(scanTestFile("tools/cli/src/commands/issue.test.ts", CLEAN))).toEqual([
+      "grandfather-colocation",
+    ]);
+  });
+
+  it("allows the same file once it lives under __tests__/", () => {
+    expect(scanTestFile("packages/agent-core/src/__tests__/utils.test.ts", CLEAN)).toEqual([]);
+    expect(scanTestFile("tools/cli/src/commands/__tests__/issue.test.ts", CLEAN)).toEqual([]);
+  });
+
+  it("does not flag a colocated test in a package outside the grandfather clause", () => {
+    expect(scanTestFile("packages/types/src/x.test.ts", CLEAN)).toEqual([]);
+    expect(scanTestFile("apps/hospitality/src/x.test.ts", CLEAN)).toEqual([]);
+  });
+});
+
 describe("scanConfig", () => {
   it("passes retries: 0 and a config with no retries", () => {
     expect(scanConfig("playwright.config.ts", "export default { retries: 0 };\n")).toEqual([]);

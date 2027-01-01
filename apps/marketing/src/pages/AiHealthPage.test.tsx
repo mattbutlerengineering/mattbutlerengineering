@@ -122,7 +122,7 @@ const MOCK_REPORT = {
   generated_at: "2026-05-09T05:48:08.683Z",
   sensors: {
     acmm: { available: true, level: 6, criteria_met: 99, criteria_total: 100 },
-    ciHealth: { available: true, pass_rate_pct: 95, completed: 10 },
+    ciHealth: { available: true, pass_rate_pct: 95, passed: 19, failed: 1, completed: 28 },
     prMetrics: { available: true, latest: { merged: 16 } },
     issues: { available: true, created_7d: 20, closed_7d: 14, queue_depth: 3 },
     lighthouse: { available: false, note: "needs first run" },
@@ -200,6 +200,14 @@ describe("AiHealthPage", () => {
       expect(screen.getByText("PRs Merged (30d)")).toBeInTheDocument();
       expect(screen.getByText("16")).toBeInTheDocument();
     });
+  });
+
+  // #15571: `completed` also counts skipped and cancelled runs, which the rate leaves out.
+  it("shows the passed and failed runs the CI rate is worked out from", async () => {
+    mockFetch.mockResolvedValue({ ok: true, json: async () => MOCK_REPORT });
+    renderPage();
+    expect(await screen.findByText("19 passed, 1 failed")).toBeInTheDocument();
+    expect(screen.queryByText(/28/)).not.toBeInTheDocument();
   });
 
   // #8632: prMetrics.latest.date only updates weekly while every other Key
@@ -1138,6 +1146,31 @@ describe("AiHealthPage", () => {
       expect(panel.getByText("Unavailable")).toBeInTheDocument();
     });
 
+    it("says which days the counts cover (#15572)", async () => {
+      const { sensors } = withCategories;
+      const panel = await renderWith({
+        ...withCategories,
+        sensors: {
+          ...sensors,
+          prCategoryMetrics: { ...sensors.prCategoryMetrics, window_days: 7 },
+        },
+      });
+      expect(panel.getByText("7-day window")).toBeInTheDocument();
+    });
+
+    it("says so when the whole window couldn't be read (#15572)", async () => {
+      const panel = await renderWith({
+        ...MOCK_REPORT,
+        sensors: {
+          ...MOCK_REPORT.sensors,
+          prCategoryMetrics: { available: false, partial: true, window_days: 7 },
+        },
+      });
+      expect(
+        panel.getByText("Not every PR in the 7-day window could be read, so no counts are shown.")
+      ).toBeInTheDocument();
+    });
+
     it("says no categories reported when available but empty", async () => {
       const panel = await renderWith({
         ...MOCK_REPORT,
@@ -1177,11 +1210,22 @@ describe("AiHealthPage", () => {
         ],
       },
       mutationScore: {
-        label: "Mutation score (pilot scope, %)",
         source: "metrics/mutation-score.jsonl",
-        points: [
-          { date: "2026-11-09", value: 98.5, note: null },
-          { date: "2026-11-10", value: 99.07, note: null },
+        services: [
+          {
+            label: "reservations",
+            points: [
+              { date: "2026-12-15", value: 93.8, note: null },
+              { date: "2026-12-21", value: 89.35, note: null },
+            ],
+          },
+          {
+            label: "users",
+            points: [
+              { date: "2026-12-15", value: 98.21, note: null },
+              { date: "2026-12-21", value: 98.21, note: null },
+            ],
+          },
         ],
       },
     };
@@ -1237,8 +1281,10 @@ describe("AiHealthPage", () => {
 
       const panel = await screen.findByTestId("mutation-score-trend");
       expect(panel).toHaveTextContent(
-        "Mutation score (pilot scope, %) over 2 days: 98.5% on 2026-11-09 to 99.1% on 2026-11-10."
+        "reservations: 89.4% on 2026-12-21, down from 93.8% on 2026-12-15."
       );
+      expect(panel).toHaveTextContent("users: 98.2% on 2026-12-21, unchanged since 2026-12-15.");
+      expect(panel).not.toHaveTextContent(/pilot scope/);
     });
 
     it("still charts the history when today's snapshot reading is unavailable", async () => {

@@ -5,15 +5,8 @@ import { Card, Text, Badge, Skeleton, SkeletonGroup } from "@mattbutlerengineeri
 import type { Reservation } from "@mbe/types";
 import { RESERVATION_STATUS_KEYS } from "../timeline/status-keys.js";
 import { useVenueFormat, type VenueFormat } from "../../hooks/useVenueFormat.js";
+import { STATUS_BADGE_VARIANT } from "../../utils/reservation-display.js";
 import styles from "../../pages/HomePage.module.css";
-
-const STATUS_VARIANT: Record<string, "neutral" | "success" | "warning" | "error"> = {
-  PENDING: "warning",
-  CONFIRMED: "success",
-  CANCELLED: "error",
-  COMPLETED: "neutral",
-  NO_SHOW: "error",
-};
 
 function formatTime(time: string, fmt: VenueFormat): string {
   const date = new Date(time);
@@ -80,7 +73,7 @@ export const ReservationList = memo(function ReservationList({
                   {t("home.reservations.partyOf", { count: r.partySize })}
                 </div>
               </div>
-              <Badge variant={STATUS_VARIANT[r.status] ?? "neutral"} size="sm">
+              <Badge variant={STATUS_BADGE_VARIANT[r.status]} size="sm">
                 {t(RESERVATION_STATUS_KEYS[r.status])}
               </Badge>
             </li>

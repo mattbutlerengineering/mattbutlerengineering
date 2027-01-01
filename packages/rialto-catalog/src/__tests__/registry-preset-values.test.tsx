@@ -67,6 +67,57 @@ describe("controls with a preset value", () => {
     expect((container.querySelector("input") as HTMLInputElement).checked).toBe(true);
   });
 
+  const segments = [
+    { id: "a", label: "Alpha" },
+    { id: "b", label: "Bravo" },
+  ];
+  const selected = (root: HTMLElement, name: string) =>
+    root.querySelector(`[${name}]`)?.textContent;
+
+  it.each([
+    [
+      "NumberInput",
+      { label: "Covers", value: 2 },
+      { value: 8 },
+      (root: HTMLElement) => root.querySelector("input")?.value,
+      "8",
+    ],
+    [
+      "PinInput",
+      { label: "Code", length: 2, value: "12" },
+      { value: "99" },
+      (root: HTMLElement) => [...root.querySelectorAll("input")].map((i) => i.value).join(""),
+      "99",
+    ],
+    [
+      "SegmentedControl",
+      { segments, value: "a" },
+      { value: "b" },
+      (root: HTMLElement) => selected(root, 'aria-checked="true"'),
+      "Bravo",
+    ],
+    [
+      "Pagination",
+      { page: 1, totalPages: 5 },
+      { page: 4 },
+      (root: HTMLElement) => selected(root, "aria-current"),
+      "4",
+    ],
+    [
+      "ImageUpload",
+      { label: "Photo", value: "https://example.com/a.png" },
+      { value: "https://example.com/b.png" },
+      (root: HTMLElement) => root.querySelector("img")?.getAttribute("src"),
+      "https://example.com/b.png",
+    ],
+  ])("%s takes a new preset when the spec changes", (type, props, change, shown, expected) => {
+    const { container, rerender } = render(ui(type, props));
+
+    rerender(ui(type, { ...props, ...change }));
+
+    expect(shown(container)).toBe(expected);
+  });
+
   it("Select shows the picked option", async () => {
     const { getByRole } = render(ui("Select", { label: "Room", options, value: "a" }));
     const trigger = getByRole("combobox");

@@ -57,7 +57,7 @@
 
 .label {
   font-size: var(--handshake-label);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   letter-spacing: var(--rialto-tracking-wide);
   text-transform: uppercase;
   white-space: nowrap;

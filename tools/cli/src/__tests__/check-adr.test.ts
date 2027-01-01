@@ -13,6 +13,11 @@ vi.mock("glob", () => ({
   glob: vi.fn(),
 }));
 
+const { mockExecSync } = vi.hoisted(() => ({ mockExecSync: vi.fn() }));
+vi.mock("node:child_process", () => ({
+  execSync: mockExecSync,
+}));
+
 const mockExistsSync = vi.mocked(existsSync);
 const mockReadFileSync = vi.mocked(readFileSync);
 const mockReaddirSync = vi.mocked(readdirSync);
@@ -191,6 +196,28 @@ describe("check-adr command", () => {
     await expect(runCheckAdr()).rejects.toThrow("Found 2 architectural violations.");
     expect(errorOutput()).toContain("Violation");
     expect(errorOutput()).toContain("ADR-001");
+  });
+
+  it("--staged skips the same directories as the full scan, not names that resemble them", async () => {
+    setupCorpus(CLEAN_CORPUS);
+    const readAdrFile = mockReadFileSync.getMockImplementation()!;
+    mockReadFileSync.mockImplementation(((filePath: unknown) =>
+      String(filePath).includes("docs/adr")
+        ? readAdrFile(filePath as string, { encoding: "utf8" })
+        : 'console.log("bad");') as never);
+    mockExecSync.mockReturnValue(
+      [
+        "apps/gen/src/lib/normalize-generated-spec.ts",
+        "apps/hospitality/src/distance.ts",
+        "packages/x/dist/index.ts",
+        "packages/x/src/generated/schema.ts",
+        "node_modules/y/index.ts",
+      ].join("\n")
+    );
+
+    await expect(runCheckAdr(["--staged"])).rejects.toThrow("Found 2 architectural violations.");
+    expect(errorOutput()).toContain("normalize-generated-spec.ts");
+    expect(errorOutput()).toContain("distance.ts");
   });
 
   it("passes when no violations are found", async () => {

@@ -9,7 +9,7 @@
   flex-direction: column;
   gap: var(--rialto-space-xs);
   padding-block: var(--rialto-space-sm);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
 }
 
 .reviewSection:last-child {
@@ -32,7 +32,7 @@
   max-inline-size: 12rem;
   aspect-ratio: 4 / 3;
   border-radius: var(--rialto-radius-default);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   margin-block-start: var(--rialto-space-sm);
 }
 
@@ -64,7 +64,7 @@
   align-items: center;
   gap: var(--rialto-space-lg);
   padding-block: var(--rialto-space-2xl);
-  animation: fadeSlideUp 0.4s var(--rialto-ease-smooth) both;
+  animation: fadeSlideUp var(--rialto-duration-scene) var(--rialto-ease-smooth) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -92,7 +92,8 @@
 .checkPath {
   stroke-dasharray: 30;
   stroke-dashoffset: 30;
-  animation: drawCheck 0.5s var(--rialto-ease-smooth) 0.25s forwards;
+  animation: drawCheck var(--rialto-duration-scene) var(--rialto-ease-smooth)
+    var(--rialto-duration-slow) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

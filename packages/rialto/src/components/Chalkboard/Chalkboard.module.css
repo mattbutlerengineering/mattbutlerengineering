@@ -1,3 +1,5 @@
+/* stylelint-disable color-no-hex, function-disallowed-list -- drawn object: its materials keep their own colors in every theme */
+
 /* ── Board wrapper ────────────────────────── */
 .board {
   display: inline-block;
@@ -64,8 +66,8 @@
 .chalkDust {
   position: absolute;
   bottom: 0;
-  left: 0;
-  right: 0;
+  inset-inline-start: 0;
+  inset-inline-end: 0;
   height: 12px;
   background: linear-gradient(
     180deg,
@@ -86,10 +88,14 @@
 
 .title {
   margin: 0;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- handwriting face, used only on the chalkboard */
   font-family: "Caveat", "Bradley Hand", "Chalkduster", cursive;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- between type tokens: the nearest one would resize it */
   font-size: 2.25rem;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- heavier than any weight token */
   font-weight: 700;
   line-height: 1.1;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- no tracking token at this value */
   letter-spacing: 0.02em;
   color: inherit;
 
@@ -101,9 +107,11 @@
 
 .subtitle {
   margin: var(--rialto-space-xs) 0 0;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- handwriting face, used only on the chalkboard */
   font-family: "Caveat", "Bradley Hand", "Chalkduster", cursive;
-  font-size: 1rem;
-  font-weight: 400;
+  font-size: var(--rialto-text-base);
+  font-weight: var(--rialto-weight-regular);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- no tracking token at this value */
   letter-spacing: 0.05em;
   opacity: 0.75;
 }
@@ -122,8 +130,11 @@
 
 .sectionHeading {
   margin: 0 0 var(--rialto-space-sm);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- handwriting face, used only on the chalkboard */
   font-family: "Caveat", "Bradley Hand", "Chalkduster", cursive;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- between type tokens: the nearest one would resize it */
   font-size: 1.5rem;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- heavier than any weight token */
   font-weight: 700;
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -144,9 +155,12 @@
 }
 
 .item {
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- handwriting face, used only on the chalkboard */
   font-family: "Caveat", "Bradley Hand", "Chalkduster", cursive;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- between type tokens: the nearest one would resize it */
   font-size: 1.15rem;
   line-height: 1.3;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- no tracking token at this value */
   letter-spacing: 0.01em;
 }
 
@@ -159,21 +173,23 @@
 
 .itemName {
   flex: 1;
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
 }
 
 .itemPrice {
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   white-space: nowrap;
   opacity: 0.9;
   font-variant-numeric: tabular-nums;
 }
 
 .itemDescription {
-  margin: 2px 0 0;
+  margin: calc(var(--rialto-space-2xs) / 2) 0 0;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- handwriting face, used only on the chalkboard */
   font-family: "Caveat", "Bradley Hand", "Chalkduster", cursive;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- between type tokens: the nearest one would resize it */
   font-size: 0.95rem;
-  font-weight: 400;
+  font-weight: var(--rialto-weight-regular);
   opacity: 0.65;
   line-height: 1.3;
 }
@@ -187,7 +203,8 @@
 }
 
 .soldOutLabel {
-  font-weight: 400;
+  font-weight: var(--rialto-weight-regular);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- between type tokens: the nearest one would resize it */
   font-size: 0.9em;
   font-style: italic;
   opacity: 0.7;

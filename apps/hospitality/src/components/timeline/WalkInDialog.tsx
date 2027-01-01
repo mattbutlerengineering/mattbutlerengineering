@@ -20,7 +20,7 @@ import { GuestHistoryStrip } from "../crm/GuestHistoryStrip.js";
 import { pickAnnouncement } from "../crm/guest-lookup-rows.js";
 import { UNLESS_COVERED, useFocusAfter } from "../../hooks/useFocusAfter.js";
 import { useStatusMessage } from "../../hooks/useStatusMessage.js";
-import { describeApiError, type ApiErrorDescription } from "../../lib/describe-api-error.js";
+import { describeBookingError, type ApiErrorDescription } from "../../lib/describe-api-error.js";
 import { isPausedPlace, placesThatFit } from "../../utils/seating.js";
 import { isOtherPartySizeInvalid, parseOtherPartySize } from "../../utils/party-size.js";
 import { OccasionSeatingFields } from "../reservations/OccasionSeatingFields.js";
@@ -33,6 +33,7 @@ import { useFormOffer } from "../form-chat/useFormOffer.js";
 import { createWalkInChatAdapter } from "./walk-in-chat-adapter.js";
 import { TableSuggestionList } from "../seating/TableSuggestionList.js";
 import { toSuggestBookings } from "../seating/suggestion-reason.js";
+import { useUnsavedChanges } from "../../hooks/useUnsavedChanges.js";
 import styles from "./WalkInDialog.module.css";
 
 interface WalkInDialogProps {
@@ -295,7 +296,7 @@ export function WalkInDialog({
         ...(seatingPreference !== "no_preference" ? { seatingPreference } : {}),
       });
     } catch (err) {
-      const description = describeApiError(err);
+      const description = describeBookingError(err);
       setFailure(description);
       // Retry is the same button. When the server says the form is the problem (409/422),
       // the Table control is where the Host edits.
@@ -311,6 +312,16 @@ export function WalkInDialog({
     }
   };
 
+  const hasUnsavedChanges = useUnsavedChanges({
+    guestName,
+    // Only a pick counts: the dialog chooses a table by itself.
+    table: chosen.byHost ? chosen.id : undefined,
+    partySize,
+    otherPartySize,
+    occasion,
+    seatingPreference,
+  });
+
   return (
     <Dialog
       open
@@ -319,6 +330,7 @@ export function WalkInDialog({
       // before a slow block renders, or out of the palette.
       returnFocus={false}
       onClose={dismiss}
+      hasUnsavedChanges={hasUnsavedChanges && !isLoading}
       title={t("timeline.walkInDialog.title")}
       footer={
         <>

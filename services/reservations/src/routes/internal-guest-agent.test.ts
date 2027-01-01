@@ -57,6 +57,17 @@ vi.mock("../services/reservation-cancellation.js", () => ({
   cancelReservationWithDeposit: vi.fn(),
 }));
 
+// No event: an ordinary booking. #15576's cancellation-fee-quote tests override these.
+vi.mock("../services/database.js", async () => {
+  const { createMockDatabaseService } = await import("@mbe/database/testing");
+  return createMockDatabaseService({
+    prisma: {
+      reservation: { findUnique: vi.fn(async () => ({ eventId: null })) },
+      eventProposal: { findFirst: vi.fn(async () => null) },
+    },
+  });
+});
+
 vi.mock("../services/reservation-modification.js", async () => {
   const actual = await vi.importActual("../services/reservation-modification.js");
   return { ...actual, modifyReservation: vi.fn() };
@@ -72,6 +83,7 @@ import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { confirmHold } from "../services/confirm-hold.js";
 import { cancelReservationWithDeposit } from "../services/reservation-cancellation.js";
 import { modifyReservation } from "../services/reservation-modification.js";
+import { prisma } from "../services/database.js";
 
 const INTERNAL_SECRET = "test-internal-service-secret";
 const RAW_TOKEN = "mbe_gat_abcdefghijklmnopqrstuvwxyz0123456789abc";
@@ -589,6 +601,51 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
       });
     }
   );
+
+  it("quotes the cancellation fee by the accepted event terms, not the venue's policy today (#15576)", async () => {
+    // The guest accepted a Big Table proposal disclosing a 50% late-cancellation
+    // fee (#15534's acceptedTerms). The venue has since raised its policy to a
+    // full 100% fee — the chat agent's quote must still reflect the 50% the
+    // guest actually agreed to, matching what cancelReservationWithDeposit will
+    // really charge.
+    vi.mocked(reservationService.getById).mockResolvedValue({
+      ...baseReservation,
+      startTime: new Date(Date.now() + 60 * 60_000).toISOString(),
+    } as never);
+    vi.mocked(venueService.getPolicyById).mockResolvedValueOnce({
+      freeCancellationHours: 24,
+      lateCancellationFeePercent: 100,
+      noShowFeePercent: 100,
+      currencyCode: "USD",
+    } as never);
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce({
+      id: "dep_1",
+      amountCents: 10_000,
+      status: "held",
+    } as never);
+    vi.mocked(prisma.reservation.findUnique).mockResolvedValueOnce({ eventId: "evt_1" } as never);
+    vi.mocked(prisma.eventProposal.findFirst).mockResolvedValueOnce({
+      acceptedTerms: {
+        freeCancellationHours: 24,
+        lateCancellationFeePercent: 50,
+        noShowFeePercent: 100,
+      },
+    } as never);
+
+    const preview = await app.inject({
+      method: "POST",
+      url: "/api/v1/internal/guest-agent/reservations/res_1/preview",
+      headers: authHeaders,
+      payload: { action: "cancel", holdId: "hold_1", sessionId: "sess_1" },
+    });
+
+    // 50% of 10000 cents = 5000 fee, 5000 refunded — the accepted terms, not
+    // today's 100% venue policy, which would quote a full forfeit.
+    expect(preview.json().data.cancellationFee).toMatchObject({
+      feeAmountCents: 5_000,
+      refundAmountCents: 5_000,
+    });
+  });
 
   it("previews cancellation fee, enforces allowCancel, and executes cancel/modify with holdId and sessionId", async () => {
     vi.mocked(reservationService.getById).mockResolvedValue(baseReservation as never);

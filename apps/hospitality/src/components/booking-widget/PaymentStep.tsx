@@ -16,6 +16,7 @@ import { useDepositCancellationTerms } from "./formatDepositCancellationTerms.js
 import { describeGuestApiError } from "../../lib/describe-api-error.js";
 import { toStripeLocale } from "../../lib/stripe-locale.js";
 import { buildStripeAppearance } from "../../lib/stripe-card-style.js";
+import { ConfirmButton } from "../ConfirmButton.js";
 import styles from "./PaymentStep.module.css";
 
 export type BookingWidgetApiClient = ReturnType<typeof createApiClient>;
@@ -191,19 +192,30 @@ function PaymentForm({
           variant="primary"
           onClick={() => void handleSubmit()}
           disabled={!stripe || !elements || busy}
+          isLoading={busy}
+          loadingText={t("bookingWidget.payment.processing")}
         >
-          {busy
-            ? t("bookingWidget.payment.processing")
-            : cardAuthorized
-              ? t("bookingWidget.details.complete")
-              : intentType === "setup"
-                ? t("bookingWidget.payment.saveCard")
-                : t("bookingWidget.payment.authorize", { amount: displayAmount })}
+          {cardAuthorized
+            ? t("bookingWidget.details.complete")
+            : intentType === "setup"
+              ? t("bookingWidget.payment.saveCard")
+              : t("bookingWidget.payment.authorize", { amount: displayAmount })}
         </Button>
         {onCancel && (
-          <Button variant="secondary" type="button" onClick={onCancel} disabled={cancelLocked}>
+          <ConfirmButton
+            variant="secondary"
+            type="button"
+            ask={{
+              title: t("bookingWidget.payment.cancelAsk.title"),
+              description: t("bookingWidget.payment.cancelAsk.description"),
+              confirmLabel: t("bookingWidget.payment.cancelAsk.confirm"),
+              keepLabel: t("bookingWidget.payment.cancelAsk.keep"),
+            }}
+            onConfirm={onCancel}
+            disabled={cancelLocked}
+          >
             {t("bookingWidget.payment.cancel")}
-          </Button>
+          </ConfirmButton>
         )}
       </div>
     </>
@@ -478,20 +490,26 @@ export function PaymentStep({
               variant="primary"
               onClick={() => setRetryToken((count) => count + 1)}
               disabled={loadingIntent || sessionMissing || busy}
+              isLoading={loadingIntent}
+              loadingText={t("bookingWidget.payment.processing")}
             >
-              {loadingIntent
-                ? t("bookingWidget.payment.processing")
-                : t("bookingWidget.payment.authorize", { amount: displayAmount })}
+              {t("bookingWidget.payment.authorize", { amount: displayAmount })}
             </Button>
             {onCancel && (
-              <Button
+              <ConfirmButton
                 variant="secondary"
                 type="button"
-                onClick={onCancel}
+                ask={{
+                  title: t("bookingWidget.payment.cancelAsk.title"),
+                  description: t("bookingWidget.payment.cancelAsk.description"),
+                  confirmLabel: t("bookingWidget.payment.cancelAsk.confirm"),
+                  keepLabel: t("bookingWidget.payment.cancelAsk.keep"),
+                }}
+                onConfirm={onCancel}
                 disabled={busy || cardAuthorized || Boolean(finalizeError)}
               >
                 {t("bookingWidget.payment.cancel")}
-              </Button>
+              </ConfirmButton>
             )}
           </div>
         </>

@@ -6,7 +6,7 @@
 
 .floor {
   position: relative;
-  border-block: 1px solid var(--rialto-border);
+  border-block: 1px solid var(--rialto-border-subtle);
   background: linear-gradient(
     to bottom,
     var(--rialto-surface-recessed) 0%,

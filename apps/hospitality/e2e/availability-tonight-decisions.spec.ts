@@ -136,9 +136,8 @@ async function mockTonight(page: Page, today: string): Promise<TonightMocks> {
   return { posts: () => posts };
 }
 
-/** The Timeline header's control; the sidebar has a "Tonight" group heading of the same name. */
-const tonightButton = (page: Page) =>
-  page.getByTestId("date-navigation").getByRole("button", { name: /^Tonight(?!'s)/ });
+/** The Timeline header's Close or pause control, placed in the page header outside the date row (#15549). */
+const tonightButton = (page: Page) => page.getByRole("button", { name: /^Close or pause/ });
 
 const sizes = [
   { width: 1280, height: 720 },

@@ -20,6 +20,7 @@
  */
 
 import { createGhClient } from "@mbe/gh-client";
+import { fetchDayRange, RANGE_FETCH_LIMIT } from "./fetch-day-range.mjs";
 import { read, write, resolvePath } from "./metrics-store.mjs";
 // @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { isAgentPr } from "../plugins/acmm/scripts/agent-pr.js";
@@ -93,20 +94,12 @@ export function buildAcceptanceEntry(windowPrs, days, date) {
   };
 }
 
-/** GitHub search returns at most 1000 results per query. */
-export const PR_FETCH_LIMIT = 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const PR_FETCH_LIMIT = RANGE_FETCH_LIMIT;
 const PR_JSON_FIELDS = "number,title,state,headRefName,author,createdAt,closedAt,mergedAt,labels";
-
-/** @param {number} ms */
-const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 /**
  * Fetch every PR closed or merged within [fromDay, toDay] (inclusive
- * YYYY-MM-DD). One date-scoped `--search` per range; a range whose result
- * count reaches `limit` is silently truncated by GitHub, so it is split in
- * half and re-queried. A single day that still hits the limit throws —
- * a short count must never be reported as a real one (#10399).
+ * YYYY-MM-DD), never a truncated count: see {@link fetchDayRange}.
  *
  * @param {{ pr: { list: (args: string[]) => PR[] } }} ghClient
  * @param {string} fromDay
@@ -123,31 +116,22 @@ export function fetchClosedPrsInRange(
   limit = PR_FETCH_LIMIT,
   fields = PR_JSON_FIELDS
 ) {
-  const prs = ghClient.pr.list([
-    "--state",
-    "all",
-    "--search",
-    `closed:${fromDay}..${toDay}`,
-    "--limit",
-    String(limit),
-    "--json",
-    fields,
-  ]);
-  if (prs.length < limit) return prs;
-
-  const fromMs = Date.parse(fromDay);
-  const toMs = Date.parse(toDay);
-  if (fromMs >= toMs) {
-    throw new Error(
-      `PR fetch truncated: ${prs.length} PRs closed on ${fromDay} reached the limit of ${limit}`
-    );
-  }
-  const midMs = fromMs + Math.floor((toMs - fromMs) / DAY_MS / 2) * DAY_MS;
-  const merged = [
-    ...fetchClosedPrsInRange(ghClient, fromDay, isoDay(midMs), limit, fields),
-    ...fetchClosedPrsInRange(ghClient, isoDay(midMs + DAY_MS), toDay, limit, fields),
-  ];
-  return [...new Map(merged.map((p) => [p.number, p])).values()];
+  return fetchDayRange(
+    (range, max) =>
+      ghClient.pr.list([
+        "--state",
+        "all",
+        "--search",
+        `closed:${range}`,
+        "--limit",
+        String(max),
+        "--json",
+        fields,
+      ]),
+    fromDay,
+    toDay,
+    limit
+  );
 }
 
 /**

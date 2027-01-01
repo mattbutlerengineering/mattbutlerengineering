@@ -24,7 +24,7 @@ import { OccasionSeatingFields } from "../reservations/OccasionSeatingFields.js"
 import { GuestCard } from "../crm/GuestCard.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { UNLESS_COVERED, useFocusAfter } from "../../hooks/useFocusAfter.js";
-import { describeApiError, type ApiErrorDescription } from "../../lib/describe-api-error.js";
+import { describeBookingError, type ApiErrorDescription } from "../../lib/describe-api-error.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { venueWallTimeToInstant, wallTimeInputValue } from "../../utils/venue-wall-time.js";
 import { serviceDayCalendarDate } from "../../utils/service-day-start.js";
@@ -46,6 +46,7 @@ import {
 } from "./edit-slot-options.js";
 import { useEditDates } from "./useEditDates.js";
 import { useEditSlots } from "./useEditSlots.js";
+import { useUnsavedChanges } from "../../hooks/useUnsavedChanges.js";
 import styles from "./EditReservationDrawer.module.css";
 
 interface EditReservationDrawerProps {
@@ -314,7 +315,7 @@ export function EditReservationDrawer({
     try {
       await onSave(reservation.id, payload);
     } catch (err) {
-      setFailure(describeApiError(err));
+      setFailure(describeBookingError(err));
       if (saveRef.current)
         focusAfter({ kind: "element", element: saveRef.current }, UNLESS_COVERED);
     } finally {
@@ -328,10 +329,18 @@ export function EditReservationDrawer({
     if (!isLoading) onClose();
   };
 
+  const hasUnsavedChanges = useUnsavedChanges({
+    ...watch(),
+    tableId,
+    occasion,
+    seatingPreference,
+  });
+
   return (
     <Drawer
       open={true}
       onClose={dismiss}
+      hasUnsavedChanges={hasUnsavedChanges && !isLoading}
       title={t("timeline.edit.title")}
       size={chat.open ? "wide" : "default"}
     >

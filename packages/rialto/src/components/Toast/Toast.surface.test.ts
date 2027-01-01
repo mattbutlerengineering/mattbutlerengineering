@@ -36,3 +36,22 @@ describe("Toast dark surface and stack", () => {
     expect(animated).not.toMatch(/^\s+layout\s*$/m);
   });
 });
+
+describe("Toast beside an open Drawer", () => {
+  it("switches at the width where a Drawer docks, so a docked panel never gets a toast over its footer", () => {
+    const css = readFileSync(path.join(__dirname, "Toast.module.css"), "utf8");
+    const drawer = readFileSync(path.join(__dirname, "../Drawer/Drawer.tsx"), "utf8");
+    const docksAt = Number(/isDocked = .*viewport >= (\d+)/.exec(drawer)?.[1]);
+    const beside = css
+      .slice(0, css.indexOf('data-rialto-drawer="right-compact"'))
+      .split("@media")
+      .pop();
+    const below = css
+      .slice(0, css.indexOf('not([data-rialto-drawer^="bottom-"])'))
+      .split("@media")
+      .pop();
+    expect(beside).toContain(`(min-width: ${docksAt}px)`);
+    // The .98 leaves no gap at a fractional width, which browser zoom can produce.
+    expect(below).toContain(`(max-width: ${docksAt - 0.02}px)`);
+  });
+});

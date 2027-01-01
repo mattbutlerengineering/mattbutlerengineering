@@ -4,6 +4,7 @@ import {
   computeWaitlistStats,
   computeDepositStats,
 } from "./useDashboardStatsQuery.js";
+import { EVENT_HOLD_RELEASE_REASONS } from "@mbe/types";
 import type { Reservation, WaitlistEntry, Deposit } from "@mbe/types";
 
 /* ── Helpers ─────────────────────────────────────────── */
@@ -92,6 +93,24 @@ describe("computeStatsFromReservations", () => {
     expect(stats.cancellationTrend).toBe("down");
   });
 
+  it.each(EVENT_HOLD_RELEASE_REASONS)(
+    "leaves tables let go with %s out of the cancellation rate",
+    (cancellationReason) => {
+      const released = Array.from({ length: 4 }, (_, i) =>
+        makeReservation({ id: `hold-${i}`, status: "CANCELLED", cancellationReason })
+      );
+
+      const stats = computeStatsFromReservations([
+        makeReservation({ id: "booked" }),
+        makeReservation({ id: "guest-cancelled", status: "CANCELLED" }),
+        ...released,
+      ]);
+
+      expect(stats.cancellationRate).toBe(50);
+      expect(computeStatsFromReservations(released).cancellationTrend).toBe("neutral");
+    }
+  );
+
   it("counts upcoming reservations when startTime is a full ISO datetime within 2 hours", () => {
     const now = new Date();
     const inOneHour = new Date(now.getTime() + 60 * 60 * 1000);
@@ -112,6 +131,22 @@ describe("computeStatsFromReservations", () => {
 
     const stats = computeStatsFromReservations(reservations);
     expect(stats.upcomingCount).toBe(1);
+  });
+
+  it.each([
+    ["is seated", { seatedTableIds: ["t1"] }],
+    ["has already left", { leftTableIds: ["t1"] }],
+  ])("does not count a party that %s ahead of its start time as upcoming", (_, arrived) => {
+    const reservations = [
+      makeReservation({
+        id: "r-early",
+        status: "CONFIRMED",
+        startTime: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+        ...arrived,
+      }),
+    ];
+
+    expect(computeStatsFromReservations(reservations).upcomingCount).toBe(0);
   });
 
   it("does not count cancelled reservations in upcomingCount", () => {

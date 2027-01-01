@@ -282,6 +282,7 @@ describe.skipIf(!DATABASE_URL)("mergeGuestPhones (real Postgres)", () => {
     ]);
     expect(report.unreadable).toBe(1);
     expect(await guests()).toHaveLength(3);
-    expect(JSON.stringify(report)).not.toMatch(/555|example\.com|Ana|Ben/);
+    // More digits than "555": a random id in the report can hold those three.
+    expect(JSON.stringify(report)).not.toMatch(/555\D?123|example\.com|Ana|Ben/);
   });
 });

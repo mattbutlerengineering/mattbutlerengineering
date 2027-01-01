@@ -39,7 +39,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--rialto-surface-elevated);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   box-shadow: var(--rialto-shadow-md);
   transform-origin: top center;

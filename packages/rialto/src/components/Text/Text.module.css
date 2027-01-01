@@ -46,10 +46,12 @@
 .display {
   font-family: var(--rialto-font-display);
   font-size: var(--rialto-text-xl);
-  font-weight: 400;
+  font-weight: var(--rialto-weight-regular);
   line-height: var(--rialto-leading-tight);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- no tracking token at this value */
   letter-spacing: -0.01em;
   color: var(--rialto-text-primary);
+  text-wrap: balance;
 }
 
 /* ── Color overrides ──────────────────────── */

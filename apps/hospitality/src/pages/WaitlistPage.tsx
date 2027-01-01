@@ -16,6 +16,7 @@ import {
   Stack,
   Text,
   useToast,
+  ConfirmDialog,
 } from "@mattbutlerengineering/rialto";
 import { SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH, isValidGuestPhone } from "@mbe/types";
 import type { Guest, Reservation, Table, TableCombination, WaitlistEntry } from "@mbe/types";
@@ -50,7 +51,7 @@ import { pickAnnouncement } from "../components/crm/guest-lookup-rows.js";
 import { applyClear, applyPick, type PrefillSnapshot } from "../components/crm/guest-prefill.js";
 import { useStatusMessage } from "../hooks/useStatusMessage.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
-import { describeApiError } from "../lib/describe-api-error.js";
+import { describeApiError, describeBookingError } from "../lib/describe-api-error.js";
 import { placesThatFit, type SeatingPlace } from "../utils/seating.js";
 import { classifySmsFailure } from "../components/host-stand/useTextGuest.js";
 import { ChipBeside } from "../resource-identity/ChipBeside.js";
@@ -74,8 +75,8 @@ interface ActionFailure {
   raw?: string;
 }
 
-function actionFailure(title: string, err: unknown): ActionFailure {
-  const description = describeApiError(err);
+function actionFailure(title: string, err: unknown, describe = describeApiError): ActionFailure {
+  const description = describe(err);
   return { title, detail: description.detail, raw: description.raw };
 }
 
@@ -358,6 +359,7 @@ function WaitlistRow({
   const { seat: seatEntry } = useSeatWaitlistEntry();
   const [failure, setFailure] = useState<ActionFailure | null>(null);
   const [isSeating, setIsSeating] = useState(false);
+  const [confirmingRemoval, setConfirmingRemoval] = useState(false);
 
   const places = placesThatFit(tables ?? NO_TABLES, combinations, entry.partySize);
   const isPaused = (place: SeatingPlace) => place.tableIds.some((id) => pausedTableIds.has(id));
@@ -411,7 +413,8 @@ function WaitlistRow({
     }
   };
 
-  const handleCancel = async () => {
+  const handleRemove = async () => {
+    setConfirmingRemoval(false);
     setFailure(null);
     try {
       await cancelEntry(entry.id);
@@ -448,7 +451,7 @@ function WaitlistRow({
     if (outcome.kind === "already-seated") {
       setFailure({ detail: t("waitlist.row.alreadySeated", { name: entry.guestName }) });
     } else {
-      setFailure(actionFailure(t("waitlist.row.notSeated"), outcome.error));
+      setFailure(actionFailure(t("waitlist.row.notSeated"), outcome.error, describeBookingError));
     }
     setIsSeating(false);
   };
@@ -543,14 +546,24 @@ function WaitlistRow({
           <Button
             variant="ghost"
             size="sm"
-            onClick={handleCancel}
+            onClick={() => setConfirmingRemoval(true)}
             isLoading={isCancelling}
-            loadingText={t("waitlist.row.cancelling")}
+            loadingText={t("waitlist.row.removing")}
           >
-            {t("waitlist.row.cancel")}
+            {t("waitlist.row.remove")}
           </Button>
         </div>
       </div>
+      <ConfirmDialog
+        open={confirmingRemoval}
+        variant="destructive"
+        title={t("waitlist.row.removeConfirm.title", { name: entry.guestName })}
+        description={t("waitlist.row.removeConfirm.description", { size: entry.partySize })}
+        confirmLabel={t("waitlist.row.remove")}
+        cancelLabel={t("waitlist.row.removeConfirm.keep")}
+        onCancel={() => setConfirmingRemoval(false)}
+        onConfirm={handleRemove}
+      />
     </Card>
   );
 }
@@ -740,6 +753,8 @@ export function WaitlistPage() {
               />
             ) : (
               <AddToWaitlistForm
+                // A draft never crosses venues.
+                key={selectedVenueId}
                 venueId={selectedVenueId}
                 onAdded={handleAdded}
                 announce={announce}

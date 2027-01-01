@@ -83,4 +83,9 @@
   h1.title {
     font-size: var(--rialto-text-3xl);
   }
+
+  /* Below the page title, which steps down here too (ADR-105). */
+  .container h2 {
+    font-size: var(--rialto-text-2xl);
+  }
 }

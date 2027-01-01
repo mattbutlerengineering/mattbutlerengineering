@@ -27,6 +27,12 @@ body {
   background-color: var(--rialto-surface);
 }
 
+/* Reading text keeps to about 65 characters a line; cards and images stay wide (ADR-106).
+   :where() keeps it weaker than any class. */
+:where(main p, main li) {
+  max-inline-size: 65ch;
+}
+
 ::selection {
   background-color: var(--rialto-accent-muted);
   color: var(--rialto-text-primary);

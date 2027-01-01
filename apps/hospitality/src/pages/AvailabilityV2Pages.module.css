@@ -13,7 +13,7 @@
 
 .matrixScroll {
   overflow-x: auto;
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface);
 }
@@ -27,8 +27,8 @@
 .matrix th,
 .matrix td {
   padding: var(--rialto-space-sm);
-  border-bottom: 1px solid var(--rialto-border);
-  border-inline-end: 1px solid var(--rialto-border);
+  border-bottom: 1px solid var(--rialto-border-subtle);
+  border-inline-end: 1px solid var(--rialto-border-subtle);
   text-align: start;
   vertical-align: top;
 }
@@ -76,7 +76,7 @@
   display: flex;
   flex-direction: column;
   padding: var(--rialto-space-md);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface);
 }
@@ -90,7 +90,7 @@
 }
 
 .dayRow + .dayRow {
-  border-top: 1px solid var(--rialto-border);
+  border-top: 1px solid var(--rialto-border-subtle);
 }
 
 .formGrid {

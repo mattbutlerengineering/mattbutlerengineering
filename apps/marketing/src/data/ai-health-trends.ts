@@ -46,7 +46,7 @@ export interface HealthTrendsPayload {
   readonly window_days?: unknown;
   readonly acmmLevel?: TrendSeriesPayload;
   readonly queueEfficiency?: TrendSeriesPayload;
-  readonly mutationScore?: TrendSeriesPayload;
+  readonly mutationScore?: { readonly services?: readonly TrendSeriesPayload[] };
 }
 
 /** Safe view model for one point. */
@@ -82,14 +82,14 @@ export interface HealthTrends {
   readonly windowDays: number | null;
   readonly acmmLevel: TrendSeries;
   readonly queueEfficiency: TrendSeries;
-  readonly mutationScore: TrendSeries;
+  /** One series per service, a point per run: runs are weekly, so days between are no gap. */
+  readonly mutationScore: readonly TrendSeries[];
 }
 
 /** Labels used when the payload predates the field, so a panel is never nameless. */
 const DEFAULT_LABELS = {
   acmmLevel: "ACMM maturity level",
   queueEfficiency: "Queue efficiency composite",
-  mutationScore: "Mutation score (pilot scope, %)",
 } as const;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -194,6 +194,19 @@ function normalizeSeries(raw: unknown, defaultLabel: string): TrendSeries {
   return summarizeSeries(readString(series.label) ?? defaultLabel, points);
 }
 
+function normalizeServices(raw: unknown): readonly TrendSeries[] {
+  const { services } = asRecord(raw);
+  if (!Array.isArray(services)) return [];
+  return services.map((service: unknown) => {
+    const { label, points } = asRecord(service);
+    const runs = Array.isArray(points) ? points.map(normalizePoint) : [];
+    return summarizeSeries(
+      readString(label) ?? "unnamed service",
+      runs.filter((point): point is TrendPoint => point !== null)
+    );
+  });
+}
+
 /**
  * The snapshot card and the trend chart come from two files written in the
  * same run but from different collections of the same day (#12043): the card
@@ -227,7 +240,7 @@ export function normalizeHealthTrends(payload: unknown): HealthTrends {
     windowDays: readNumber(raw.window_days),
     acmmLevel: normalizeSeries(raw.acmmLevel, DEFAULT_LABELS.acmmLevel),
     queueEfficiency: normalizeSeries(raw.queueEfficiency, DEFAULT_LABELS.queueEfficiency),
-    mutationScore: normalizeSeries(raw.mutationScore, DEFAULT_LABELS.mutationScore),
+    mutationScore: normalizeServices(raw.mutationScore),
   };
 }
 
@@ -256,4 +269,32 @@ export function describeTrendSeries(
   const counts = `${pluralizeDays(series.reported)} measured, ${pluralizeDays(series.missing)} with no measurement`;
 
   return `${span}: ${from} to ${to}. ${counts}.`;
+}
+
+/**
+ * One service's latest score in a sentence, what it was the time before, and
+ * how many runs have none. The chart's text equivalent at a glance.
+ */
+export function describeServiceSeries(
+  { label, points, latest, missing }: TrendSeries,
+  formatValue: (value: number) => string
+): string {
+  if (latest === null) return `${label}: no score yet.`;
+
+  const before = points.filter((point) => point.value !== null && point.date < latest.date).at(-1);
+  let change = "";
+  if (before !== undefined && before.value !== null) {
+    const now = formatValue(latest.value);
+    const then = formatValue(before.value);
+    change =
+      now === then
+        ? `, unchanged since ${before.date}`
+        : `, ${latest.value < before.value ? "down" : "up"} from ${then} on ${before.date}`;
+  }
+  const gaps =
+    missing === 0
+      ? ""
+      : ` ${missing} of ${points.length} runs ${missing === 1 ? "has" : "have"} no score.`;
+
+  return `${label}: ${formatValue(latest.value)} on ${latest.date}${change}.${gaps}`;
 }

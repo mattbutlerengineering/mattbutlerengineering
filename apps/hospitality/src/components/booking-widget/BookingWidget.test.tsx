@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { goAhead } from "../../test/answer-question.js";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BookingWidget } from "./BookingWidget.js";
 import { ApiClientError } from "@mbe/api-client";
@@ -62,6 +63,22 @@ type MockTextAreaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement> & {
 };
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  ConfirmDialog: ({
+    open,
+    title,
+    confirmLabel,
+    onConfirm,
+  }: {
+    open: boolean;
+    title: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+  }) =>
+    open ? (
+      <div role="alertdialog" aria-label={title}>
+        <button onClick={onConfirm}>{confirmLabel}</button>
+      </div>
+    ) : null,
   PaperLoader: (props: { "aria-label": string }) => (
     <div role="img" aria-label={props["aria-label"]} />
   ),
@@ -306,14 +323,22 @@ describe("BookingWidget", () => {
   // venueSlug is mandatory for booking since #4487 — the hold lifecycle runs
   // through /public/v1/venues/:slug/holds, the only hold route an anonymous
   // widget may call.
-  const renderWidget = () => {
+  const renderWidget = (props: Partial<React.ComponentProps<typeof BookingWidget>> = {}) => {
     const client = new QueryClient();
-    return render(<BookingWidget venueId="v1" venueSlug="the-oak-table" />, {
+    return render(<BookingWidget venueId="v1" venueSlug="the-oak-table" {...props} />, {
       wrapper: ({ children }) => (
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       ),
     });
   };
+
+  it("tells the page which step the guest is on, from the first one (ADR-103)", async () => {
+    const onStepReached = vi.fn();
+    await act(async () => {
+      renderWidget({ onStepReached });
+    });
+    expect(onStepReached.mock.calls).toEqual([["date-party"]]);
+  });
 
   it("bounds the date picker by the venue's maxAdvanceBooking", async () => {
     mockApi.venues.getPublicConfig.mockResolvedValue({
@@ -770,8 +795,8 @@ describe("BookingWidget", () => {
 
     // Step 4: Payment — real PaymentStep renders (only Stripe internals mocked).
     // 4 guests × $10.00 = $40.00 is the amount Stripe actually authorizes.
-    await waitFor(() => expect(screen.getByText(/Authorize \$40\.00/)).toBeDefined());
-    fireEvent.click(screen.getByText(/Authorize \$40\.00/));
+    await screen.findByTestId("payment-element");
+    fireEvent.click(screen.getByRole("button", { name: "Authorize $40.00" }));
 
     // Step 5: Confirmation — the deposit notice must show the
     // charged TOTAL ($40.00), never the per-person base ($10.00).
@@ -856,7 +881,8 @@ describe("BookingWidget", () => {
 
     // Venue's general policy is disabled — the risky-guest override must
     // still route to the payment step.
-    await waitFor(() => expect(screen.getByText(/Authorize \$50\.00/)).toBeDefined());
+    // The loader can render the same amount before the Stripe form mounts.
+    await screen.findByTestId("payment-element");
     // Payment came first: the booking confirms only once the card is authorised.
     expect(mockApi.holds.confirmForVenue).toHaveBeenCalledTimes(1);
     mockApi.holds.confirmForVenue.mockResolvedValue({
@@ -871,7 +897,7 @@ describe("BookingWidget", () => {
       manageToken: "tok_test123",
       depositRequired: false,
     });
-    fireEvent.click(screen.getByText(/Authorize \$50\.00/));
+    fireEvent.click(screen.getByRole("button", { name: "Authorize $50.00" }));
 
     // Confirmation must show the correct cancellation terms for the deposit
     // actually collected via the override — not the blank/no-deposit case.
@@ -1004,7 +1030,7 @@ describe("BookingWidget", () => {
 
     await waitFor(() => expect(screen.getByText("Reservation Confirmed!")).toBeDefined());
     expect(screen.getByText("Add to Calendar")).toBeDefined();
-    expect(screen.getByText("Download .ics")).toBeDefined();
+    expect(screen.getByText("Apple or other calendar")).toBeDefined();
     expect(screen.getByText("Google Calendar")).toBeDefined();
     expect(screen.getByText("Outlook")).toBeDefined();
   });
@@ -1600,6 +1626,8 @@ describe("BookingWidget", () => {
     });
 
     it("moves focus to the time step's heading when the hold expires on details", async () => {
+      vi.useRealTimers();
+      vi.useFakeTimers({ now: FIXED_NOW, toFake: ["Date", "setInterval", "clearInterval"] });
       mockApi.availability.getPublicAvailability.mockResolvedValue({ data: slots });
       renderWidget();
       findTimes();
@@ -1608,12 +1636,9 @@ describe("BookingWidget", () => {
 
       // The hold runs 10 minutes; the flow's 1 s expiry check sees the clock past it.
       vi.setSystemTime(new Date(FIXED_NOW.getTime() + 11 * 60_000));
+      await act(() => vi.advanceTimersByTimeAsync(1000));
 
-      const heading = await screen.findByRole(
-        "heading",
-        { name: "Choose an available time" },
-        { timeout: 3000 }
-      );
+      const heading = await screen.findByRole("heading", { name: "Choose an available time" });
       await waitFor(() => expect(heading).toHaveFocus());
     });
   });
@@ -1753,6 +1778,7 @@ describe("BookingWidget", () => {
 
       // Failing to leave surfaces an error alert instead of swallowing the rejection
       fireEvent.click(screen.getByRole("button", { name: "Leave waitlist" }));
+      goAhead("Leave waitlist");
       const alert = await screen.findByTestId("alert");
       expect(alert).toHaveTextContent(/Could not leave waitlist/i);
 
@@ -1908,7 +1934,8 @@ describe("BookingWidget", () => {
       });
       await reachPaymentWithUpgradedTable();
 
-      fireEvent.click(await screen.findByRole("button", { name: "Authorize $40.00" }));
+      await screen.findByTestId("payment-element");
+      fireEvent.click(screen.getByRole("button", { name: "Authorize $40.00" }));
 
       await waitFor(() => expect(screen.getByText("Reservation Confirmed!")).toBeDefined());
       expect(screen.getByText(/your card secures a deposit of/i).textContent).toContain("$40.00");

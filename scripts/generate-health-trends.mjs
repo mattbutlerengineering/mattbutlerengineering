@@ -125,19 +125,26 @@ export function buildQueueEfficiencySeries(rows, options) {
 }
 
 /**
- * Mutation score (percent) per collection date, from `metrics/mutation-score.jsonl`.
- * A row without a numeric score stays as a hole.
+ * Mutation score (percent) per service and collection date, from the `packages`
+ * of each `metrics/mutation-score.jsonl` row. Every service has a point for
+ * every row: one the run has no score for stays as a hole.
  *
  * @param {readonly Record<string, unknown>[]} rows
  * @param {{ windowDays?: number, today: string }} options
- * @returns {Array<{ date: string, value: number | null, note: string | null }>}
+ * @returns {Array<{ label: string, points: Array<{ date: string, value: number | null, note: string | null }> }>}
  */
 export function buildMutationScoreSeries(rows, options) {
-  return selectTrendWindow(Array.isArray(rows) ? rows : [], options).map((row) =>
-    typeof row.mutation_score === "number"
-      ? { date: row.date, value: row.mutation_score, note: null }
-      : { date: row.date, value: null, note: "no_score_recorded" }
-  );
+  const runs = selectTrendWindow(Array.isArray(rows) ? rows : [], options);
+  const packages = [...new Set(runs.flatMap((run) => Object.keys(run.packages ?? {})))].sort();
+  return packages.map((name) => ({
+    label: name.replace(/^services\//, ""),
+    points: runs.map((run) => {
+      const score = run.packages?.[name];
+      return typeof score === "number"
+        ? { date: run.date, value: score, note: null }
+        : { date: run.date, value: null, note: "no_score_recorded" };
+    }),
+  }));
 }
 
 /**
@@ -224,9 +231,8 @@ export function buildHealthTrends({ root = ROOT, now = new Date(), windowDays } 
       points: buildQueueEfficiencySeries(processRows, options),
     },
     mutationScore: {
-      label: "Mutation score (pilot scope, %)",
       source: "metrics/mutation-score.jsonl",
-      points: buildMutationScoreSeries(mutationRows, options),
+      services: buildMutationScoreSeries(mutationRows, options),
     },
   };
 }

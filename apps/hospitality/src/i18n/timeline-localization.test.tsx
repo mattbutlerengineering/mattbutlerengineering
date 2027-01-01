@@ -290,7 +290,7 @@ describe("home and timeline in es-MX", () => {
     render(<ReservationBlock reservation={RESERVATION} style={{ left: 0, width: 100 }} isSeated />);
     const block = screen.getByTestId("reservation-block-r1");
     expect(block.getAttribute("aria-label")).toMatch(
-      /^Jane Doe 4 · .* · 2\.ª visita, grupo de 4, confirmada/
+      /^Jane Doe 4 invitados · .* · 2\.ª visita, confirmada/
     );
     expect(block.getAttribute("aria-label")).toContain("2.ª visita");
     expect(block.getAttribute("aria-label")).toContain("sentados");
@@ -333,7 +333,7 @@ describe("home and timeline in es-MX", () => {
     );
     const card = screen.getByTestId("reservation-block-r1");
     expect(card.getAttribute("aria-label")).toMatch(
-      /^Jane Doe .* · 4 invitados · 1 Confirmada, mesa 1, sentados$/
+      /^Jane Doe .* · 4 invitados · Mesa 1 Confirmada, sentados$/
     );
     expect(within(card).getByText("Confirmada")).toBeInTheDocument();
   });
@@ -491,7 +491,7 @@ describe("home and timeline in fr-CA", () => {
     unmount();
     render(<TableStatusMenu tableId="t1" tableName="Table 1" status="DIRTY" onChange={vi.fn()} />);
     expect(
-      screen.getByRole("button", { name: "Table 1 : À nettoyer. Modifier le statut" })
+      screen.getByRole("button", { name: "Table 1 : À desservir. Modifier le statut" })
     ).toBeVisible();
   });
 

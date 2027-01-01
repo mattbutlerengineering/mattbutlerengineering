@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   floorPlanSections: vi.fn(),
   tables: vi.fn(),
   updateTableStatus: vi.fn(),
+  stepTableStatusBack: vi.fn(),
   waitlist: vi.fn(),
   reservations: vi.fn(),
   serviceDate: { current: null as string | null },
@@ -74,6 +75,7 @@ vi.mock("../hooks/useTableCombinations.js", () => ({
 vi.mock("../hooks/useTables.js", () => ({
   useTables: h.tables,
   useUpdateTableStatus: () => ({ mutateAsync: h.updateTableStatus, isPending: false }),
+  useStepTableStatusBack: () => ({ mutateAsync: h.stepTableStatusBack }),
 }));
 vi.mock("../hooks/useWaitlist.js", () => ({
   useWaitlist: h.waitlist,
@@ -354,15 +356,38 @@ describe("HostStandPage", () => {
       );
       renderPage();
       const toggle = screen.getByRole("button", { name: "Tables as a list" });
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByRole("list", { name: "Tables" })).toBeVisible();
+      await userEvent.click(toggle);
       expect(toggle).toHaveAttribute("aria-expanded", "false");
       expect(screen.queryByRole("list", { name: "Tables" })).toBeNull();
 
       await userEvent.click(toggle);
       const rows = within(screen.getByRole("list", { name: "Tables" })).getAllByRole("button");
-      expect(rows.map((row) => row.textContent)).toEqual(["2Available", "10Seated"]);
+      expect(rows.map((row) => row.textContent)).toEqual(["2 Available", "10 Seated"]);
       await userEvent.click(rows[1]!);
       expect(rows[1]).toHaveAccessibleName("Table 10, Seated");
       expect(screen.getByRole("dialog")).toHaveAccessibleName(/Table 10/);
+    });
+
+    it("puts the keep-awake switch beside the list button, so the header stays on one line", () => {
+      vi.stubGlobal("navigator", { ...navigator, wakeLock: { request: vi.fn() } });
+      viewport.set("phone");
+      renderPage();
+      const beside = screen.getByRole("button", { name: "Tables as a list" }).parentElement!;
+      expect(within(beside).getByRole("switch", { name: "Keep screen awake" })).toBeVisible();
+      expect(screen.getAllByRole("switch", { name: "Keep screen awake" })).toHaveLength(1);
+      vi.unstubAllGlobals();
+    });
+
+    it("keeps the keep-awake switch in the header when there is no table list", () => {
+      vi.stubGlobal("navigator", { ...navigator, wakeLock: { request: vi.fn() } });
+      viewport.set("phone");
+      h.tables.mockReturnValue(ok([]));
+      renderPage();
+      expect(screen.queryByRole("button", { name: "Tables as a list" })).toBeNull();
+      expect(screen.getByRole("switch", { name: "Keep screen awake" })).toBeVisible();
+      vi.unstubAllGlobals();
     });
 
     it("is not offered where the plan is large enough to tap", () => {
@@ -1233,7 +1258,7 @@ describe("HostStandPage", () => {
       expect(screen.getByText(/Nut allergy/)).toBeInTheDocument();
       expect(screen.getByText("Patio")).toBeInTheDocument();
 
-      await userEvent.click(screen.getByRole("button", { name: /mark dirty/i }));
+      await userEvent.click(screen.getByRole("button", { name: /mark needs bussing/i }));
       expect(h.updateTableStatus).toHaveBeenCalledWith({ tableId: "t1", status: "DIRTY" });
     });
 
@@ -1245,7 +1270,7 @@ describe("HostStandPage", () => {
       h.tables.mockReturnValue(ok([{ ...table, status: "OCCUPIED" as const }]));
       renderPage();
       await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
-      await userEvent.click(screen.getByRole("button", { name: /mark dirty/i }));
+      await userEvent.click(screen.getByRole("button", { name: /mark needs bussing/i }));
 
       expect(h.toast).toHaveBeenCalledOnce();
       await act(async () => h.toast.mock.calls[0]![0].action.onClick());
@@ -1254,6 +1279,21 @@ describe("HostStandPage", () => {
         status: "OCCUPIED",
         reservationId: "r1",
       });
+    });
+
+    it("offers to take any other change back (ADR-099)", async () => {
+      h.updateTableStatus.mockResolvedValue({
+        table: { ...table, status: "READY" },
+        stepBack: { status: "DIRTY", forMs: 300_000 },
+      });
+      h.tables.mockReturnValue(ok([{ ...table, status: "DIRTY" as const }]));
+      renderPage();
+      await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
+      await userEvent.click(screen.getByRole("button", { name: /mark ready/i }));
+
+      expect(h.toast).toHaveBeenCalledOnce();
+      await act(async () => h.toast.mock.calls[0]![0].action.onClick());
+      expect(h.stepTableStatusBack).toHaveBeenCalledWith({ tableId: "t1", status: "DIRTY" });
     });
 
     describe("seating the guest it shows (#14365)", () => {
@@ -1415,7 +1455,23 @@ describe("HostStandPage", () => {
       });
     });
 
-    it("syncs FloorPlanCanvas status color from table operational status after Seat walk-in and Mark dirty", async () => {
+    it("says the table is ready when only the second step to available fails", async () => {
+      const dirtyTable = { ...table, status: "DIRTY" as const };
+      h.tables.mockReturnValue(ok([dirtyTable]));
+      h.updateTableStatus
+        .mockResolvedValueOnce({ ...table, status: "READY" })
+        .mockRejectedValueOnce(new Error("offline"));
+
+      renderPage();
+      await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
+      await userEvent.click(screen.getByRole("button", { name: /mark available/i }));
+
+      expect(
+        await screen.findByText(/is marked ready, but it couldn't be marked available/i)
+      ).toBeInTheDocument();
+    });
+
+    it("syncs FloorPlanCanvas status color from table operational status after Seat walk-in and Mark needs bussing", async () => {
       h.tables.mockReturnValue(ok([{ ...table, status: "AVAILABLE" as const }]));
       const view = renderPage();
       expect(screen.getByTestId("canvas").dataset.t1Status).toBe("available");
@@ -1433,7 +1489,7 @@ describe("HostStandPage", () => {
       );
       expect(screen.getByTestId("canvas").dataset.t1Status).toBe("seated");
 
-      await userEvent.click(screen.getByRole("button", { name: /mark dirty/i }));
+      await userEvent.click(screen.getByRole("button", { name: /mark needs bussing/i }));
       expect(h.updateTableStatus).toHaveBeenCalledWith({ tableId: "t1", status: "DIRTY" });
 
       // Simulate useTables refetch returning DIRTY

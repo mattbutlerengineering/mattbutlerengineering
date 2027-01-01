@@ -35,6 +35,8 @@ vi.mock("bullmq", () => {
 vi.mock("ioredis", () => {
   class MockRedis {
     quit = mocks.redisQuit;
+    del = vi.fn().mockResolvedValue(0);
+    set = vi.fn().mockResolvedValue("OK");
     status = "ready";
     constructor(_url: string, _opts?: unknown) {}
   }

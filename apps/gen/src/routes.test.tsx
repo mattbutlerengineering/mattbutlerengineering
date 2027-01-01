@@ -20,6 +20,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     const Tag = `h${level}` as "h1";
     return <Tag>{children}</Tag>;
   },
+  Spinner: () => null,
   Button: ({ children, onClick }: { children: ReactNode; onClick?: () => void }) => (
     <button onClick={onClick}>{children}</button>
   ),

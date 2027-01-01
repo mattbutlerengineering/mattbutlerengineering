@@ -2,6 +2,7 @@
 .overlay {
   position: fixed;
   inset: 0;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- fixed overlay stack (9998-10003), above every z token */
   z-index: 9998;
   background: var(--rialto-overlay);
   backdrop-filter: blur(4px);
@@ -11,12 +12,13 @@
 /* ── Panel base ──────────────────────────────── */
 .panel {
   position: fixed;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- fixed overlay stack (9998-10003), above every z token */
   z-index: 9999;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   background: var(--rialto-surface);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
 }
 
 .docked {
@@ -42,7 +44,7 @@
   bottom: 0;
   --rialto-drawer-resized-width: min(400px, calc(100vw - 48px));
   width: var(--rialto-drawer-resized-width);
-  border-inline-start: 1px solid var(--rialto-border);
+  border-inline-start: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft) 0 0 var(--rialto-radius-soft);
   box-shadow:
     -16px 0 48px color-mix(in srgb, var(--rialto-overlay) 40%, transparent),
@@ -55,7 +57,7 @@
   inset-inline-start: 0;
   bottom: 0;
   width: min(400px, calc(100vw - 48px));
-  border-inline-end: 1px solid var(--rialto-border);
+  border-inline-end: 1px solid var(--rialto-border-subtle);
   border-radius: 0 var(--rialto-radius-soft) var(--rialto-radius-soft) 0;
   box-shadow:
     16px 0 48px color-mix(in srgb, var(--rialto-overlay) 40%, transparent),
@@ -68,7 +70,7 @@
   inset-inline-end: 0;
   bottom: 0;
   height: min(50vh, 480px);
-  border-top: 1px solid var(--rialto-border);
+  border-top: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft) var(--rialto-radius-soft) 0 0;
   box-shadow:
     0 -16px 48px color-mix(in srgb, var(--rialto-overlay) 40%, transparent),
@@ -114,7 +116,7 @@
   align-items: flex-start;
   gap: var(--rialto-space-md);
   padding: var(--rialto-space-md) var(--rialto-space-lg);
-  border-bottom: 1px solid var(--rialto-border);
+  border-bottom: 1px solid var(--rialto-border-subtle);
   flex-shrink: 0;
 }
 
@@ -158,7 +160,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  margin-block-start: 2px;
+  margin-block-start: calc(var(--rialto-space-2xs) / 2);
   color: var(--rialto-plum);
 }
 
@@ -200,7 +202,7 @@
 
 /* ── Close button ────────────────────────────── */
 .close {
-  composes: aluminum from "../../styles/surfaces.module.css";
+  composes: aluminumControl from "../../styles/surfaces.module.css";
   composes: focusRing from "../../styles/surfaces.module.css";
 
   width: 28px;
@@ -254,13 +256,13 @@
   justify-content: flex-end;
   gap: var(--rialto-space-sm);
   padding: var(--rialto-space-md) var(--rialto-space-lg);
-  border-top: 1px solid var(--rialto-border);
+  border-top: 1px solid var(--rialto-border-subtle);
   flex-shrink: 0;
 }
 
 .resizeHandle {
   position: absolute;
-  z-index: 1;
+  z-index: var(--rialto-z-local);
   inset-block: 0;
   inset-inline-start: 0;
   display: grid;

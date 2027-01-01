@@ -6,10 +6,11 @@ import type { CancellationQuote } from "../../hooks/useCancellationQuote.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { UNLESS_COVERED, useFocusAfter } from "../../hooks/useFocusAfter.js";
 import {
-  describeApiError,
+  describeBookingError,
   describeGuestApiError,
   type ApiErrorDescription,
 } from "../../lib/describe-api-error.js";
+import { useUnsavedChanges } from "../../hooks/useUnsavedChanges.js";
 import styles from "./CancelReservationDialog.module.css";
 
 interface CancelReservationDialogProps {
@@ -65,13 +66,15 @@ export function CancelReservationDialog({
   variant = "staff",
 }: CancelReservationDialogProps) {
   const { t } = useTranslation();
-  const [reason, setReason] = useState<string>("guest_cancelled");
+  const [reason, setReason] = useState<string>(variant === "guest" ? "guest_cancelled" : "");
+  const [reasonMissing, setReasonMissing] = useState(false);
   const [note, setNote] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
   const [failure, setFailure] = useState<ApiErrorDescription | null>(null);
 
   const confirmRef = useRef<HTMLButtonElement>(null);
   const confirmingRef = useRef(false);
+  const reasonRef = useRef<HTMLDivElement>(null);
   const { focusAfter } = useFocusAfter();
 
   // A save in flight can only be left when it ends: closing now would hide a failure.
@@ -87,13 +90,20 @@ export function CancelReservationDialog({
 
   const handleConfirm = async () => {
     if (confirmingRef.current) return;
+    if (!reason) {
+      setReasonMissing(true);
+      reasonRef.current?.querySelector("button")?.focus();
+      return;
+    }
     confirmingRef.current = true;
     setIsLoading(true);
     setFailure(null);
     try {
       await onConfirm(reason, note);
     } catch (err) {
-      setFailure(variant === "guest" ? describeGuestCancelError(err, t) : describeApiError(err));
+      setFailure(
+        variant === "guest" ? describeGuestCancelError(err, t) : describeBookingError(err)
+      );
       if (confirmRef.current)
         focusAfter({ kind: "element", element: confirmRef.current }, UNLESS_COVERED);
     } finally {
@@ -102,10 +112,13 @@ export function CancelReservationDialog({
     }
   };
 
+  const hasUnsavedChanges = useUnsavedChanges({ reason, note });
+
   return (
     <Dialog
       open
       onClose={dismiss}
+      hasUnsavedChanges={hasUnsavedChanges && !isLoading}
       title={t("timeline.cancel.title")}
       footer={
         <div className={styles.actions}>
@@ -170,9 +183,17 @@ export function CancelReservationDialog({
         <Stack gap="md">
           {variant === "staff" && (
             <Select
+              ref={reasonRef}
               label={t("timeline.cancel.reasonLabel")}
+              placeholder={t("timeline.cancel.reasonPlaceholder")}
+              required
+              error={reasonMissing}
+              hint={reasonMissing ? t("timeline.cancel.reasonRequired") : undefined}
               value={reason}
-              onChange={setReason}
+              onChange={(next) => {
+                setReason(next);
+                setReasonMissing(false);
+              }}
               options={reasonOptions}
               disabled={isLoading}
             />

@@ -46,7 +46,7 @@ mbe agent run "Fix the login bug"    # Create worktree, run Claude, get PR
 mbe agent start "task"     # Create session via API
 mbe agent list             # List all sessions
 mbe agent status <id>      # Get session details
-mbe agent cost [id]        # Show per-turn cost breakdown or summary
+mbe agent cost [id]        # Show the cost of one session, or a summary
 mbe agent logs <id>        # Stream SSE events
 mbe agent cancel <id>      # Cancel running session
 mbe agent orchestrate "task"  # Decompose → parallel sessions → PRs

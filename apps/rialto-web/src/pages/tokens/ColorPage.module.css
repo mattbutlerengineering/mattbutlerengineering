@@ -92,6 +92,9 @@
 .border {
   background-color: var(--rialto-border);
 }
+.border-subtle {
+  background-color: var(--rialto-border-subtle);
+}
 .border-strong {
   background-color: var(--rialto-border-strong);
 }

@@ -204,5 +204,6 @@ describe("PartyInviteCard envelope", () => {
     expect(container.querySelector('[data-open="true"]')?.textContent).toContain(
       enUS.partyInvite.hint
     );
+    expect(screen.getByText("For your party")).toBeVisible();
   });
 });

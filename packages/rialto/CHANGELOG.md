@@ -1,5 +1,47 @@
 # @mattbutlerengineering/rialto
 
+## 4.3.0
+
+### Minor Changes
+
+- [#15615](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15615) [`b84024f`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/b84024f7cf79480d6bfa2c9bf3a0fe998fa4ec05) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Removed 115 component tokens that no component read. Setting one never changed anything. `--rialto-link-color` is gone as well: links use the primary text color with an underline.
+
+- [#15615](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15615) [`b84024f`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/b84024f7cf79480d6bfa2c9bf3a0fe998fa4ec05) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - The smallest text is 12px, secondary text is darker, and gold is never used for words. A new `--rialto-border-subtle` token draws card outlines, dividers and gridlines, so the edges of inputs and buttons stand out. `Card` moves on hover only when it is `interactive` or has `tilt`.
+
+- [#15619](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15619) [`f5dbaf2`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/f5dbaf25bf275574ed9a8230f33392c85af82f8d) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `Dialog` and `Drawer` take `hasUnsavedChanges`: while it is true, Escape and the backdrop ask before they close.
+
+### Patch Changes
+
+- [#15594](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15594) [`64de09b`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/64de09b22c88e47b04427772aaedf3705e7db3c5) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - A dialog opened from inside a Card now covers the page. The lift a Card gets on hover used to squeeze the dialog into the card.
+
+- [#15627](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15627) [`9599792`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/9599792fb376029cc85d2e550a8449b147b3b441) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ConfirmDialog takes one answer: a second tap while it fades out does nothing.
+
+- [#15627](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15627) [`9599792`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/9599792fb376029cc85d2e550a8449b147b3b441) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Links inside a paragraph are underlined, and the Hero subtitle is 16px on phones.
+
+- [#15594](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15594) [`64de09b`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/64de09b22c88e47b04427772aaedf3705e7db3c5) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Gate Button, Card, Table, and DataTable `:hover` styles behind `@media (hover: hover) and (pointer: fine)` (ADR-074) and replace literal CSS animation durations with `--rialto-duration-*` tokens (ADR-033).
+
+- [#15597](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15597) [`de42d45`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/de42d4550bfc50eeb082897d7703aa1f3e2d9610) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - More component styles read Rialto tokens, so spacing, weight and corners follow the active vibe. The default vibe looks the same. Layout breakpoints move by one pixel to the shared widths.
+
+- [#15631](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15631) [`95a3ea0`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/95a3ea04dd3d2ed8cc6549a0a08f4bbe0e2530ae) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Select: repeating a letter now steps through every option that starts with it, like a native select.
+
+- [#15597](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15597) [`de42d45`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/de42d4550bfc50eeb082897d7703aa1f3e2d9610) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - A dialog opened from inside a tilting `Card` now covers the page instead of staying inside the card.
+
+- [#15619](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15619) [`f5dbaf2`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/f5dbaf25bf275574ed9a8230f33392c85af82f8d) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `Toggle` is 44px tall to a finger, like `Checkbox` and `Button`.
+
+## 4.2.10
+
+### Patch Changes
+
+- [#15589](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15589) [`17a3c7d`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/17a3c7dc7ead5316aff573da2d07512ed1a6cfe5) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Button: `isLoading` now sets `aria-disabled` instead of native `disabled`, so a focused button keeps focus. It still ignores click and keyboard activation and does not submit its form. A focused `aria-disabled` Button also shows its focus ring.
+
+- [#15588](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15588) [`82d8f2b`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/82d8f2b386a5ce3ff44731b50db1831fa64bb4e6) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - A menu, list or popover opened while its dialog is still opening now lines up with its trigger.
+
+- [#15587](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15587) [`915b454`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/915b4540f4ce6b14b5d6fc57eee1576085e11b2b) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - NumberInput no longer keeps changing its value after two overlapping presses on its stepper buttons.
+
+- [#15562](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15562) [`4674ca3`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/4674ca3503b7210c1f8995191cf48f037d13dd8a) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - The typed date field reads an abbreviated month that starts only one month name, such as "5 Sep" in en-GB.
+
+- [#15577](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15577) [`8d47891`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/8d47891761a15c6e920d286f1f90c8f1a1705d86) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - The neon sign's plate is flat, so it no longer reads as a button, and headings share their words over their lines instead of leaving one alone.
+
 ## 4.2.9
 
 ### Patch Changes

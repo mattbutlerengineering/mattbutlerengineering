@@ -1,8 +1,8 @@
 import { lazy, Suspense } from "react";
 import type { ReactNode } from "react";
 import type { RouteObject } from "react-router";
-import { Text } from "@mattbutlerengineering/rialto";
 import { App, CallbackRedirect } from "./App.js";
+import { LoadingScreen } from "./components/LoadingScreen.js";
 import { NOT_FOUND_ROUTE_HANDLE } from "./not-found-route.js";
 
 const PlaygroundPage = lazy(() =>
@@ -15,20 +15,8 @@ const NotFoundPage = lazy(() =>
   import("./pages/NotFoundPage.js").then((m) => ({ default: m.NotFoundPage }))
 );
 
-function LoadingFallback() {
-  return (
-    <div
-      style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100vh" }}
-    >
-      <Text variant="body" color="secondary">
-        Loading...
-      </Text>
-    </div>
-  );
-}
-
 function page(node: ReactNode) {
-  return <Suspense fallback={<LoadingFallback />}>{node}</Suspense>;
+  return <Suspense fallback={<LoadingScreen />}>{node}</Suspense>;
 }
 
 /**

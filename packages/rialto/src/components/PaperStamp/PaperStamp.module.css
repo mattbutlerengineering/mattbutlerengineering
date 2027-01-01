@@ -10,14 +10,18 @@
   border-radius: var(--rialto-radius-default);
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-lg);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- heavier than any weight token */
   font-weight: 700;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- no tracking token at this value */
   letter-spacing: 0.16em;
   text-transform: uppercase;
   transform: rotate(var(--paperstamp-tilt));
   /* Patchy ink: never below 85% so the label stays legible. */
+  /* stylelint-disable color-named, function-disallowed-list -- mask stop: only its alpha counts, it is never painted */
   mask-image:
     radial-gradient(circle at 20% 30%, rgb(0 0 0 / 0.85), black 30%),
     radial-gradient(circle at 75% 70%, rgb(0 0 0 / 0.88), black 25%);
+  /* stylelint-enable color-named, function-disallowed-list */
   mask-composite: intersect;
   animation: press var(--rialto-duration-scene) var(--rialto-ease-precision)
     var(--rialto-duration-slow) both;

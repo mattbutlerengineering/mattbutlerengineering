@@ -37,7 +37,7 @@
 
 .preview {
   background: var(--rialto-surface-elevated);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   padding: var(--rialto-space-sm) var(--rialto-space-md);
   display: flex;

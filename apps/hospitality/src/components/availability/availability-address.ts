@@ -2,8 +2,8 @@
  * The only place an Availability address is built or read (availability-hub architecture.md
  * "Address module"). Callers name a target; this module decides the address.
  *
- * The hub is the index; booking rules and History are pages of their own at `booking-rules` and
- * `history`, and so is regular hours at `hours`. Until the item
+ * The hub is the index; booking rules is a page of its own at `booking-rules`, and so
+ * is regular hours at `hours`. Until the item
  * that builds any other view lands, its target resolves to the tab of today's page that does the
  * same job, so no link leads to a missing view. Today's page is mounted at `calendar`.
  * The item that builds a view gives its target its own path in `availabilityPath`; old addresses
@@ -56,17 +56,17 @@ type AvailabilityView =
       readonly date?: string;
     }
   | { readonly view: "bookingRules" }
-  | { readonly view: "history" }
   /** The floor plans ("Where guests sit"); `floorPlanId` opens one plan's editor. */
   | { readonly view: "floorPlans"; readonly floorPlanId?: string }
-  /** Explain this day: `date` and `partySize` ride in the address so the page can be shared. */
-  | { readonly view: "explain"; readonly date?: string; readonly partySize?: number }
-  /** Walk one request through the eight gates; the whole request rides in the address. */
+  /**
+   * Explain this day: everything rides in the address so the page can be shared. `time` opens the
+   * walk of that one request through the eight gates, and `channel` is who it was booked by.
+   */
   | {
-      readonly view: "walk";
+      readonly view: "explain";
       readonly date?: string;
-      readonly time?: string;
       readonly partySize?: number;
+      readonly time?: string;
       readonly channel?: WalkChannel;
     }
   | { readonly view: "map" };
@@ -130,7 +130,7 @@ export function parseAvailabilityEntry(search: string | URLSearchParams): Availa
 
 /**
  * The tab of today's page that does a view's job; none for the views it lands on by itself, and
- * none for booking rules and History, which have their own paths.
+ * none for booking rules, which has its own path.
  */
 const PAGE_TAB: Readonly<Record<AvailabilityView["view"], AvailabilityTab | undefined>> = {
   hub: undefined,
@@ -143,10 +143,8 @@ const PAGE_TAB: Readonly<Record<AvailabilityView["view"], AvailabilityTab | unde
   closures: undefined,
   calendar: "calendar",
   bookingRules: undefined,
-  history: undefined,
   floorPlans: undefined,
   explain: undefined,
-  walk: undefined,
   map: undefined,
 };
 
@@ -159,8 +157,11 @@ const HOURS = `${ROUTE}/hours`;
 export const readHoursService = (location: { readonly search: string }): string | null =>
   new URLSearchParams(location.search).get("service") || null;
 
-/** History, a page of its own. */
-const HISTORY = `${ROUTE}/history`;
+/** Who changed availability, with undo: a filtered view of Activity, not an Availability page. */
+export const availabilityHistoryPath = (venueId?: string | null): string =>
+  "/activity?category=availability&preset=all" +
+  // Activity covers the venue's whole group unless it is told which one.
+  (venueId ? `&venue=${encodeURIComponent(venueId)}` : "");
 
 /** The Seasonal hours list, its editor at `new` and `:scheduleId`. Compare services at `compare` (E4.7). */
 const SEASONAL = `${ROUTE}/seasonal`;
@@ -180,27 +181,6 @@ const EXPLAIN = `${ROUTE}/explain`;
 const EXPLAIN_DEFAULT_PARTY = 2;
 export const EXPLAIN_PARTY_MAX = 20;
 
-/**
- * The date and party size an Explain this day address names. A date that is not a real day is
- * `null` (the page then asks); a party outside 1 to 20 reads as the default.
- */
-export function readExplainAddress(location: { readonly search: string }): {
-  readonly date: string | null;
-  readonly partySize: number;
-} {
-  const params = new URLSearchParams(location.search);
-  const date = params.get("date");
-  const party = Number(params.get("partySize"));
-  const valid = Number.isInteger(party) && party >= 1 && party <= EXPLAIN_PARTY_MAX;
-  return {
-    date: date !== null && isDate(date) ? date : null,
-    partySize: valid ? party : EXPLAIN_DEFAULT_PARTY,
-  };
-}
-
-/** The gate walkthrough, inside Explain (ADR-043). */
-const WALK = `${EXPLAIN}/walk`;
-const WALK_DEFAULT_TIME = "19:00";
 const WALK_TIME_SHAPE = /^(\d{1,2}):(\d{2})$/;
 /** Latest start hour a walk may name; a service past midnight belongs to the day it opens on. */
 const WALK_TIME_MAX_HOUR = 29;
@@ -215,36 +195,37 @@ const walkTime = (value: string | null): string | null => {
   return `${String(hours).padStart(2, "0")}:${match[2]}`;
 };
 
-const shiftHours = (time: string, by: number): string =>
-  `${String(Number(time.slice(0, 2)) + by).padStart(2, "0")}${time.slice(2)}`;
-
-/** A walk's time on the clock: "24:30" is 00:30 the next day. */
-export function walkClock(time: string): { readonly clock: string; readonly nextDay: boolean } {
-  const nextDay = Number(time.slice(0, 2)) >= 24;
-  return { clock: nextDay ? shiftHours(time, -24) : time, nextDay };
-}
-
-/** The walk time for a clock time picked while `current` is shown: past midnight, it stays that night. */
-export function pickWalkTime(clock: string, current: string): string {
-  return walkClock(current).nextDay ? (walkTime(shiftHours(clock, 24)) ?? clock) : clock;
-}
-
-/** The walk for one Explain row: that date, the row's time (a service-day minute), party and channel. */
-export function walkPathForTime(request: {
-  readonly date: string;
-  readonly minute: number;
-  readonly partySize: number;
-  readonly channel: WalkChannel;
-}): string {
+/** The walk's time for a service-day minute: 1530 is "25:30", still that night. */
+export function walkTimeOf(minute: number): string {
   const pad = (n: number) => String(n).padStart(2, "0");
-  const { date, minute, partySize, channel } = request;
-  return availabilityPath({
-    view: "walk",
-    date,
-    time: `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`,
-    partySize,
-    channel,
-  });
+  return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+}
+
+/** The service-day minute a walk's time stands for. */
+export const walkMinuteOf = (time: string): number =>
+  Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+
+/**
+ * What an Explain this day address names, each field read on its own. A date that is not a real
+ * day is `null` (the page uses today), as is a time that is not one (no walk is open); a party
+ * outside 1 to 20 reads as the default.
+ */
+export function readExplainAddress(location: { readonly search: string }): {
+  readonly date: string | null;
+  readonly partySize: number;
+  readonly time: string | null;
+  readonly channel: WalkChannel;
+} {
+  const params = new URLSearchParams(location.search);
+  const date = params.get("date");
+  const party = Number(params.get("partySize"));
+  const valid = Number.isInteger(party) && party >= 1 && party <= EXPLAIN_PARTY_MAX;
+  return {
+    date: date !== null && isDate(date) ? date : null,
+    partySize: valid ? party : EXPLAIN_DEFAULT_PARTY,
+    time: walkTime(params.get("time")),
+    channel: params.get("channel") === "phone" ? "phone" : "online",
+  };
 }
 
 const SEATING_DATE_PARAM = "seatingDate";
@@ -257,7 +238,7 @@ export function readSeatingRequest(
   const date = params.get(SEATING_DATE_PARAM);
   const time = walkTime(params.get(SEATING_TIME_PARAM));
   if (!date || !isDate(date) || !time) return null;
-  return { date, minute: Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) };
+  return { date, minute: walkMinuteOf(time) };
 }
 
 /** The same params without the seating they asked for, so it is asked once. */
@@ -269,27 +250,7 @@ export function withoutSeatingRequest(params: URLSearchParams): URLSearchParams 
 }
 
 /**
- * The request a walk address names. Each field is read on its own: a date that is not a real day
- * is `null` (the page uses today), anything else invalid reads as its default.
- */
-export function readWalkAddress(location: { readonly search: string }): {
-  readonly date: string | null;
-  readonly time: string;
-  readonly partySize: number;
-  readonly channel: WalkChannel;
-} {
-  const params = new URLSearchParams(location.search);
-  const explain = readExplainAddress(location);
-  return {
-    date: explain.date,
-    time: walkTime(params.get("time")) ?? WALK_DEFAULT_TIME,
-    partySize: explain.partySize,
-    channel: params.get("channel") === "phone" ? "phone" : "online",
-  };
-}
-
-/**
- * The views with a path of their own: the hub, booking rules, History, regular hours, and Closures
+ * The views with a path of their own: the hub, booking rules, regular hours, and Closures
  * and pauses. The Availability map is retired (#10032): the rail in the sidebar shows the same
  * tree, so its target lands on the hub, and `/availability/map` redirects there.
  */
@@ -300,11 +261,9 @@ const OWN_PATHS: Readonly<Partial<Record<AvailabilityView["view"], string>>> = {
   blocks: `${ROUTE}/blocks`,
   hours: HOURS,
   bookingRules: BOOKING_RULES,
-  history: HISTORY,
   closures: CLOSURES,
   specialDates: SPECIAL_DATES,
   explain: EXPLAIN,
-  walk: WALK,
   map: ROUTE,
 };
 
@@ -389,14 +348,12 @@ export function availabilityPath(target: AvailabilityTarget): string {
     if (target.view === "seasonal" && target.screen === "new" && target.copy) {
       params.set("copy", target.copy);
     }
-    if (target.view === "explain" || target.view === "walk") {
+    if (target.view === "explain") {
       if (target.date && isDate(target.date)) params.set("date", target.date);
       if (target.partySize) params.set("partySize", String(target.partySize));
-    }
-    if (target.view === "walk") {
       const time = walkTime(target.time ?? null);
       if (time) params.set("time", time);
-      if (target.channel) params.set("channel", target.channel);
+      if (time && target.channel) params.set("channel", target.channel);
     }
     setOverlay(params, target);
     return withSearch(ownPath, params);

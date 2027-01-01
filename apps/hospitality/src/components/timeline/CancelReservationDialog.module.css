@@ -8,7 +8,7 @@
 
 .feeBanner {
   background: var(--rialto-surface-recessed);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   padding: var(--rialto-space-sm) var(--rialto-space-md);
   font-size: var(--rialto-text-sm);

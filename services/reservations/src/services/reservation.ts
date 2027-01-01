@@ -8,6 +8,7 @@ import {
   type CreateReservationRequest,
   type UpdateReservationRequest,
   type WalkInRequest,
+  EVENT_HOLD_RELEASE_REASONS,
   type PaginatedResponse,
   type VenueSettings,
 } from "@mbe/types";
@@ -332,10 +333,18 @@ export const reservationService = {
         : scope === "recent"
           ? { OR: [{ status: { in: closed } }, { endTime: { lt: now } }] }
           : {};
+    // A released event hold is a cancelled row, but the guest never had that booking. The null
+    // branch is needed: SQL `NOT IN` drops rows that have no reason.
+    const notReleasedHold: Prisma.ReservationWhereInput = {
+      OR: [
+        { cancellationReason: null },
+        { cancellationReason: { notIn: [...EVENT_HOLD_RELEASE_REASONS] } },
+      ],
+    };
 
     const rows = await inVenueTransaction(prisma, venueId, (tx) =>
       tx.reservation.findMany({
-        where: { venueId, guestId, ...filter },
+        where: { venueId, guestId, ...filter, AND: [notReleasedHold] },
         orderBy: [{ startTime: scope === "upcoming" ? "asc" : "desc" }],
         take: limit,
         include: { table: true },

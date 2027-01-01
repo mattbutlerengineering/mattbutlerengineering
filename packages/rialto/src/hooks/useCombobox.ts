@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from "react";
 import { searchText } from "../utils/search-text";
+import { findTypeaheadMatch } from "../utils/typeahead";
 
 /**
  * A single item in the combobox listbox. `value` is the stable identity,
@@ -150,26 +151,22 @@ export function useCombobox({
       typeaheadTimerRef.current = setTimeout(() => (typeaheadRef.current = ""), TYPEAHEAD_RESET_MS);
 
       const query = typeaheadRef.current;
-      // A first letter moves on; more letters keep the current match while it still fits.
-      const from = query.length > 1 ? focusedIndex : focusedIndex + 1;
-      const startIndex = open ? Math.max(from, 0) : 0;
-
-      // Search from current position, then wrap around.
-      for (let i = 0; i < items.length; i++) {
-        const idx = (startIndex + i) % items.length;
+      const current = open ? focusedIndex : items.findIndex((o) => o.value === value);
+      const match = findTypeaheadMatch(query, current, items.length, (idx, prefix) => {
         const opt = items[idx];
-        if (opt && !opt.disabled && searchText(opt.label).startsWith(query)) {
-          if (open) {
-            setFocusedIndex(idx);
-          } else {
-            // When closed, type-ahead selects directly.
-            select(opt.value);
-          }
-          return;
-        }
+        return !!opt && !opt.disabled && searchText(opt.label).startsWith(prefix);
+      });
+
+      const found = items[match];
+      if (!found) return;
+      if (open) {
+        setFocusedIndex(match);
+      } else {
+        // When closed, type-ahead selects directly.
+        select(found.value);
       }
     },
-    [open, focusedIndex, items, select]
+    [open, focusedIndex, value, items, select]
   );
 
   // Input mode: only Up/Down, Enter, Escape and Tab; text keys belong to the input.

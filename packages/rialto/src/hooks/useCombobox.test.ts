@@ -179,6 +179,35 @@ describe("useCombobox", () => {
       act(() => result.current.handleKeyDown(keyEvent("c")));
       expect(onSelect).toHaveBeenCalledWith("ca");
     });
+
+    const days: ComboboxItem[] = ["Monday", "Tuesday", "Wednesday", "Thursday"].map((label) => ({
+      value: label,
+      label,
+    }));
+
+    it("moves to the next match when a letter is repeated while open", () => {
+      const { result } = renderHook(() => useCombobox({ items: days }));
+      act(() => result.current.openWithFocus());
+      const focused = [1, 2, 3].map(() => {
+        act(() => result.current.handleKeyDown(keyEvent("t")));
+        return days[result.current.focusedIndex]?.label;
+      });
+      expect(focused).toEqual(["Tuesday", "Thursday", "Tuesday"]);
+    });
+
+    it.each([0, 600])("cycles matches from the selection when closed, %i ms apart", (gap) => {
+      const picked: string[] = [];
+      const { result, rerender } = renderHook(
+        ({ value }) => useCombobox({ items: days, value, onSelect: (v) => picked.push(v) }),
+        { initialProps: { value: "Monday" } }
+      );
+      for (let press = 0; press < 3; press++) {
+        act(() => result.current.handleKeyDown(keyEvent("t")));
+        rerender({ value: picked.at(-1)! });
+        act(() => vi.advanceTimersByTime(gap));
+      }
+      expect(picked).toEqual(["Tuesday", "Thursday", "Tuesday"]);
+    });
   });
 
   describe("selection", () => {

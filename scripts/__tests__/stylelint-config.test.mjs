@@ -22,6 +22,44 @@ async function warnings(code, codeFilename = MODULE) {
 const rulesFor = async (declarations) =>
   (await warnings(`.a { ${declarations} }`)).map((warning) => warning.rule);
 
+describe("dividers (ADR-096)", () => {
+  it.each([
+    "border-block-end: 1px solid var(--rialto-border);",
+    "border-inline-start: 2px solid var(--rialto-border);",
+    "border-bottom-color: var(--rialto-border);",
+  ])("rejects %s", async (declaration) => {
+    const found = await warnings(`.a { ${declaration} }`);
+    expect(found.map(({ text }) => text).join()).toContain("--rialto-border-subtle");
+  });
+
+  it.each([
+    "border-block-end: 1px solid var(--rialto-border-subtle);",
+    "border-block-end: 1px solid var(--rialto-border-strong);",
+    "border: 1px solid var(--rialto-border);",
+  ])("accepts %s", async (declaration) => {
+    expect(await rulesFor(declaration)).toEqual([]);
+  });
+});
+
+describe("gold text (ADR-093)", () => {
+  it.each(["color: var(--rialto-accent);", "color: var(--rialto-accent-hover);"])(
+    "rejects %s",
+    async (declaration) => {
+      const found = await warnings(`.a { ${declaration} }`);
+      expect(found.map(({ text }) => text).join()).toContain("ADR-093");
+    }
+  );
+
+  it.each([
+    "background: var(--rialto-accent);",
+    "border-color: var(--rialto-accent);",
+    "color: var(--rialto-accent-foreground);",
+    "color: color-mix(in srgb, var(--rialto-accent) 70%, var(--rialto-text-primary));",
+  ])("accepts %s", async (declaration) => {
+    expect(await rulesFor(declaration)).toEqual([]);
+  });
+});
+
 describe("color tokens", () => {
   it.each([
     "color: #fff;",

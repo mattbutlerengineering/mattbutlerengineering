@@ -580,7 +580,7 @@ describe("TableShape", () => {
       expect(glyph()).toBeNull();
     });
 
-    it("tells reserved-soon from needs-bussing by glyph, with no new colour", () => {
+    it("tells reserved-soon from needs-bussing by glyph too", () => {
       const { unmount } = render(
         <TableShape table={makeTable()} {...defaultProps} status="reserved-soon" />
       );
@@ -712,8 +712,8 @@ describe("TableShape", () => {
     it("renders the reserved-soon status color when status is reserved-soon", () => {
       const table = makeTable({ isActive: true });
       render(<TableShape table={table} {...defaultProps} status="reserved-soon" />);
-      // reserved-soon color mirrors --rialto-accent (#b0841e)
-      expect(tableSurface().getAttribute("data-fill")).toBe("#b0841e");
+      // reserved-soon color mirrors --rialto-plum (#7a2e6a)
+      expect(tableSurface().getAttribute("data-fill")).toBe("#7a2e6a");
     });
 
     it("renders the available status color when status is explicitly available and the table has no custom color", () => {
@@ -850,7 +850,7 @@ describe("TableShape", () => {
     // fallbacks, not just the originally-fixed "available" case.
     it.each([
       ["available", "--rialto-success"],
-      ["reserved-soon", "--rialto-accent"],
+      ["reserved-soon", "--rialto-plum"],
       ["seated", "--rialto-error"],
       ["needs-bussing", "--rialto-warning"],
     ] as const)(
@@ -864,7 +864,7 @@ describe("TableShape", () => {
 
     it.each([
       ["available", "--rialto-success"],
-      ["reserved-soon", "--rialto-accent"],
+      ["reserved-soon", "--rialto-plum"],
       ["seated", "--rialto-error"],
       ["needs-bussing", "--rialto-warning"],
     ] as const)(

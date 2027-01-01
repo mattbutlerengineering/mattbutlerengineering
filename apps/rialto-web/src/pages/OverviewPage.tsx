@@ -58,7 +58,7 @@ export function OverviewPage() {
             <Button
               variant="secondary"
               className={styles.browseCta}
-              onClick={() => navigate(FIRST_COMPONENT_PATH)}
+              onClick={() => navigate(FIRST_COMPONENT_PATH, { viewTransition: true })}
             >
               Browse components
             </Button>
@@ -109,8 +109,9 @@ export function OverviewPage() {
               <Card
                 key={section.label}
                 variant="elevated"
+                interactive
                 className={styles.categoryCard}
-                onClick={() => firstItem && navigate(firstItem.path)}
+                onClick={() => firstItem && navigate(firstItem.path, { viewTransition: true })}
                 style={{ cursor: "pointer" }}
                 role="button"
                 tabIndex={0}
@@ -119,7 +120,7 @@ export function OverviewPage() {
                 onKeyDown={(e) => {
                   if ((e.key === "Enter" || e.key === " ") && firstItem) {
                     e.preventDefault();
-                    navigate(firstItem.path);
+                    navigate(firstItem.path, { viewTransition: true });
                   }
                 }}
               >

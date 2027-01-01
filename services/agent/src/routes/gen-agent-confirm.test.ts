@@ -212,7 +212,7 @@ describe("POST /api/gen/agent/confirm (#12940)", () => {
       outcome: "saved",
       toolName: "update_table_status",
       actionId: "act-1",
-      summary: "Updated table 3 to dirty.",
+      summary: "Updated table 3 to needs bussing.",
     });
 
     // Table statuses only move forward, so there is nothing to offer (#14895).

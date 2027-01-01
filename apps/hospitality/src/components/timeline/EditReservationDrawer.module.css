@@ -3,7 +3,7 @@
   align-items: center;
   justify-content: space-between;
   padding: var(--rialto-space-lg);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   flex-shrink: 0;
 }
 
@@ -115,7 +115,7 @@
   gap: var(--rialto-space-sm);
   justify-content: flex-end;
   padding: var(--rialto-space-lg);
-  border-block-start: 1px solid var(--rialto-border);
+  border-block-start: 1px solid var(--rialto-border-subtle);
   flex-shrink: 0;
 }
 

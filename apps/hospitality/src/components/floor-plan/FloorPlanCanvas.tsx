@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, useId, useMemo } from "react";
+import { useState, useRef, useEffect, useCallback, useId, useLayoutEffect, useMemo } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Stage, Layer } from "react-konva";
 import { useTranslation } from "react-i18next";
@@ -17,11 +17,14 @@ import {
   CANVAS_WIDTH,
   CANVAS_HEIGHT,
   GRID_SIZE,
+  SEAT_GAP,
   SHAPE_DEFAULTS,
+  seatSize,
   snapToGrid,
   type Point,
   type WallEnd,
 } from "./floor-plan-geometry.js";
+import { tableBounds } from "./room-geometry.js";
 import { floorPlanGridStyle } from "./floor-plan-grid.js";
 import type { TableDisplayStatus } from "./table-status.js";
 import type { GuestSignalBadge } from "../timeline/guest-signal-badge.js";
@@ -43,6 +46,8 @@ const ARROW_DELTAS: Readonly<Record<string, readonly [number, number]>> = {
  * overlay covers tables, and the page title already names the plan (#10037).
  */
 const NAME_OVERLAY_MIN_SCALE = 0.5;
+/** The name overlay's inset from the canvas corner (`--rialto-space-xs`). */
+const NAME_OVERLAY_INSET = 8;
 /** The widest classic scrollbar (Windows). */
 const MAX_SCROLLBAR_WIDTH = 17;
 
@@ -163,6 +168,31 @@ const CANDIDATE_KEYS: Readonly<Record<string, CandidateKeyAction>> = {
   Escape: "cancel",
 };
 
+/** Whether a name overlay of this size, in the top corner, would sit on a table or its chairs. */
+function coversTable(
+  size: { readonly width: number; readonly height: number },
+  tables: readonly Table[],
+  scale: number
+): boolean {
+  return tables.some(({ shapeMetadata: meta, capacity }) => {
+    const defaults = SHAPE_DEFAULTS[meta?.shape ?? "rectangle"];
+    const { left, top, right, bottom } = tableBounds({
+      x: meta?.x ?? 100,
+      y: meta?.y ?? 100,
+      width: meta?.width ?? defaults.width,
+      height: meta?.height ?? defaults.height,
+      rotation: meta?.rotation ?? 0,
+    });
+    const chairs = SEAT_GAP + seatSize(capacity).height;
+    return (
+      (left - chairs) * scale < NAME_OVERLAY_INSET + size.width &&
+      (right + chairs) * scale > NAME_OVERLAY_INSET &&
+      (top - chairs) * scale < NAME_OVERLAY_INSET + size.height &&
+      (bottom + chairs) * scale > NAME_OVERLAY_INSET
+    );
+  });
+}
+
 export function FloorPlanCanvas({
   floorPlan,
   tables,
@@ -197,6 +227,17 @@ export function FloorPlanCanvas({
   const [dimensions, setDimensions] = useState({ width: CANVAS_WIDTH, height: CANVAS_HEIGHT });
   const [draggingTableId, setDraggingTableId] = useState<string | null>(null);
   const [scale, setScale] = useState(1);
+  const nameOverlayRef = useRef<HTMLDivElement>(null);
+  const [nameOverlaySize, setNameOverlaySize] = useState({ width: 0, height: 0 });
+  // The name, its language and the canvas width all change its size.
+  useLayoutEffect(() => {
+    const overlay = nameOverlayRef.current;
+    if (!overlay) return;
+    const { offsetWidth: width, offsetHeight: height } = overlay;
+    setNameOverlaySize((size) =>
+      size.width === width && size.height === height ? size : { width, height }
+    );
+  }, [floorPlan.name, floorPlan.isActive, guestView, scale, dimensions.width, t]);
 
   // Seat drag drop: hit-test the keyboard overlay's per-table buttons (they coincide with the
   // shapes and follow the canvas scale) against the pointer-up position.
@@ -447,7 +488,15 @@ export function FloorPlanCanvas({
 
         {/* Floor plan name overlay */}
         {!guestView && scale >= NAME_OVERLAY_MIN_SCALE && (
-          <div className={styles.nameOverlay}>
+          <div
+            ref={nameOverlayRef}
+            className={styles.nameOverlay}
+            style={
+              coversTable(nameOverlaySize, tables, scale)
+                ? { opacity: 0, pointerEvents: "none" }
+                : undefined
+            }
+          >
             {floorPlan.name}
             {floorPlan.isActive && (
               <Text className={styles.activeLabel}>{t("floorPlan.canvas.active")}</Text>

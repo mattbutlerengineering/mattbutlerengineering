@@ -15,8 +15,8 @@ describe("reservation-display", () => {
       expect(STATUS_BADGE_VARIANT.CONFIRMED).toBe("success");
     });
 
-    it("maps CANCELLED to error", () => {
-      expect(STATUS_BADGE_VARIANT.CANCELLED).toBe("error");
+    it("maps CANCELLED to neutral", () => {
+      expect(STATUS_BADGE_VARIANT.CANCELLED).toBe("neutral");
     });
 
     it("maps COMPLETED to neutral", () => {
@@ -29,15 +29,14 @@ describe("reservation-display", () => {
   });
 
   describe("formatReservationTime", () => {
-    it("formats an ISO datetime to HH:MM", () => {
-      // Use a fixed UTC time; locale formatting will produce HH:MM
-      const result = formatReservationTime("2026-01-15T18:30:00Z");
-      expect(result).toMatch(/\d{1,2}:\d{2}/);
+    it("formats an ISO datetime without zero-padded hours in en-US", () => {
+      expect(formatReservationTime("2026-01-15T18:00:00Z", "en-US", "UTC")).toBe("6:00 PM");
+      expect(formatReservationTime("2026-06-22T09:05:00Z", "en-US", "UTC")).toBe("9:05 AM");
     });
 
-    it("returns a non-empty string for a valid ISO string", () => {
-      const result = formatReservationTime("2026-06-22T09:00:00Z");
-      expect(result.length).toBeGreaterThan(0);
+    it("formats times according to the given locale and time zone", () => {
+      expect(formatReservationTime("2026-01-15T18:00:00Z", "en-GB", "UTC")).toBe("18:00");
+      expect(formatReservationTime("2026-01-15T18:00:00Z", "fr-CA", "UTC")).toMatch(/18\s*h\s*00/);
     });
   });
 

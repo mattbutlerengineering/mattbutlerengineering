@@ -447,7 +447,7 @@ describe("InvitePage", () => {
     renderPage();
     await waitFor(() => expect(screen.getByText("The Oak Table")).toBeDefined());
 
-    fireEvent.click(screen.getByRole("button", { name: "Download .ics" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apple or other calendar" }));
 
     expect(mockBuildIcs).toHaveBeenCalledTimes(1);
     const opts = mockBuildIcs.mock.calls[0]![2] as { cancellationUrl?: string } | undefined;
@@ -481,7 +481,7 @@ describe("InvitePage", () => {
       "The Oak Table, 1 Market St, Portland, OR 97201, US"
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Download .ics" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apple or other calendar" }));
     const ics = (mockDownload.mock.calls[0]![0] as string).replace(/\r\n /g, "");
     expect(ics).toContain("LOCATION:The Oak Table\\, 1 Market St\\, Portland\\, OR 97201\\, US");
     expect(ics).toContain("DTEND:20260615T203000");

@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
+import { createMemoryRouter, Outlet, RouterProvider, useLocation } from "react-router";
 import { axe } from "vitest-axe";
 import type { DayTraceResult } from "@mbe/types";
 import { venue } from "../components/availability/hub/hub-rows-test-helpers.js";
@@ -23,6 +23,13 @@ vi.mock("../hooks/useDayTrace.js", () => ({
     return trace.value;
   },
 }));
+const walk = vi.hoisted(() => ({ params: vi.fn() }));
+vi.mock("../hooks/useWalkRequest.js", () => ({
+  useWalkRequest: (params: unknown) => {
+    walk.params(params);
+    return { data: BLOCKED_WALK, isLoading: false, error: null, refetch: vi.fn() };
+  },
+}));
 vi.mock("../hooks/useFloorPlans.js", () => ({
   useVenueFloorPlanSections: () => ({ data: [], isLoading: false, error: null }),
 }));
@@ -37,6 +44,8 @@ import {
   testScope,
   type ScopeFields,
 } from "../components/availability/availability-scope-test-helpers.js";
+import { BLOCKED_WALK } from "../components/availability/walk-test-fixtures.js";
+import { WalkRedirect } from "../components/availability/WalkRedirect.js";
 import { AvailabilityExplainPage } from "./AvailabilityExplainPage.js";
 
 const day = resolveDayV2(
@@ -98,6 +107,11 @@ function scopeOf(rest: Partial<ScopeFields> = {}): AvailabilityScope {
   });
 }
 
+function Where() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="where">{`${pathname}${search}`}</output>;
+}
+
 function renderPage(
   entry = "/availability/explain?date=2026-12-04&partySize=2",
   scope = scopeOf()
@@ -106,10 +120,16 @@ function renderPage(
     [
       {
         path: "availability",
-        element: <Outlet context={scope} />,
+        element: (
+          <>
+            <Outlet context={scope} />
+            <Where />
+          </>
+        ),
         children: [
           { index: true, element: <div>Hub</div> },
           { path: "explain", element: <AvailabilityExplainPage /> },
+          { path: "explain/walk", element: <WalkRedirect /> },
         ],
       },
     ],
@@ -212,16 +232,100 @@ describe("AvailabilityExplainPage", () => {
     );
   });
 
-  it("offers a Walk action on every row, carrying the row's time, party and channel", () => {
-    renderPage();
-    const rows = screen.getAllByRole("listitem").filter((el) => el.hasAttribute("data-outcome"));
-    expect(
-      within(rows[1]!).getByRole("link", { name: "Walk 7:00 PM through the gates" })
-    ).toHaveAttribute(
-      "href",
-      "/availability/explain/walk?date=2026-12-04&partySize=2&time=19:00&channel=online"
-    );
-    expect(screen.getAllByRole("link", { name: /through the gates$/ })).toHaveLength(3);
+  describe("walking one request", () => {
+    const button = (at: string) =>
+      screen.getByRole("button", { name: `Walk ${at} through the gates` });
+    const where = () => screen.getByTestId("where").textContent;
+    const ENTRY = "/availability/explain?date=2026-12-04&partySize=2";
+
+    it("opens under the row pressed, in the address, and closes again", async () => {
+      renderPage();
+      expect(screen.getAllByRole("button", { name: /through the gates$/ })).toHaveLength(3);
+      fireEvent.click(button("7:00 PM"));
+
+      const row = button("7:00 PM").closest("li")!;
+      expect(
+        await within(row).findByRole("heading", { level: 4, name: "Gate 6 of 8: Blocks" })
+      ).toBeInTheDocument();
+      expect(button("7:00 PM")).toHaveAttribute("aria-expanded", "true");
+      expect(button("5:00 PM")).toHaveAttribute("aria-expanded", "false");
+      expect(where()).toBe(`${ENTRY}&time=19:00&channel=online`);
+      expect(walk.params).toHaveBeenLastCalledWith({
+        venueId: "venue-1",
+        date: "2026-12-04",
+        time: "19:00",
+        partySize: 2,
+        channel: "online",
+      });
+
+      fireEvent.click(button("7:00 PM"));
+      expect(screen.queryByRole("heading", { name: /^Gate/ })).not.toBeInTheDocument();
+      expect(where()).toBe(ENTRY);
+    });
+
+    it("brings the walk a shared link opens into view, and leaves a pressed one where it is", () => {
+      const scrolled = vi.fn();
+      onTestFinished(() => {
+        Reflect.deleteProperty(window.HTMLElement.prototype, "scrollIntoView");
+      });
+      window.HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+        scrolled(this.textContent);
+        // As newer browsers do.
+        return Promise.resolve();
+      };
+      renderPage(`${ENTRY}&time=19:00`);
+      expect(scrolled).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^7:00 PM/));
+      fireEvent.click(button("7:00 PM"));
+      fireEvent.click(button("5:00 PM"));
+      expect(scrolled).toHaveBeenCalledOnce();
+    });
+
+    it("keeps the walk open when it is asked as a phone booking", async () => {
+      renderPage(`${ENTRY}&time=19:00`);
+      fireEvent.click(await screen.findByRole("radio", { name: "Phone" }));
+      expect(where()).toBe(`${ENTRY}&time=19:00&channel=phone`);
+    });
+
+    it("opens under the pressed one of two services that share a time", async () => {
+      trace.value = {
+        ...trace.value,
+        data: {
+          ...RESULT,
+          times: [time(1140), time(1140, { serviceId: "svc-bar", serviceName: "Bar" })],
+        },
+      };
+      renderPage();
+      const [, bar] = screen.getAllByRole("button", { name: /through the gates$/ });
+      fireEvent.click(bar!);
+      expect(await screen.findAllByRole("heading", { name: /^Gate 6/ })).toHaveLength(1);
+      expect(bar).toHaveAttribute("aria-expanded", "true");
+      // The engine gives the request to Dinner, so the answer under Bar says whose it is.
+      const note = /This walk is for Dinner\./;
+      expect(screen.getByText(note)).toBeInTheDocument();
+      fireEvent.click(screen.getAllByRole("button", { name: /through the gates$/ })[0]!);
+      expect(screen.queryByText(note)).not.toBeInTheDocument();
+    });
+
+    it("still walks a shared link's time that the day does not offer", async () => {
+      renderPage(`${ENTRY}&time=23:10`);
+      const section = screen.getByRole("region", { name: "Walk 11:10 PM through the gates" });
+      expect(
+        await within(section).findByRole("heading", { name: "Gate 6 of 8: Blocks" })
+      ).toBeInTheDocument();
+      const close = within(section).getByRole("button", { name: "Close the walk" });
+      close.focus();
+      fireEvent.click(close);
+      // The button goes with its walk, so focus has to land somewhere that stays.
+      expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+      expect(screen.queryByRole("heading", { name: /^Gate/ })).not.toBeInTheDocument();
+      expect(where()).toBe(ENTRY);
+    });
+
+    it("opens from an old link to the walk's own page", async () => {
+      renderPage("/availability/explain/walk?date=2026-12-04&time=19:00&partySize=2&channel=phone");
+      expect(where()).toBe(`${ENTRY}&time=19:00&channel=phone`);
+      expect(await screen.findByRole("heading", { name: /^Gate 6/ })).toBeInTheDocument();
+    });
   });
 
   it("says when the hours could not be read, with a retry, instead of waiting on them", () => {

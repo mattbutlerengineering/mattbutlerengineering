@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import type { Menu, MenuStatus } from "@mbe/types";
+import { slugify, type Menu, type MenuStatus } from "@mbe/types";
 import { ApiClientError } from "@mbe/api-client";
 import {
   Badge,
@@ -28,15 +28,6 @@ import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import styles from "./MenusPage.module.css";
 
 const STATUS_VARIANT = { DRAFT: "neutral", ACTIVE: "success", INACTIVE: "warning" } as const;
-
-function slugFromName(name: string): string {
-  return name
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
 
 interface Failure {
   title: string;
@@ -268,7 +259,7 @@ function NewMenuForm(props: {
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
   const [status, setStatus] = useState<MenuStatus>("DRAFT");
-  const effectiveSlug = slugEdited ? slug : slugFromName(name);
+  const effectiveSlug = slugEdited ? slug : slugify(name);
   const slugValid = SLUG_PATTERN.test(effectiveSlug);
   const canCreate = name.trim().length > 0 && slugValid;
 

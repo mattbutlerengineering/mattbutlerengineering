@@ -12,6 +12,7 @@ import {
 } from "./floor-plan-geometry.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { parsePositiveInt } from "./table-update.js";
+import { useUnsavedChanges } from "../../hooks/useUnsavedChanges.js";
 import styles from "./AddTableDialog.module.css";
 
 const FORM_ID = "add-table-form";
@@ -52,6 +53,7 @@ export function AddTableDialog({
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors },
   } = useForm<AddTableFormData>({
     defaultValues: { name: "", capacity: "4", minCovers: "1" },
@@ -98,20 +100,27 @@ export function AddTableDialog({
     if (!isSubmitting) onClose();
   };
 
+  const hasUnsavedChanges = useUnsavedChanges({ ...watch(), shape });
+
   return (
     <Dialog
       open
       onClose={handleClose}
+      hasUnsavedChanges={hasUnsavedChanges && !isSubmitting}
       title={t("floorPlan.addTableDialog.title")}
       footer={
         <>
           <Button type="button" variant="ghost" onClick={handleClose} disabled={isSubmitting}>
             {t("floorPlan.addTableDialog.cancel")}
           </Button>
-          <Button type="submit" form={FORM_ID} variant="primary" disabled={isSubmitting}>
-            {isSubmitting
-              ? t("floorPlan.addTableDialog.adding")
-              : t("floorPlan.addTableDialog.submit")}
+          <Button
+            type="submit"
+            form={FORM_ID}
+            variant="primary"
+            isLoading={isSubmitting}
+            loadingText={t("floorPlan.addTableDialog.adding")}
+          >
+            {t("floorPlan.addTableDialog.submit")}
           </Button>
         </>
       }

@@ -5,7 +5,7 @@
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  border-inline-end: 1px solid var(--rialto-border);
+  border-inline-end: 1px solid var(--rialto-border-subtle);
   background-color: var(--rialto-surface);
 }
 
@@ -14,7 +14,7 @@
   flex-direction: row;
   gap: 0;
   padding: var(--rialto-space-xs) var(--rialto-space-xs) 0;
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   flex-shrink: 0;
 }
 
@@ -194,7 +194,7 @@
   word-break: break-word;
   box-shadow: var(--rialto-shadow-sm);
   pointer-events: none;
-  animation: tooltipFadeIn 150ms var(--rialto-ease-precision);
+  animation: tooltipFadeIn var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 @keyframes tooltipFadeIn {
@@ -233,7 +233,7 @@
 .refinedTag {
   font-size: var(--rialto-text-xs);
   font-family: var(--rialto-font-sans);
-  color: var(--rialto-accent);
+  color: var(--rialto-text-secondary);
   font-weight: var(--rialto-weight-medium);
   letter-spacing: var(--rialto-tracking-wide);
 }
@@ -256,6 +256,7 @@
 
 .metaStar {
   font-size: var(--rialto-text-xs);
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- a star, not text */
   color: var(--rialto-accent);
   line-height: 1;
 }
@@ -327,10 +328,12 @@
 }
 
 .starButtonActive {
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- a star, not text */
   color: var(--rialto-accent);
 }
 
 .starButtonActive:hover {
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- a star, not text */
   color: var(--rialto-accent);
 }
 
@@ -391,7 +394,7 @@
   gap: calc(var(--rialto-space-2xs) / 2);
   padding: var(--rialto-space-xs);
   flex-shrink: 0;
-  animation: confirmSlideIn 150ms var(--rialto-ease-precision);
+  animation: confirmSlideIn var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 @keyframes confirmSlideIn {
@@ -489,7 +492,7 @@
 .searchBar {
   position: relative;
   padding: var(--rialto-space-xs);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   flex-shrink: 0;
 }
 

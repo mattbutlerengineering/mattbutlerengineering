@@ -33,7 +33,7 @@
   justify-content: space-between;
   gap: var(--rialto-space-md);
   padding: var(--rialto-space-md) var(--rialto-space-lg);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   flex-shrink: 0;
 }
 
@@ -96,7 +96,7 @@
   flex-direction: column;
   gap: var(--rialto-space-xs);
   padding: var(--rialto-space-md);
-  border-inline-end: 1px solid var(--rialto-border);
+  border-inline-end: 1px solid var(--rialto-border-subtle);
   inline-size: 180px;
   flex-shrink: 0;
   overflow-y: auto;
@@ -163,7 +163,7 @@
 
 .searchBar {
   padding: var(--rialto-space-sm) var(--rialto-space-md);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   flex-shrink: 0;
 }
 
@@ -262,7 +262,7 @@
 /* ── Staggered entrance animation ────── */
 
 .cardEnter {
-  animation: cardSlideIn 300ms var(--rialto-ease-smooth) both;
+  animation: cardSlideIn var(--rialto-duration-slow) var(--rialto-ease-smooth) both;
 }
 
 @keyframes cardSlideIn {

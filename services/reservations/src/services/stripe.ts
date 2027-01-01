@@ -150,6 +150,15 @@ export interface CustomerResult {
  */
 export type DepositRefundLeg = "refundPartial" | "closureRefund";
 
+/**
+ * Per-attempt Stripe timeout. The SDK default is 80s, longer than the 60s job
+ * lease, so a slow call could let a second worker claim the same job (#15644).
+ * The SDK retries network failures, so the whole call takes up to
+ * (retries + 1) x timeout: 3 x 15s stays under the lease.
+ */
+const STRIPE_CLIENT_TIMEOUT_MS = 15_000;
+const STRIPE_MAX_NETWORK_RETRIES = 2;
+
 export class StripeService {
   private readonly apiKey: string;
   private stripePromise: Promise<Stripe> | null = null;
@@ -166,7 +175,13 @@ export class StripeService {
   private getClient(): Promise<Stripe> {
     if (!this.stripePromise) {
       this.stripePromise = import("stripe")
-        .then(({ default: StripeCtor }) => new StripeCtor(this.apiKey))
+        .then(
+          ({ default: StripeCtor }) =>
+            new StripeCtor(this.apiKey, {
+              timeout: STRIPE_CLIENT_TIMEOUT_MS,
+              maxNetworkRetries: STRIPE_MAX_NETWORK_RETRIES,
+            })
+        )
         .catch((err) => {
           this.stripePromise = null;
           throw err;
@@ -198,17 +213,21 @@ export class StripeService {
       params.customer = options.customerId;
     }
 
-    const stripe = await this.getClient();
-    const intent = await stripe.paymentIntents.create(
-      params,
-      options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : undefined
-    );
+    try {
+      const stripe = await this.getClient();
+      const intent = await stripe.paymentIntents.create(
+        params,
+        options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : undefined
+      );
 
-    return {
-      id: intent.id,
-      status: intent.status,
-      clientSecret: intent.client_secret,
-    };
+      return {
+        id: intent.id,
+        status: intent.status,
+        clientSecret: intent.client_secret,
+      };
+    } catch (err) {
+      wrapStripeError(err);
+    }
   }
 
   /**

@@ -1,6 +1,6 @@
 import { InviteRsvpChip } from "./InviteRsvpChip.js";
 import { useTranslation } from "react-i18next";
-import { Button, Divider, Stack, Text } from "@mattbutlerengineering/rialto";
+import { Badge, Button, Divider, Stack, Text } from "@mattbutlerengineering/rialto";
 import type { Reservation, Table } from "@mbe/types";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { GuestCard } from "../crm/GuestCard.js";
@@ -22,6 +22,7 @@ import { CancellationDetails } from "./CancellationDetails.js";
 import { OverrideDetails } from "./OverrideDetails.js";
 import { SpecialRequestsTicket } from "./SpecialRequestsTicket.js";
 import { TimeUpgradeHistorySection } from "./TimeUpgradeHistorySection.js";
+import { STATUS_BADGE_VARIANT } from "../../utils/reservation-display.js";
 import styles from "./ReservationDetails.module.css";
 
 export interface ReservationDetailsProps {
@@ -44,22 +45,6 @@ export interface ReservationDetailsProps {
   onCancel: (opener: HTMLElement) => void;
   /** Opens the Mark No-Show confirmation (only offered for CONFIRMED — the only valid source state). */
   onMarkNoShow: (opener: HTMLElement) => void;
-}
-
-function getStatusBadgeClass(reservation: Reservation, seated: boolean): string {
-  if (seated) return styles.statusSeated ?? "";
-  switch (reservation.status) {
-    case "CONFIRMED":
-      return styles.statusConfirmed ?? "";
-    case "PENDING":
-      return styles.statusPending ?? "";
-    case "COMPLETED":
-      return styles.statusCompleted ?? "";
-    case "CANCELLED":
-      return styles.statusCancelled ?? "";
-    default:
-      return styles.statusNoShow ?? "";
-  }
 }
 
 /**
@@ -190,9 +175,12 @@ export function ReservationDetails({
         <Text variant="label" color="secondary">
           {t("timeline.details.status")}
         </Text>
-        <Text className={`${styles.statusBadge} ${getStatusBadgeClass(reservation, seated)}`}>
+        <Badge
+          variant={STATUS_BADGE_VARIANT[seated ? "CONFIRMED" : reservation.status]}
+          dot={seated}
+        >
           {statusWord(reservation, seated, t)}
-        </Text>
+        </Badge>
         {caption && (
           <Text variant="caption" color="secondary" as="div" className={styles.statusCaption}>
             {caption}

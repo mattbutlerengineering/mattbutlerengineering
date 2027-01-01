@@ -34,7 +34,7 @@
   align-items: center;
   gap: var(--rialto-space-md);
   padding-block: var(--rialto-space-sm);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
 }
 
 .reservationItem:last-child {
@@ -105,7 +105,7 @@
   display: flex;
   gap: var(--rialto-space-sm);
   padding-block: var(--rialto-space-sm);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
 }
 
 .activityItem:last-child {
@@ -152,7 +152,7 @@
   block-size: 6px;
   border-radius: var(--rialto-radius-round);
   background: var(--rialto-warning);
-  animation: pulse 1.5s ease-in-out infinite;
+  animation: pulse var(--rialto-duration-cinematic) var(--rialto-ease-smooth) infinite;
 }
 
 @keyframes pulse {
@@ -172,30 +172,9 @@
   }
 }
 
-/* ── Skeleton Placeholders ─────────────────── */
-
-.skeletonStats {
-  display: grid;
-  /* As StatRow, which takes its place. */
-  grid-template-columns: repeat(
-    auto-fill,
-    minmax(max(6.5rem, calc((100% - 3 * var(--rialto-space-md)) / 4 - 1px)), 1fr)
-  );
-  gap: var(--rialto-space-md);
-}
-
-.skeletonStat {
-  block-size: 88px;
-  border-radius: var(--rialto-radius-soft);
-}
-
 /* ── Responsive ────────────────────────────── */
 
 @media (max-width: 767px) {
-  .skeletonStats {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
   .contentGrid {
     grid-template-columns: 1fr;
   }

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { useState } from "react";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { goAhead } from "../../test/answer-question.js";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -130,7 +131,7 @@ describe("RecoveryCaseDrawer", () => {
     expect(screen.getByRole("heading", { name: "Waitlist" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Deposit" })).toBeInTheDocument();
     expect(screen.getByText("No Show")).toBeInTheDocument();
-    expect(screen.getByText("Available to Occupied")).toBeInTheDocument();
+    expect(screen.getByText("Available to Seated")).toBeInTheDocument();
     expect(screen.getByText("Party of 4, Seated")).toBeInTheDocument();
   });
 
@@ -334,8 +335,12 @@ describe("RecoveryCaseDrawer", () => {
     const onClose = renderDrawer();
 
     await user.click(screen.getByRole("button", { name: "Mark resolved" }));
+    expect(api.update).not.toHaveBeenCalled();
+    await act(async () => goAhead("Mark resolved"));
 
-    expect(api.update).toHaveBeenCalledWith("v1", "rc_1", { status: "RESOLVED" });
+    await vi.waitFor(() =>
+      expect(api.update).toHaveBeenCalledWith("v1", "rc_1", { status: "RESOLVED" })
+    );
     await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
@@ -362,6 +367,7 @@ describe("RecoveryCaseDrawer", () => {
     );
     const { rerender } = render(drawer("case-1"));
     await userEvent.click(screen.getByRole("button", { name: "Mark resolved" }));
+    await act(async () => goAhead("Mark resolved"));
     rerender(drawer("case-2"));
     await act(async () => finish(makeRecoveryCase({ id: "case-1" })));
 
@@ -373,8 +379,11 @@ describe("RecoveryCaseDrawer", () => {
     renderDrawer();
 
     await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    await act(async () => goAhead("Dismiss"));
 
-    expect(api.update).toHaveBeenCalledWith("v1", "rc_1", { status: "DISMISSED" });
+    await vi.waitFor(() =>
+      expect(api.update).toHaveBeenCalledWith("v1", "rc_1", { status: "DISMISSED" })
+    );
   });
 
   it("surfaces a failed update in an alert and stays open", async () => {
@@ -383,6 +392,7 @@ describe("RecoveryCaseDrawer", () => {
     const onClose = renderDrawer();
 
     await user.click(screen.getByRole("button", { name: "Mark resolved" }));
+    await act(async () => goAhead("Mark resolved"));
 
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByText("Couldn't update this case.")).toBeInTheDocument();
@@ -396,8 +406,11 @@ describe("RecoveryCaseDrawer", () => {
     const onClose = renderDrawer();
     const resolve = screen.getByRole("button", { name: "Mark resolved" });
     await user.click(resolve);
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Mark resolved" })
+    );
     expect(resolve).toHaveAttribute("aria-disabled", "true");
-    expect(resolve).toHaveFocus();
+    await vi.waitFor(() => expect(resolve).toHaveFocus());
 
     await user.click(resolve);
     await user.click(screen.getByRole("button", { name: "Dismiss" }));

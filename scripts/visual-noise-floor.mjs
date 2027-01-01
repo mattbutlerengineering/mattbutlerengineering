@@ -164,7 +164,7 @@ const SIZE_MISMATCH_PATTERN = /Expected an image \d+px by \d+px, received \d+px 
 /**
  * The installed `playwright-core` package directory.
  *
- * Resolved through `@playwright/test` (a real root devDependency) rather than
+ * Resolved through `@playwright/test` (a declared devDependency) rather than
  * named directly: `playwright-core` is a transitive dependency, so pnpm's
  * strict layout does not expose it to `scripts/`, and its `exports` map
  * forbids reaching `lib/` by subpath. Resolving `package.json` — the one

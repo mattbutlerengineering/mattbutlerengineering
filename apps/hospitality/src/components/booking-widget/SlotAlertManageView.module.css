@@ -56,7 +56,6 @@
 
 .secondaryLink:hover {
   border-color: var(--rialto-accent);
-  color: var(--rialto-accent);
 }
 
 .searchLink:focus-visible,

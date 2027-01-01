@@ -22,10 +22,6 @@ import { ChatPage } from "../pages/ChatPage.js";
 import React from "react";
 
 import { PHONE_QUERY, TABLET_QUERY } from "../breakpoints.js";
-vi.mock("./LocalePicker/index.js", () => ({
-  LocalePicker: () => <div data-testid="locale-picker" />,
-}));
-
 vi.mock("../pages/ChatPage.js", () => ({
   ChatPage: () => <h1>Chat</h1>,
 }));
@@ -64,6 +60,9 @@ vi.mock("../hooks/use-command-palette.js", () => ({
 }));
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  ThemeToggle: ({ onToggle }: { onToggle: () => void }) => (
+    <button type="button" aria-label="Switch to dark mode" onClick={onToggle} />
+  ),
   StickerPeel: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
   // The chips in the sidebar read the icon registry; no glyph is enough here.
   getIcon: () => undefined,
@@ -343,6 +342,8 @@ describe("DashboardLayout", () => {
       renderLayout("/timeline");
 
       const who = screen.getByRole("group", { name: "Signed in as Jane Doe" });
+      // The language is chosen in Settings, and only there (#15351).
+      expect(screen.queryByRole("button", { name: /Language/ })).toBeNull();
       const signOutButton = screen.getByRole("button", { name: "Sign Out" });
       expect(who).toContainElement(signOutButton);
       await userEvent.setup().click(signOutButton);
@@ -357,17 +358,26 @@ describe("DashboardLayout", () => {
       ).toBeInTheDocument();
     });
 
+    it("ends the side nav with one link to the site and the theme switch (ADR-101)", () => {
+      renderLayout("/timeline");
+      expect(screen.getAllByRole("link", { name: "MBE" })).toHaveLength(1);
+      expect(screen.getByRole("button", { name: /switch to (dark|light)/i })).toBeInTheDocument();
+    });
+
     it("still lists Sign Out in the command palette", () => {
       renderLayout("/timeline");
       const { sections } = vi.mocked(useCommandPalette).mock.lastCall![0];
       expect(sections.flatMap((s) => s.items.map((i) => i.label))).toContain("Sign Out");
     });
 
-    it("opens the side nav from the phone's initials button", async () => {
+    // ADR-101: the phone has one menu button, and it carries who is signed in.
+    it("opens the side nav from one phone button that shows the initials", async () => {
       signedInAs({ name: "Jane Doe" });
       renderLayout("/timeline");
 
+      expect(screen.getAllByRole("button", { name: /open sidebar/i })).toHaveLength(1);
       const initials = screen.getByRole("button", { name: /Signed in as Jane Doe$/ });
+      expect(initials).toHaveAccessibleName(/Open sidebar/);
       // The initials are what a voice user reads out, so they are part of the name (WCAG 2.5.3).
       expect(initials).toHaveAccessibleName(/^JD\b/);
       expect(initials).toHaveAttribute("aria-expanded", "false");
@@ -555,28 +565,6 @@ describe("DashboardLayout", () => {
     it("sets a different title on the settings route", () => {
       renderLayout("/settings");
       expect(document.title).toBe("Settings · Hospitality");
-    });
-
-    it("names the Explain page then the walk page in the breadcrumb of the walk address", () => {
-      renderLayout("/availability/explain/walk");
-      const crumbs = screen.getAllByTestId(/^breadcrumb-item-/).map((item) => item.textContent);
-      expect(crumbs).toEqual([
-        "Home",
-        "Manage",
-        "Availability",
-        "Explain this day",
-        "Walk a request",
-      ]);
-    });
-
-    it("returns from the walk to the day and party being explained", async () => {
-      renderLayout(
-        "/availability/explain/walk?date=2026-12-04&time=19:00&partySize=6&channel=online"
-      );
-      await userEvent.click(screen.getByRole("button", { name: "Explain this day" }));
-      expect(screen.getByTestId("address")).toHaveTextContent(
-        "/availability/explain?date=2026-12-04&partySize=6"
-      );
     });
 
     it("titles the Explain page by its own name, not as details", () => {
@@ -817,35 +805,18 @@ describe("DashboardLayout", () => {
       expect(document.title).toContain("Host stand");
     });
 
-    it("leads from the availability guide back to Availability (#15346)", async () => {
-      renderLayout("/help/availability");
-      const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items.map((item) => item.textContent)).toEqual([
-        "Home",
-        "Availability",
-        "How availability works",
-      ]);
-      await userEvent.click(within(items[1]!).getByRole("button"));
-      expect(screen.getByText("Availability Hub Content")).toBeInTheDocument();
-    });
-
-    it("titles bare /help as not found, since only /help/availability is a route (#12429)", () => {
+    it("titles /help by its name (#15351)", () => {
       renderLayout("/help");
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items).toHaveLength(2);
-      expect(items[1]).toHaveTextContent("Page not found");
-      expect(document.title).toBe("Page not found · Hospitality");
+      expect(items.map((item) => item.textContent)).toEqual(["Home", "Account", "Help"]);
+      expect(document.title).toBe("Help · Hospitality");
     });
 
-    it("titles /help/nope as not found, since only /help/availability is a route under help (#12429)", () => {
+    it("titles /help/nope as not found, since /help has no pages under it (#12429)", () => {
       renderLayout("/help/nope");
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items).toHaveLength(3);
-      expect(items[0]).toHaveTextContent("Home");
-      expect(items[1]).toHaveTextContent("Help");
-      // "/help" is not itself a route, so its crumb must not link there.
-      expect(items[1]!.querySelector("button")).toBeNull();
-      expect(items[2]).toHaveTextContent("Page not found");
+      const crumbs = items.map((item) => item.textContent);
+      expect(crumbs).toEqual(["Home", "Account", "Help", "Page not found"]);
       expect(document.title).toBe("Page not found · Hospitality");
     });
 
@@ -1101,7 +1072,7 @@ describe("ROUTE_LABEL_KEYS covers the routes in main.tsx (ADR-048)", () => {
   const source = readFileSync(resolve(__dirname, "../main.tsx"), "utf8");
   const block = source.slice(
     source.indexOf('path: "availability"'),
-    source.indexOf('path: "help/availability"')
+    source.indexOf('path: "help"')
   );
   // `map` only redirects to the hub, so it never shows a crumb.
   const declared = [...block.matchAll(/path: "([^"]+)"/g)]
@@ -1143,7 +1114,7 @@ describe("ROUTE_LABEL_KEYS covers every static segment of every DashboardLayout 
   const topLevelStart = source.indexOf('path: "timeline"');
   const availabilityStart = source.indexOf('path: "availability"');
   const availabilityChildrenStart = source.indexOf("children: [", availabilityStart);
-  const helpStart = source.indexOf('path: "help/availability"');
+  const helpStart = source.indexOf('path: "help"');
   const catchAllStart = source.indexOf('path: "*"');
   // Everything up to the availability route's own children, then everything after them, up to
   // (not including) the catch-all "Page not found" route.
@@ -1171,7 +1142,7 @@ describe("ROUTE_LABEL_KEYS covers every static segment of every DashboardLayout 
     expect(declaredTopLevelPaths.length).toBeGreaterThan(15);
     expect(declaredTopLevelPaths).toContain("events");
     expect(declaredTopLevelPaths).toContain("host");
-    expect(declaredTopLevelPaths).toContain("help/availability");
+    expect(declaredTopLevelPaths).toContain("help");
   });
 
   it('labels every static top-level route segment, so none reads "Page not found"', () => {

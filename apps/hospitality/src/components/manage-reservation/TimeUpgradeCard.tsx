@@ -26,6 +26,7 @@ import {
   computeTargetTimeCandidates,
   resolveNotificationChannelKey,
 } from "./time-upgrade-slots.js";
+import { ConfirmButton } from "../ConfirmButton.js";
 import styles from "./TimeUpgradeCard.module.css";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? "";
@@ -608,16 +609,22 @@ export function TimeUpgradeCard({
               </div>
             </dl>
             <div className={styles.actions}>
-              <Button
+              <ConfirmButton
                 variant="secondary"
                 className={styles.touchTarget}
                 disabled={busy !== null}
-                onClick={() => void handleWithdraw()}
+                ask={{
+                  title: t("timeUpgrades.guest.withdrawAsk.title"),
+                  description: t("timeUpgrades.guest.withdrawAsk.description"),
+                  confirmLabel: t("timeUpgrades.guest.withdrawAsk.confirm"),
+                  keepLabel: t("timeUpgrades.guest.withdrawAsk.keep"),
+                }}
+                onConfirm={() => void handleWithdraw()}
+                isLoading={busy === "withdraw"}
+                loadingText={t("timeUpgrades.guest.withdrawing")}
               >
-                {busy === "withdraw"
-                  ? t("timeUpgrades.guest.withdrawing")
-                  : t("timeUpgrades.guest.withdrawAction")}
-              </Button>
+                {t("timeUpgrades.guest.withdrawAction")}
+              </ConfirmButton>
             </div>
           </Stack>
         )}
@@ -735,10 +742,10 @@ export function TimeUpgradeCard({
                     className={styles.touchTarget}
                     disabled={!selectedCandidate || !optedIn || busy !== null}
                     onClick={() => void handleEnroll()}
+                    isLoading={busy === "enroll"}
+                    loadingText={t("timeUpgrades.guest.enrolling")}
                   >
-                    {busy === "enroll"
-                      ? t("timeUpgrades.guest.enrolling")
-                      : t("timeUpgrades.guest.enrollAction")}
+                    {t("timeUpgrades.guest.enrollAction")}
                   </Button>
                   {showDecline && (
                     <Button

@@ -18,7 +18,7 @@
 }
 
 .statePanel {
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   overflow: hidden;
 }
@@ -26,7 +26,7 @@
 .statePanelLabel {
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
   background: var(--rialto-surface-matte);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
 }
 
 .statePanelContent {

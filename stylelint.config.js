@@ -26,6 +26,14 @@ const TRANSITION_ALL = /(?:^|,\s*)all(?=\s|,|$)/i;
 /** A hex color drawn inside an inline image, which `color-no-hex` cannot see. */
 const HEX_IN_DATA_URI = /url\(\s*["']?data:.*(?:#|%23)[0-9a-f]{3,8}\b/i;
 
+/** The control-edge token on one side of a box: a line there is a divider. */
+const CONTROL_EDGE = /var\(\s*--rialto-border\s*[,)]/;
+const DIVIDER_MESSAGE = "A one-sided line is a divider: use --rialto-border-subtle (ADR-096)";
+
+/** Gold reaches 3:1, enough for a mark but not for words. A mix with a text color may pass. */
+const GOLD = /^\s*var\(\s*--rialto-accent(?:-hover)?\s*[,)]/;
+const GOLD_TEXT_MESSAGE = "Gold is never text: use a --rialto-text-* token (ADR-093)";
+
 /** Token family to name in the message for a property. */
 const family = (name) => {
   const prop = name.toLowerCase();
@@ -69,10 +77,17 @@ export default {
         "/^(?:padding|margin|gap|grid-gap|row-gap|column-gap)(?:-[a-z-]+)?$/i": [RAW_LENGTH],
         "/^(?:-[a-z]+-)?transition(?:-duration|-delay)?$/i": [RAW_TIME, TRANSITION_ALL],
         "/^(?:background|background-image|mask|mask-image|content)$/i": [HEX_IN_DATA_URI],
+        "/^color$/i": [GOLD],
+        "/^border-(?:top|right|bottom|left|block|inline)(?:-start|-end)?(?:-color)?$/i": [
+          CONTROL_EDGE,
+        ],
       },
       {
-        message: (prop, value) =>
-          HEX_IN_DATA_URI.test(value) ? COLOR_MESSAGE : tokenMessage(prop, value),
+        message: (prop, value) => {
+          if (HEX_IN_DATA_URI.test(value)) return COLOR_MESSAGE;
+          if (GOLD.test(value)) return GOLD_TEXT_MESSAGE;
+          return CONTROL_EDGE.test(value) ? DIVIDER_MESSAGE : tokenMessage(prop, value);
+        },
       },
     ],
     "declaration-property-value-allowed-list": [

@@ -70,7 +70,7 @@
 
 .page:hover,
 .arrow:hover:not(:disabled) {
-  z-index: 1;
+  z-index: var(--rialto-z-local);
   background: var(--rialto-surface-recessed);
   color: var(--rialto-text-primary);
 }
@@ -108,6 +108,7 @@
   height: 32px;
   font-size: var(--rialto-text-sm);
   color: var(--rialto-text-tertiary);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- no tracking token at this value */
   letter-spacing: 0.1em;
   cursor: default;
 }

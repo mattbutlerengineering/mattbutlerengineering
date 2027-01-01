@@ -45,7 +45,7 @@
   gap: var(--rialto-space-xl);
   padding: var(--rialto-space-xl);
   background: var(--rialto-surface-elevated);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   min-inline-size: 0;
 }
@@ -57,7 +57,7 @@
 .statDivider {
   width: 1px;
   height: 48px;
-  background: var(--rialto-border);
+  background: var(--rialto-border-subtle);
   flex-shrink: 0;
 }
 
@@ -72,16 +72,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: var(--rialto-space-md);
-}
-
-.categoryCard {
-  transition:
-    transform var(--rialto-duration-standard) var(--rialto-ease-precision),
-    box-shadow var(--rialto-duration-standard) var(--rialto-ease-precision);
-}
-
-.categoryCard:hover {
-  transform: translateY(-2px);
 }
 
 .categoryCard:focus-visible {
@@ -135,7 +125,7 @@
 }
 
 .gettingStartedCard {
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   padding: var(--rialto-space-xl);
 }
@@ -146,12 +136,12 @@
   background: var(--rialto-surface-recessed);
   padding: 1px var(--rialto-space-2xs);
   border-radius: var(--rialto-radius-sharp);
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
 }
 
 .codeBlock {
   background: var(--rialto-surface-recessed);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   overflow: auto;
 }
@@ -207,6 +197,11 @@
 }
 
 @media (max-width: 639px) {
+  /* Below the page title, which steps down here too (ADR-105). */
+  .page h2 {
+    font-size: var(--rialto-text-xl);
+  }
+
   .stats {
     flex-direction: column;
     gap: var(--rialto-space-md);

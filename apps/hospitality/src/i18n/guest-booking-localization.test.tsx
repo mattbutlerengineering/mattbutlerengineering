@@ -33,6 +33,7 @@ vi.mock("react-router", () => ({
 vi.mock("../hooks/usePublicApiClient.js", () => ({
   usePublicApiClient: () => ({
     venues: { getBySlug: mockGetBySlug },
+    publicVenue: { countBookingStep: () => Promise.resolve() },
     reservations: {
       manageReservation: mockManage,
       getManagedInviteSummary: () =>

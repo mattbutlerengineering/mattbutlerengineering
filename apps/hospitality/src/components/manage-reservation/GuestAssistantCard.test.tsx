@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import { goAhead } from "../../test/answer-question.js";
 import { axe } from "vitest-axe";
 import { ApiClientError } from "@mbe/api-client";
 import type { GuestAgentTokenListItem, MintedGuestAgentToken } from "@mbe/types";
@@ -122,6 +123,7 @@ describe("GuestAssistantCard", () => {
       <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
     );
     fireEvent.click(await screen.findByRole("button", { name: "Revoke Claude Desktop" }));
+    goAhead("Revoke");
     expect(await screen.findByText("Revoked Claude Desktop.")).toBeInTheDocument();
     expect(await row()).toHaveAttribute("aria-expanded", "true");
   });
@@ -154,7 +156,7 @@ describe("GuestAssistantCard", () => {
     expect(within(row).getByText(/Expired Jan 15, 2026/)).toBeInTheDocument();
   });
 
-  it("lists active and revoked connections with prefix, scopes, last-used, and 1-tap revoke only on active", async () => {
+  it("lists active and revoked connections with prefix, scopes, last-used, and revoke only on active", async () => {
     listTokens.mockResolvedValue([activeItem, revokedItem]);
 
     render(
@@ -283,7 +285,7 @@ describe("GuestAssistantCard", () => {
     expect(document.activeElement).toBe(tokenInput);
   });
 
-  it("revokes an active token in 1 tap and marks it revoked", async () => {
+  it("revokes an active token once asked and marks it revoked", async () => {
     listTokens.mockResolvedValue([activeItem]);
 
     render(
@@ -292,6 +294,7 @@ describe("GuestAssistantCard", () => {
 
     const revokeBtn = await screen.findByRole("button", { name: "Revoke Claude Desktop" });
     fireEvent.click(revokeBtn);
+    goAhead("Revoke");
 
     await waitFor(() => expect(revokeToken).toHaveBeenCalledWith("manage-tok", "gat_1"));
     const row = screen.getByTestId("guest-assistant-item-gat_1");
@@ -317,6 +320,7 @@ describe("GuestAssistantCard", () => {
 
     const revokeBtn = await screen.findByRole("button", { name: "Revoke Claude Desktop" });
     fireEvent.click(revokeBtn);
+    goAhead("Revoke");
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(/Claude Desktop/);

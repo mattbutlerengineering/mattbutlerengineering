@@ -49,6 +49,8 @@ import { LiveStatus } from "../components/LiveStatus.js";
 import { OfflineBanner } from "../components/OfflineBanner.js";
 import { PageBody } from "../components/PageBody";
 import { PageHeader } from "../components/PageHeader";
+import { useKeepAwake } from "../hooks/useKeepAwake.js";
+import { KeepAwake } from "../components/KeepAwake.js";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useSSEStatus } from "../hooks/useSSESync.js";
 import { useGuest } from "../hooks/useGuests.js";
@@ -108,7 +110,7 @@ import {
 } from "./timeline-sentences.js";
 import { RehearsalTimelinePage } from "./RehearsalTimelinePage.js";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "./timeline-icons.js";
-import { useClearUndo } from "../hooks/useClearUndo.js";
+import { useTableStatusUndo } from "../hooks/useTableStatusUndo.js";
 import styles from "./TimelinePage.module.css";
 import { availabilityPath } from "../components/availability/availability-address.js";
 
@@ -187,11 +189,12 @@ function LiveTimelinePage() {
   const [showWalkInDialog, setShowWalkInDialog] = useState(false);
   const [pendingTableId, setPendingTableId] = useState<string | null>(null);
   const [tableStatusFailure, setTableStatusFailure] = useState<TableStatusFailure | null>(null);
+  const keepAwake = useKeepAwake();
   const walkInButtonRef = useRef<HTMLButtonElement>(null);
   // Captured at event time (architecture § Decisions): the Edit button that opened the drawer.
   const editOpenerRef = useRef<HTMLElement | null>(null);
   // Captured at event time, same pattern: whichever control opened the Walk-in dialog (the
-  // toolbar button or the quiet-night CTA — #5272) is where every dismissal path restores focus.
+  // header button or the quiet-night CTA — #5272) is where every dismissal path restores focus.
   const walkInOpenerRef = useRef<HTMLElement | null>(null);
   // Set just before any close this page itself drives (`closeWalkInDialog`), so the fallback below
   // knows not to run for those — they already sent their own `focusAfter` (#11038).
@@ -249,7 +252,7 @@ function LiveTimelinePage() {
   useEffect(() => {
     if (!walkInDialogOpen) return;
     walkInFocusHandledRef.current = false;
-    // Captured now, not read from the ref inside the cleanup: the toolbar button stays mounted
+    // Captured now, not read from the ref inside the cleanup: the header button stays mounted
     // for the page's whole lifetime, so this is the same element either way.
     const button = walkInButtonRef.current;
     return () => {
@@ -390,7 +393,7 @@ function LiveTimelinePage() {
 
   // A URL-opened dialog has no opener to restore; land focus where a click-open would have — the
   // Walk-in button (ux.md Decision (d)). A click-opened dialog restores its own captured opener —
-  // the toolbar button or the quiet-night CTA (#5272). Under an open modal surface the toolbar is
+  // the header button or the quiet-night CTA (#5272). Under an open modal surface the toolbar is
   // out of reach, so focus stays inside the surface instead (#8021).
   const walkInReturnTarget = (surface: SurfaceState) => {
     const button = walkInButtonRef.current;
@@ -583,19 +586,19 @@ function LiveTimelinePage() {
     });
   };
 
-  const offerClearUndo = useClearUndo();
+  const offerStatusUndo = useTableStatusUndo();
   const handleTableStatusChange = async (tableId: string, next: TableStatus) => {
     setTableStatusFailure(null);
     setPendingTableId(tableId);
     try {
-      const { undo } = await updateTableStatus(tableId, next);
-      if (undo) offerClearUndo(tableId, tableName(tableId) ?? t("timeline.announce.aTable"), undo);
-      announce(
-        t("timeline.announce.tableNow", {
-          table: tableName(tableId) ?? t("timeline.announce.aTable"),
-          status: tableStatusInline(next, t, fmt.locale),
-        })
-      );
+      const change = await updateTableStatus(tableId, next);
+      const name = tableName(tableId) ?? t("timeline.announce.aTable");
+      const message = t("timeline.announce.tableNow", {
+        table: name,
+        status: tableStatusInline(next, t, fmt.locale),
+      });
+      offerStatusUndo({ id: tableId, name }, message, change);
+      announce(message);
     } catch (err) {
       setTableStatusFailure({ tableId, next, error: describeApiError(err) });
     } finally {
@@ -748,7 +751,32 @@ function LiveTimelinePage() {
 
   return (
     <div className={styles.root}>
-      <PageHeader title={t("timeline.page.title")} description={t("timeline.page.description")} />
+      <PageHeader
+        title={t("timeline.page.title")}
+        description={t("timeline.page.description")}
+        aside={
+          <>
+            <TimelineTonight selectedDate={selectedDate} />
+            {walkInDisabled && (
+              <Text as="span" id={walkInCaptionId} variant="caption" color="secondary">
+                {t("timeline.page.walkInDisabled")}
+              </Text>
+            )}
+            <Button
+              ref={walkInButtonRef}
+              variant="primary"
+              size="md"
+              onClick={(event) => openWalkInDialog(event.currentTarget)}
+              className={styles.walkInButton}
+              disabled={walkInDisabled}
+              aria-describedby={walkInDisabled ? walkInCaptionId : undefined}
+            >
+              {t("timeline.page.walkIn")}
+            </Button>
+            <KeepAwake {...keepAwake} />
+          </>
+        }
+      />
 
       <LiveStatus status={status} />
 
@@ -782,29 +810,6 @@ function LiveTimelinePage() {
               >
                 {t("timeline.page.today")}
               </Button>
-            )}
-            <Button
-              ref={walkInButtonRef}
-              variant="primary"
-              size="md"
-              onClick={(event) => openWalkInDialog(event.currentTarget)}
-              className={styles.walkInButton}
-              disabled={walkInDisabled}
-              aria-describedby={walkInDisabled ? walkInCaptionId : undefined}
-            >
-              {t("timeline.page.walkIn")}
-            </Button>
-            <TimelineTonight selectedDate={selectedDate} />
-            {walkInDisabled && (
-              <Text
-                as="span"
-                id={walkInCaptionId}
-                variant="caption"
-                color="secondary"
-                className={styles.walkInCaption}
-              >
-                {t("timeline.page.walkInDisabled")}
-              </Text>
             )}
           </div>
 

@@ -157,6 +157,62 @@ describe("issueList --search without the Search API (#6445)", () => {
     expect(numbers).toHaveLength(3);
   });
 
+  // #15574: the caller splits a busy week into date ranges, and a cloud session
+  // can only answer those from the repo list.
+  it("answers a date range from the repo list, the last day included", () => {
+    const createdOn = (number: number, created_at: string) => ({
+      number,
+      title: "t",
+      state: "open",
+      labels: [],
+      created_at,
+      updated_at: "2026-10-09T00:00:00Z",
+    });
+    const http = vi
+      .fn()
+      .mockReturnValue(
+        body([
+          createdOn(1, "2026-10-04T00:00:00Z"),
+          createdOn(2, "2026-10-03T23:59:59Z"),
+          createdOn(3, "2026-10-01T00:00:00Z"),
+          createdOn(4, "2026-09-30T23:59:59Z"),
+        ])
+      );
+    const result = issueList(
+      makeCtx(http),
+      parseArgs(["--state", "all", "--search", "created:2026-10-01..2026-10-03", "--limit", "200"])
+    ) as { number: number }[];
+    expect(result.map((i) => i.number)).toEqual([2, 3]);
+    expect(http.mock.calls[0]?.[0].url).toContain("/issues?");
+  });
+
+  // An update puts an issue first in the list, which moves every other one down.
+  it("counts each issue once, and all of them, when one is updated between pages", () => {
+    const row = (number: number, updated_at: string) => ({
+      number,
+      title: "t",
+      state: "open",
+      labels: [],
+      created_at: "2026-10-02T00:00:00Z",
+      updated_at,
+    });
+    const before = Array.from({ length: 101 }, (_, i) => row(101 - i, "2026-10-03T00:00:00Z"));
+    const updated = [row(1, "2026-10-04T00:00:00Z"), ...before.slice(0, 100)];
+    let requests = 0;
+    const http = vi.fn(({ url }: { url: string }) => {
+      const list = requests++ === 0 ? before : updated;
+      const page = Number(new URL(url).searchParams.get("page"));
+      return body(list.slice((page - 1) * 100, page * 100));
+    });
+    const result = issueList(
+      makeCtx(http),
+      parseArgs(["--state", "all", "--search", "created:2026-10-01..2026-10-07", "--limit", "500"])
+    ) as { number: number }[];
+    expect(result.map((i) => i.number).sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 101 }, (_, i) => i + 1)
+    );
+  });
+
   it("stops paging once items are older than the date cutoff", () => {
     const page = Array.from({ length: 100 }, (_, i) => ({
       number: i + 1,

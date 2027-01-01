@@ -43,7 +43,7 @@
   position: absolute;
   top: 0;
   inset-inline-start: 0;
-  animation: shimmer 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: shimmer var(--rialto-duration-cinematic) var(--rialto-ease-smooth) infinite;
 }
 
 @keyframes shimmer {
@@ -152,7 +152,7 @@
   stroke-linecap: round;
   stroke-dasharray: 10 90;
   filter: blur(3px);
-  animation: trace 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: trace calc(var(--rialto-duration-cinematic) * 1.5) var(--rialto-ease-smooth) infinite;
 }
 
 /* The light point — sharp gold trace (stroke set per instance via SVG attribute) */
@@ -161,7 +161,7 @@
   stroke-width: 3;
   stroke-linecap: round;
   stroke-dasharray: 15 85;
-  animation: trace 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: trace calc(var(--rialto-duration-cinematic) * 1.5) var(--rialto-ease-smooth) infinite;
 }
 
 @keyframes trace {

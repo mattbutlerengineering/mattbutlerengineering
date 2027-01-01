@@ -12,12 +12,11 @@
 
 .contactLink:hover {
   text-decoration: underline;
-  color: var(--rialto-accent);
 }
 
 .noteItem {
   padding: var(--rialto-space-xs) 0;
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
 }
 
 .noteItem:last-child {

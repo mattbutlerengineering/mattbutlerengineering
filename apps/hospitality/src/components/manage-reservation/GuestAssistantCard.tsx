@@ -30,6 +30,7 @@ import { currencySymbol } from "../../utils/format.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
 import { parseAmountToCents } from "../events/parse-amount.js";
 import { hasExpired } from "../../lib/has-expired.js";
+import { ConfirmButton } from "../ConfirmButton.js";
 import styles from "./GuestAssistantCard.module.css";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? "";
@@ -268,15 +269,21 @@ function ConnectionItem({
         </Text>
       </div>
       {!isRevoked && (
-        <Button
+        <ConfirmButton
           variant="secondary"
           className={styles.touchTarget}
           disabled={isRevoking}
           aria-label={t("manageReservation.assistant.list.revokeNamed", { label: item.label })}
-          onClick={() => onRevoke(item)}
+          ask={{
+            title: t("manageReservation.assistant.list.revokeAsk.title", { label: item.label }),
+            description: t("manageReservation.assistant.list.revokeAsk.description"),
+            confirmLabel: t("manageReservation.assistant.list.revokeAsk.confirm"),
+            keepLabel: t("manageReservation.assistant.list.revokeAsk.keep"),
+          }}
+          onConfirm={() => onRevoke(item)}
         >
           {t("manageReservation.assistant.list.revoke")}
-        </Button>
+        </ConfirmButton>
       )}
     </li>
   );
@@ -285,7 +292,7 @@ function ConnectionItem({
 /**
  * "Connect your AI assistant" card (#13695) on `ManageReservationPage`: lets a
  * guest mint mandate-scoped `mbe_gat_...` tokens, copy the MCP JSON config once,
- * inspect active/revoked connections, and revoke access in 1 tap.
+ * inspect active/revoked connections, and revoke access.
  */
 export function GuestAssistantCard({
   token,
@@ -689,11 +696,10 @@ export function GuestAssistantCard({
                   type="submit"
                   variant="primary"
                   className={styles.touchTarget}
-                  disabled={isMinting}
+                  isLoading={isMinting}
+                  loadingText={t("manageReservation.assistant.form.creating")}
                 >
-                  {isMinting
-                    ? t("manageReservation.assistant.form.creating")
-                    : t("manageReservation.assistant.form.submit")}
+                  {t("manageReservation.assistant.form.submit")}
                 </Button>
               </div>
             </form>

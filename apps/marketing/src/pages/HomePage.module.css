@@ -15,9 +15,9 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    var(--rialto-border) 20%,
+    var(--rialto-border-subtle) 20%,
     var(--rialto-border-strong) 50%,
-    var(--rialto-border) 80%,
+    var(--rialto-border-subtle) 80%,
     transparent 100%
   );
 }
@@ -80,7 +80,7 @@
 .metricsBand {
   position: relative;
   background: var(--rialto-surface-elevated);
-  border-block: 1px solid var(--rialto-border);
+  border-block: 1px solid var(--rialto-border-subtle);
   padding-block: var(--rialto-space-3xl, 4rem);
   padding-inline: var(--rialto-space-lg);
 }
@@ -137,6 +137,11 @@
     padding-inline: var(--rialto-space-md);
   }
 
+  /* The phone page title is a step smaller too, and stays the largest heading (ADR-105). */
+  .sectionHeading {
+    font-size: var(--rialto-text-xl);
+  }
+
   .metricsGrid {
     /* Single column on phones: a two-up grid is too tight on 360-412px
        screens.
@@ -162,7 +167,7 @@
   margin-block: calc(var(--rialto-space-4xl, 5rem) * 1.2);
   margin-inline: auto;
   text-align: center;
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   padding-block: var(--rialto-space-3xl, 4rem);
   padding-inline: var(--rialto-space-2xl);
 }

@@ -10,7 +10,7 @@
 
   display: block;
   position: absolute;
-  z-index: 50;
+  z-index: var(--rialto-z-popover);
   min-width: 15rem;
   max-width: 20rem;
   padding: var(--rialto-space-md);

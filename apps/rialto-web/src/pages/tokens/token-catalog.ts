@@ -57,7 +57,8 @@ export const COLOR_GROUPS: readonly TokenGroup[] = [
     label: "Borders",
     description: "Separators and outlines for cards, inputs, and dividers.",
     tokens: [
-      { name: "--rialto-border", usage: "Default borders for cards, inputs, dividers" },
+      { name: "--rialto-border", usage: "Edges of controls: inputs, buttons, toggles" },
+      { name: "--rialto-border-subtle", usage: "Card outlines, dividers, gridlines" },
       { name: "--rialto-border-strong", usage: "Emphasized borders, active input outlines" },
     ],
   },

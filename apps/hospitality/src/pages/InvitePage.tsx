@@ -346,7 +346,7 @@ function InvitePageContent() {
                 downloadIcsFile(buildInviteIcs(data, t), `invitation-${data.venue.slug}.ics`)
               }
             >
-              {t("bookingWidget.calendar.downloadIcs")}
+              {t("bookingWidget.calendar.appleOrOther")}
             </Button>
           </Stack>
         </Card>

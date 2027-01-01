@@ -1653,7 +1653,7 @@ describe("the Availability route table", () => {
     expect(address(router)).toBe("/availability?close=section:sec-bar");
     expect(router.state.historyAction).toBe("REPLACE");
     // Cancel leaves the hub and Back leaves Availability.
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Don't close" }));
     await waitFor(() => expect(address(router)).toBe("/availability"));
     await act(() => router.navigate(-1));
     expect(address(router)).toBe("/setup");

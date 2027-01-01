@@ -205,7 +205,12 @@ const WRITE_TOOL_FIELDS: FieldConfigs = {
     table: { kind: "table", label: "Table" },
     status: {
       label: "Status",
-      options: { AVAILABLE: "Available", OCCUPIED: "Occupied", DIRTY: "Dirty", READY: "Ready" },
+      options: {
+        AVAILABLE: "Available",
+        OCCUPIED: "Seated",
+        DIRTY: "Needs bussing",
+        READY: "Ready",
+      },
     },
   },
   add_guest: {

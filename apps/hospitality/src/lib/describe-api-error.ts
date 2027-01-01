@@ -180,26 +180,31 @@ function guestRefusal(
   return guestProblemDetail(problemDetails, t) ?? (key ? t(`guestApiError.${key}`) : null);
 }
 
+type CopyBlock = "apiError" | "bookingApiError" | "guestApiError";
+
 function describe(
   category: ApiErrorCategory,
   raw: string,
   t: TFunction,
-  copy: "apiError" | "guestApiError",
+  copy: CopyBlock,
   detail?: string
 ): ApiErrorDescription {
+  // `bookingApiError` holds only the sentences that differ from `apiError`.
+  const key =
+    copy !== "bookingApiError"
+      ? (`${copy}.${category}` as const)
+      : hasKey(enUS.bookingApiError, category)
+        ? (`bookingApiError.${category}` as const)
+        : (`apiError.${category}` as const);
   return {
     category,
     ...COPY_BEHAVIOUR[category],
-    detail: detail ?? t(`${copy}.${category}`),
+    detail: detail ?? t(key),
     raw,
   };
 }
 
-function describeWith(
-  copy: "apiError" | "guestApiError",
-  error: unknown,
-  t: TFunction
-): ApiErrorDescription {
+function describeWith(copy: CopyBlock, error: unknown, t: TFunction): ApiErrorDescription {
   const raw = rawMessage(error);
 
   if (isApiClientError(error)) {
@@ -218,6 +223,14 @@ function describeWith(
 /** What a member of staff reads when a request fails. Guest screens use {@link describeGuestApiError}. */
 export function describeApiError(error: unknown, t: TFunction = defaultT): ApiErrorDescription {
   return describeWith("apiError", error, t);
+}
+
+/**
+ * For staff screens that act on a booking: a 404, conflict or refused form there is about a
+ * reservation, table or time, which the neutral default of {@link describeApiError} cannot say.
+ */
+export function describeBookingError(error: unknown, t: TFunction = defaultT): ApiErrorDescription {
+  return describeWith("bookingApiError", error, t);
 }
 
 /**

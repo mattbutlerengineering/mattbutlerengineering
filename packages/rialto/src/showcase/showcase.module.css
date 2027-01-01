@@ -5,7 +5,7 @@
 
 .header {
   padding: var(--rialto-space-lg) var(--rialto-space-xl);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -18,7 +18,7 @@
 
 .title {
   font-size: var(--rialto-text-lg);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
   letter-spacing: var(--rialto-tracking-tight);
 }
@@ -41,12 +41,12 @@
 
 .sectionTitle {
   font-size: var(--rialto-text-xl);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
   letter-spacing: var(--rialto-tracking-tight);
   margin-block-end: var(--rialto-space-lg);
   padding-block-end: var(--rialto-space-xs);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
 }
 
 .subsection {
@@ -55,7 +55,7 @@
 
 .subsectionTitle {
   font-size: var(--rialto-text-sm);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-secondary);
   text-transform: uppercase;
   letter-spacing: var(--rialto-tracking-wide);

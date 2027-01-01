@@ -11,6 +11,7 @@ import {
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { cn } from "../../utils/class-composer";
 import { searchText } from "../../utils/search-text";
+import { findTypeaheadMatch } from "../../utils/typeahead";
 import styles from "./Listbox.module.css";
 
 /**
@@ -160,15 +161,13 @@ export const Listbox = forwardRef<HTMLDivElement, ListboxProps>(
         const t = typed.current;
         t.text = now - t.at > TYPEAHEAD_RESET_MS ? key : t.text + key;
         t.at = now;
-        const needle = searchText(t.text);
-        const from = t.text.length > 1 ? active : active + 1;
-        for (let n = 0; n < options.length; n++) {
-          const i = (Math.max(from, 0) + n) % options.length;
-          if (enabled(i) && searchText(options[i]?.label ?? "").startsWith(needle)) {
-            move(i, false);
-            break;
-          }
-        }
+        const match = findTypeaheadMatch(
+          searchText(t.text),
+          active,
+          options.length,
+          (i, prefix) => enabled(i) && searchText(options[i]?.label ?? "").startsWith(prefix)
+        );
+        move(match, false);
       } else handled = false;
       if (handled) e.preventDefault();
     };

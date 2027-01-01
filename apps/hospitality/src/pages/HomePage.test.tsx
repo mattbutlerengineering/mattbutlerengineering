@@ -129,6 +129,7 @@ vi.mock("../components/dashboard", () => ({
       {events.length} events
     </div>
   ),
+  StatRowSkeleton: () => <div data-testid="stat-row-skeleton" />,
   StatRow: ({ stats }: { readonly stats: DashboardStats }) => (
     <div
       data-testid="stat-row"
@@ -214,12 +215,6 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   Button: ({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) => (
     <button onClick={onClick}>{children}</button>
   ),
-  SkeletonGroup: ({ children, className }: any) => (
-    <div role="status" data-testid="skeleton-group" className={className}>
-      {children}
-    </div>
-  ),
-  Skeleton: ({ className }: any) => <div data-testid="skeleton" className={className} />,
   NeonSign: ({ state, "aria-label": label }: { state: string; "aria-label": string }) => (
     <div role="img" aria-label={label} data-state={state} />
   ),
@@ -410,9 +405,7 @@ describe("HomePage", () => {
     });
 
     renderPage();
-    const skeletons = screen.getAllByTestId("skeleton");
-    expect(skeletons.length).toBe(4);
-    expect(screen.getByTestId("skeleton-group")).toContainElement(skeletons[0]!);
+    expect(screen.getByTestId("stat-row-skeleton")).toBeDefined();
     expect(screen.queryByTestId("stat-row")).toBeNull();
   });
 

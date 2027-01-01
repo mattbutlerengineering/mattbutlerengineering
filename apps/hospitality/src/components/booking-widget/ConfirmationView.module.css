@@ -17,7 +17,7 @@
   flex-direction: column;
   gap: var(--rialto-space-lg);
   min-inline-size: 0;
-  animation: fadeSlideUp 0.5s var(--rialto-ease-smooth) both;
+  animation: fadeSlideUp var(--rialto-duration-scene) var(--rialto-ease-smooth) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -108,7 +108,6 @@
 
 .calendarLink:hover {
   border-color: var(--rialto-accent);
-  color: var(--rialto-accent);
 }
 
 /* ── Actions ─────────────────────────────── */

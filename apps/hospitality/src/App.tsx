@@ -210,7 +210,8 @@ export function App() {
       <Suspense fallback={null}>
         <ThemeServerSync />
       </Suspense>
-      {nav}
+      {/* Setup has no side nav, so it keeps the bar. Everywhere else the side nav has it (ADR-101). */}
+      {pathname.startsWith("/onboarding") && nav}
       <Suspense fallback={<LoadingPage />}>
         <Outlet />
       </Suspense>

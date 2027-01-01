@@ -21,7 +21,7 @@ export { RESERVED_SOON_WINDOW_MINUTES };
 /** rialto design token for each derived status — no raw hex values. */
 export const TABLE_STATUS_COLOR_TOKEN: Record<TableDisplayStatus, string> = {
   available: "var(--rialto-success)",
-  "reserved-soon": "var(--rialto-accent)",
+  "reserved-soon": "var(--rialto-plum)",
   seated: "var(--rialto-error)",
   "needs-bussing": "var(--rialto-warning)",
 } as const;

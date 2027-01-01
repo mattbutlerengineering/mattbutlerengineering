@@ -23,11 +23,26 @@
 
 /* Time and outcome first; the reason and its link wrap beneath on a narrow screen. */
 .time {
+  scroll-margin-block-start: calc(var(--rialto-space-2xl) * 2);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--rialto-space-sm) var(--rialto-space-md);
   padding-block: var(--rialto-space-xs);
+}
+
+/* The walk of one row, set in from the rows it opened between. */
+.walk {
+  padding: var(--rialto-space-md);
+  margin-block-end: var(--rialto-space-sm);
+  border-inline-start: 2px solid var(--rialto-border-subtle);
+}
+
+@media (pointer: coarse), (max-width: 1024px) {
+  .time > button {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
 }
 
 .reason {

@@ -10,7 +10,7 @@
   block-size: 100%;
   box-sizing: border-box;
   border-radius: inherit;
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   background: linear-gradient(
     145deg,
     var(--rialto-surface-elevated) 0%,
@@ -90,7 +90,7 @@
   block-size: 32px;
   object-fit: cover;
   border-radius: var(--rialto-radius-round);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   flex-shrink: 0;
 }
 
@@ -123,10 +123,10 @@
 .tierBadge {
   display: inline-flex;
   align-items: center;
-  padding-block: 2px;
+  padding-block: calc(var(--rialto-space-2xs) / 2);
   padding-inline: var(--rialto-space-xs);
   border-radius: var(--rialto-radius-round);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   background: var(--rialto-accent-muted);
   color: var(--rialto-text-primary);
   font-size: var(--rialto-text-xs);
@@ -139,7 +139,7 @@
 .memberBlock {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: calc(var(--rialto-space-2xs) / 2);
 }
 
 .metaLabel {
@@ -170,7 +170,7 @@
 .stat {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: calc(var(--rialto-space-2xs) / 2);
 }
 
 .statValue {
@@ -206,7 +206,7 @@
   display: inline-flex;
   padding: var(--rialto-space-2xs);
   border-radius: var(--rialto-radius-default);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   background: var(--rialto-surface-elevated);
   color: var(--rialto-text-primary);
 }
@@ -232,7 +232,7 @@
 .memberIdBlock {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: calc(var(--rialto-space-2xs) / 2);
 }
 
 .memberId {
@@ -245,7 +245,7 @@
 .perksBlock {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: calc(var(--rialto-space-2xs) / 2);
 }
 
 .perksList {

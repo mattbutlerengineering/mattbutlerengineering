@@ -56,7 +56,7 @@
 }
 
 .minimalFooterDemo {
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   overflow: hidden;
   margin-block-end: var(--rialto-space-lg);
@@ -70,7 +70,7 @@
 }
 
 .footerLink:hover {
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
 }
 
 .footerText {
@@ -80,7 +80,7 @@
 
 .divider {
   height: 1px;
-  background: var(--rialto-border);
+  background: var(--rialto-border-subtle);
   border: none;
   margin-block: var(--rialto-space-2xl);
 }

@@ -161,6 +161,28 @@ describe("NumberInput — stepper and keyboard", () => {
     fireEvent.pointerLeave(btn);
     expect(onChange).toHaveBeenCalledTimes(1);
   });
+
+  it("leaves no repeat running when a second press starts before the first is released", () => {
+    vi.useFakeTimers();
+    try {
+      const onChange = vi.fn();
+      render(<NumberInput label="Qty" value={5} onChange={onChange} />);
+      const increase = screen.getByLabelText("Increase");
+      const decrease = screen.getByLabelText("Decrease");
+
+      // Two fingers on a touch screen: + is still held when − goes down.
+      fireEvent.pointerDown(increase);
+      fireEvent.pointerDown(decrease);
+      fireEvent.pointerUp(increase);
+      fireEvent.pointerUp(decrease);
+      onChange.mockClear();
+      vi.advanceTimersByTime(2000);
+
+      expect(onChange).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("NumberInput — rendering extras", () => {

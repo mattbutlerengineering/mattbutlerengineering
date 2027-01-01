@@ -6,6 +6,7 @@ import type { FloorPlan } from "@mbe/types";
 import { TemplatePicker, type TemplateSelection } from "./TemplatePicker.js";
 import { roomSizeById, roomTemplateById, type RoomLayout } from "./room-templates.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { useUnsavedChanges } from "../../hooks/useUnsavedChanges.js";
 import styles from "./NewFloorPlanDialog.module.css";
 
 /**
@@ -50,6 +51,7 @@ export function NewFloorPlanDialog({
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors },
   } = useForm<NewFloorPlanFormData>({
     defaultValues: { name: "" },
@@ -84,18 +86,27 @@ export function NewFloorPlanDialog({
     if (!isSubmitting) onClose();
   };
 
+  const hasUnsavedChanges = useUnsavedChanges({ ...watch(), selection });
+
   return (
     <Dialog
       open
       onClose={handleClose}
+      hasUnsavedChanges={hasUnsavedChanges && !isSubmitting}
       title={t("floorPlan.newDialog.title")}
       footer={
         <>
           <Button type="button" variant="ghost" onClick={handleClose} disabled={isSubmitting}>
             {t("floorPlan.newDialog.cancel")}
           </Button>
-          <Button type="submit" form={FORM_ID} variant="primary" disabled={isSubmitting}>
-            {isSubmitting ? t("floorPlan.newDialog.creating") : t("floorPlan.newDialog.create")}
+          <Button
+            type="submit"
+            form={FORM_ID}
+            variant="primary"
+            isLoading={isSubmitting}
+            loadingText={t("floorPlan.newDialog.creating")}
+          >
+            {t("floorPlan.newDialog.create")}
           </Button>
         </>
       }

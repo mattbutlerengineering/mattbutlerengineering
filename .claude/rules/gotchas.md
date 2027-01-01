@@ -27,6 +27,7 @@
 - **Worktree agents must run `pnpm bootstrap:worktree` first** (frozen install + missing workspace `dist/`; no-op when done). `isolation: "worktree"` has no `node_modules`; #1 recurring CI failure. `implement-queue-worker` step 0.
 - **Worktree-isolated subagents' Bash has an isolation classifier** rejecting heredocs, compound commands and ambiguous `git`/`gh`/`sed` forms: Write/Edit for file content, one simple command per call, absolute paths, `gh` with `--repo` (`gotchas-worker-shell.md`).
 - `update-branch` drift, stale `agent-core/dist`, `pnpm exec mbe`, orphaned CLI commands, worktree reaping → `gotchas-ci-merge.md`, `gotchas-typecheck-build.md`, `gotchas-worker-shell.md`.
+- **A worktree clone is shallow: `git log`/`git log --diff-filter=A` on a file silently stops at the clone boundary and returns the oldest commit it has, not the one that created the file** (#15639 cited the wrong PR in a doc this way). For a "which commit did X" claim, page `gh api repos/.../commits?path=<file>` to its end instead. No check: judgment.
 
 ## CI
 

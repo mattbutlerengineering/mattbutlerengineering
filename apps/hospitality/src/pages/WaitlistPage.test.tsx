@@ -130,6 +130,8 @@ vi.mock("@mattbutlerengineering/rialto", async () => {
   return {
     // ResourceChip resolves its glyph through getIcon; no glyph is fine here.
     getIcon: () => undefined,
+    // The real dialog: what it asks, and which button removes, is the behaviour under test.
+    ConfirmDialog: ActualRialto.ConfirmDialog,
     Alert: ({ children }: { children: React.ReactNode }) => (
       <div data-testid="alert">{children}</div>
     ),
@@ -314,6 +316,12 @@ const makeAlice = (overrides: Partial<Guest> = {}): Guest => ({
   ...overrides,
 });
 
+/** Presses a row's Remove button, then confirms in the dialog that names the party. */
+function removeParty(index = 0) {
+  fireEvent.click(screen.getAllByRole("button", { name: "Remove" })[index]!);
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove" }));
+}
+
 /** Scopes card queries to waitlist entry rows, excluding the add-to-waitlist form's own Card. */
 function getRowCards(container: HTMLElement) {
   const cardsList = container.querySelector(".cards");
@@ -444,6 +452,22 @@ describe("WaitlistPage", () => {
     mockMutationHooks();
     vi.mocked(useStaffTonight).mockReturnValue(OPEN_TONIGHT);
     vi.mocked(useVenueTeam).mockReturnValue(teamResult("manager"));
+  });
+
+  it("does not carry a half-typed party over to another venue", () => {
+    mockQueue([]);
+    const { rerender } = renderPage();
+    fireEvent.change(screen.getByLabelText(/guest name/i), { target: { value: "Rivera" } });
+
+    // A venue whose queue is already cached renders without a loading state in between.
+    vi.mocked(useVenue).mockReturnValue({ ...mockVenue, selectedVenueId: "venue-other" });
+    rerender(
+      <MemoryRouter>
+        <WaitlistPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByLabelText(/guest name/i)).toHaveValue("");
   });
 
   describe("waitlist closed tonight (ux.md F8)", () => {
@@ -1307,22 +1331,25 @@ describe("WaitlistPage", () => {
       expect(screen.queryByRole("button", { name: "Notify" })).not.toBeInTheDocument();
     });
 
-    it("calls api.waitlist.cancel with the entry id when Cancel is clicked", async () => {
+    it("Remove asks first, naming the party, and only confirming removes the entry", async () => {
       const cancelMutateAsync = vi.fn().mockResolvedValue(makeEntry());
       mockMutationHooks({ cancel: { mutateAsync: cancelMutateAsync } });
-      vi.mocked(useWaitlist).mockReturnValue({
-        data: [makeEntry({ id: "wl-1" })],
-        isLoading: false,
-        error: null,
-        refetch: vi.fn(),
-      });
+      mockQueue([makeEntry({ id: "wl-1", guestName: "Jordan Lee", partySize: 4 })]);
 
       renderPage();
-      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      fireEvent.click(screen.getByRole("button", { name: "Remove" }));
 
-      await waitFor(() => {
-        expect(cancelMutateAsync).toHaveBeenCalledWith("wl-1");
-      });
+      const dialog = screen.getByRole("alertdialog");
+      expect(dialog).toHaveTextContent("Remove Jordan Lee from the waitlist?");
+      expect(dialog).toHaveTextContent("Party of 4");
+      expect(cancelMutateAsync).not.toHaveBeenCalled();
+
+      fireEvent.click(within(dialog).getByRole("button", { name: "Keep on waitlist" }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+      expect(cancelMutateAsync).not.toHaveBeenCalled();
+
+      removeParty();
+      await waitFor(() => expect(cancelMutateAsync).toHaveBeenCalledWith("wl-1"));
     });
 
     it('a 500 on notify shows "Not notified." in the row with the house sentence, never the request line', async () => {
@@ -1540,7 +1567,7 @@ describe("WaitlistPage", () => {
       });
 
       renderPage();
-      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      removeParty();
 
       const banner = await screen.findByRole("alert");
       expect(banner).toHaveTextContent("Not removed.");
@@ -1604,7 +1631,7 @@ describe("WaitlistPage", () => {
       });
 
       renderPage();
-      fireEvent.click(screen.getAllByRole("button", { name: "Cancel" })[0]!);
+      removeParty(0);
 
       await waitFor(() => {
         expect(pageStatus()).toHaveTextContent(/^Removed Alice from the waitlist\.$/);
@@ -1627,7 +1654,7 @@ describe("WaitlistPage", () => {
       });
 
       const view = renderPage();
-      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      removeParty();
       await waitFor(() => {
         expect(pageStatus()).toHaveTextContent(/^Removed Alice/);
       });
@@ -1663,7 +1690,7 @@ describe("WaitlistPage", () => {
       });
 
       renderPage();
-      fireEvent.click(screen.getAllByRole("button", { name: "Cancel" })[1]!);
+      removeParty(1);
 
       await waitFor(() => {
         expect(pageStatus()).toHaveTextContent(/^Removed Bob/);

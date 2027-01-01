@@ -97,6 +97,13 @@ export interface RialtoMessages {
   readonly closeDialog: string;
   /** Fallback accessible name of a Dialog with no title. */
   readonly dialog: string;
+  /** Title of the question a dirty Dialog or Drawer asks before it is dismissed. */
+  readonly discardTitle: string;
+  readonly discardDescription: string;
+  /** Goes back to the form. */
+  readonly keepEditing: string;
+  /** Closes the surface and loses what was typed. */
+  readonly discardChanges: string;
   /** Fallback accessible name of a Drawer with no title. */
   readonly drawer: string;
   /** Accessible name of the Drawer header button that expands a sidecar into a full view. */
@@ -619,6 +626,10 @@ export const enUS: RialtoMessages = {
   close: "Close",
   closeDialog: "Close dialog",
   dialog: "Dialog",
+  discardTitle: "Discard your changes?",
+  discardDescription: "What you entered here is not saved.",
+  keepEditing: "Keep editing",
+  discardChanges: "Discard",
   drawer: "Drawer",
   drawerExpand: "Expand to full view",
   popover: "Popover",

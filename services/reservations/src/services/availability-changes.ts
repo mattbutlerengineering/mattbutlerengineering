@@ -84,7 +84,8 @@ function whereOf(
   };
 }
 
-function newestInForce(db: Pick<StoreTx, "availabilityChange">, venueId: string) {
+/** The change an undo would take back: the newest one no undo has taken back already. */
+export function newestInForce(db: Pick<StoreTx, "availabilityChange">, venueId: string) {
   return db.availabilityChange.findFirst({
     where: { venueId, revertedById: null, kind: { not: REVERT_KIND } },
     orderBy: [{ version: { sort: "desc", nulls: "last" } }, { at: "desc" }, { id: "desc" }],
@@ -105,6 +106,49 @@ function newestInForce(db: Pick<StoreTx, "availabilityChange">, venueId: string)
 function hasRevertibleInverseVersion(inverse: unknown): boolean {
   const version = (inverse as { version?: unknown } | null | undefined)?.version;
   return version === 2;
+}
+
+type ChangeRow = Prisma.AvailabilityChangeGetPayload<{ select: typeof CHANGE_ENTRY_SELECT }>;
+
+/** What `toChangeEntry` reads. */
+export const CHANGE_ENTRY_SELECT = {
+  id: true,
+  actorId: true,
+  actorName: true,
+  actedVia: true,
+  at: true,
+  kind: true,
+  summary: true,
+  summaryDetail: true,
+  affectedFrom: true,
+  affectedTo: true,
+  notifiedGuests: true,
+  revertedById: true,
+  inverse: true,
+} as const satisfies Prisma.AvailabilityChangeSelect;
+
+/** One audit row for a client. `newestId` is the venue's `newestInForce`, the only one to undo. */
+export function toChangeEntry(r: ChangeRow, newestId: string | undefined): AvailabilityChangeEntry {
+  return {
+    ...toSummary(r),
+    actorName: r.actorName ?? null,
+    actedVia: actedViaFrom(r.actedVia),
+    affectedFrom: toDay(r.affectedFrom),
+    affectedTo: toDay(r.affectedTo),
+    notifiedGuests: r.notifiedGuests,
+    revertedById: r.revertedById,
+    outcome: outcomeOf(r.kind, r.inverse),
+    inverseVersion: (() => {
+      const version = (r.inverse as { version?: unknown } | null | undefined)?.version;
+      return Number.isInteger(version) ? (version as number) : null;
+    })(),
+    revertible:
+      r.id === newestId &&
+      !r.notifiedGuests &&
+      r.revertedById == null &&
+      !NOT_REVERTABLE_KINDS.has(r.kind) &&
+      hasRevertibleInverseVersion(r.inverse),
+  };
 }
 
 type StoreTx = Pick<PrismaClient, "venue" | "availabilityChange">;
@@ -132,26 +176,7 @@ export async function listAvailabilityChanges(
       db.availabilityChange.count({ where }),
       newestInForce(db, venueId),
     ]);
-    const items: AvailabilityChangeEntry[] = rows.map((r) => ({
-      ...toSummary(r),
-      actorName: r.actorName ?? null,
-      actedVia: actedViaFrom(r.actedVia),
-      affectedFrom: toDay(r.affectedFrom),
-      affectedTo: toDay(r.affectedTo),
-      notifiedGuests: r.notifiedGuests,
-      revertedById: r.revertedById,
-      outcome: outcomeOf(r.kind, r.inverse),
-      inverseVersion: (() => {
-        const version = (r.inverse as { version?: unknown } | null | undefined)?.version;
-        return Number.isInteger(version) ? (version as number) : null;
-      })(),
-      revertible:
-        r.id === newest?.id &&
-        !r.notifiedGuests &&
-        r.revertedById == null &&
-        !NOT_REVERTABLE_KINDS.has(r.kind) &&
-        hasRevertibleInverseVersion(r.inverse),
-    }));
+    const items = rows.map((r) => toChangeEntry(r, newest?.id));
     const undoable =
       newest &&
       !newest.notifiedGuests &&

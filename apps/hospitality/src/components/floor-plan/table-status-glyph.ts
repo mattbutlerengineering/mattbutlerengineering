@@ -1,7 +1,6 @@
 /**
- * Non-colour status cue for floor-plan tables. Colour alone cannot tell
- * `reserved-soon` from `needs-bussing` (1.5:1 in light, 1.02:1 in dark), so each
- * status also carries a glyph: check, clock, lines, filled dot, and a cross for
+ * Non-colour status cue for floor-plan tables. Some staff cannot tell
+ * the status colours apart, so each status also carries a glyph: check, clock, lines, filled dot, and a cross for
  * an inactive table. The same path data draws the canvas glyph (Konva `Path`)
  * and the legend swatch (SVG `path`), so the two cannot drift apart.
  */

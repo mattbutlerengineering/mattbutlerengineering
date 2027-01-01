@@ -1,5 +1,5 @@
 {
-  "version": "4.2.9",
+  "version": "4.3.0",
   "components": [
     {
       "name": "Accordion",
@@ -1017,7 +1017,7 @@
           "name": "isLoading",
           "type": "boolean | undefined",
           "required": false,
-          "description": "When true, shows a spinner and disables the button"
+          "description": "When true, shows a spinner and ignores activation. The button stays focusable (`aria-disabled`)."
         },
         {
           "name": "loadingText",
@@ -1161,6 +1161,13 @@
             "flat",
             "glass"
           ]
+        },
+        {
+          "name": "interactive",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "The whole card is clickable: it lifts and glows on hover. A card that does nothing stays still.",
+          "default": "false"
         },
         {
           "name": "tilt",
@@ -3726,6 +3733,12 @@
           "required": false,
           "description": "Restore focus to the opener on close. Pass `false` only when the caller\nplaces focus itself on every close path. Default `true`.",
           "default": "true"
+        },
+        {
+          "name": "hasUnsavedChanges",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "The form inside holds something the user would lose. Escape and the backdrop, which are easy to hit\nby accident, then ask before they close; the close button and the caller's own buttons do not."
         }
       ],
       "slots": [
@@ -3744,7 +3757,7 @@
       "keyboard": [
         {
           "press": "Escape",
-          "action": "Closes the dialog"
+          "action": "Closes the dialog, or asks first when `hasUnsavedChanges`"
         },
         {
           "press": "Tab / Shift+Tab",
@@ -3974,6 +3987,12 @@
           "type": "(() => void) | undefined",
           "required": false,
           "description": "Optional header action to expand a sidecar drawer into a full-page view."
+        },
+        {
+          "name": "hasUnsavedChanges",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "The form inside holds something the user would lose. Escape and the backdrop, which are easy to hit\nby accident, then ask before they close; the close button and the caller's own buttons do not."
         }
       ],
       "slots": [
@@ -3992,7 +4011,7 @@
       "keyboard": [
         {
           "press": "Escape",
-          "action": "Closes the drawer"
+          "action": "Closes the drawer, or asks first when `hasUnsavedChanges`"
         },
         {
           "press": "Tab / Shift+Tab",

@@ -41,7 +41,7 @@ carries a `feeds_back_into:` field, i.e. all of it has been promoted (verify wit
 - **2026-09-21** ACMM human-touch-ratio gate reading the repo's own attribution trailer as a human touch → `gotchas-ci-authoring.md` ("A gate that grades the automation must not read a signal the automation itself emits...")
 - **2026-09-21** stale local checkout misread as current source → `gotchas.md § CI` ("A stale primary checkout reads clean and plausible...")
 - **2026-12-19** routine marker fence outside the live prompt block → `scripts/__tests__/automation-marker-coverage.test.mjs`
-- Rialto setState-in-useEffect (advisory lint warn) → `gotchas.md § Pre-commit / lint` ("Rialto components should not call `setState`...")
+- Rialto setState-in-useEffect (advisory lint warn) → `gotchas-ui.md` ("Rialto components should not call `setState`...") — moved out of `gotchas.md` into this path-scoped sibling by #11034
 
 This list is illustrative, not authoritative — it will go stale again the moment a
 new correction is promoted and nobody updates it. Trust `grep -L feeds_back_into` and

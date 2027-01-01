@@ -29,7 +29,7 @@
   justify-content: space-between;
   gap: var(--rialto-space-md);
   padding-block: var(--rialto-space-sm);
-  border-block-start: 1px solid var(--rialto-border);
+  border-block-start: 1px solid var(--rialto-border-subtle);
 }
 
 .value {

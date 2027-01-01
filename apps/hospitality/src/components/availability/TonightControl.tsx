@@ -21,6 +21,7 @@ import {
   type FloorPlanSection,
   type Table,
 } from "@mbe/types";
+import { useAvailabilityUndo } from "../../hooks/useAvailabilityUndo.js";
 import { useEndTonight, useSetTonight, type SetTonightRequest } from "../../hooks/useTonight.js";
 import { useRefreshAvailability } from "../../hooks/useRefreshAvailability.js";
 import { useViewport } from "../../hooks/useViewport.js";
@@ -150,6 +151,7 @@ export function TonightControl(props: TonightControlProps) {
   const endTonight = useEndTonight();
   const refresh = useRefreshAvailability();
   const { toast } = useToast();
+  const offerUndo = useAvailabilityUndo();
 
   const [open, setOpen] = useState(props.defaultOpen ?? false);
   const [closing, setClosing] = useState(false);
@@ -340,7 +342,10 @@ export function TonightControl(props: TonightControlProps) {
   );
 
   const end = (ruleId: string) =>
-    run(`end:${ruleId}`, "", () => endTonight.mutateAsync({ venueId, ruleId }));
+    run(`end:${ruleId}`, "", async () => {
+      const saved = await endTonight.mutateAsync({ venueId, ruleId });
+      offerUndo({ venueId, title: t("availability.tonight.toast.ended"), saved });
+    });
 
   const time = (label: string, value: number, set: (m: number) => void) => (
     <Select

@@ -11,7 +11,8 @@ export interface TableActionDrawerProps {
   readonly table: Table;
   readonly sectionName?: string | null;
   readonly reservation: Reservation | null;
-  readonly isUpdating: boolean;
+  /** The status being saved, so only the action that was pressed shows as busy. */
+  readonly updatingTo: TableStatus | null;
   readonly error?: string | null;
   readonly formatTime: (iso: string) => string;
   readonly onStatusChange: (table: Table, targetStatus: TableStatus) => Promise<void>;
@@ -19,6 +20,22 @@ export interface TableActionDrawerProps {
   readonly onSeatGuest?: () => void;
   readonly onClose: () => void;
 }
+
+interface StatusAction {
+  readonly to: TableStatus;
+  readonly label: "seatWalkIn" | "markDirty" | "markAvailable" | "markReady";
+}
+
+/** What staff can do next from each status, the usual step first. */
+const STATUS_ACTIONS: Partial<Record<TableStatus, readonly StatusAction[]>> = {
+  AVAILABLE: [{ to: "OCCUPIED", label: "seatWalkIn" }],
+  OCCUPIED: [{ to: "DIRTY", label: "markDirty" }],
+  DIRTY: [
+    { to: "AVAILABLE", label: "markAvailable" },
+    { to: "READY", label: "markReady" },
+  ],
+  READY: [{ to: "AVAILABLE", label: "markAvailable" }],
+};
 
 function labelFor(table: Table): string {
   return table.tableNumber || table.name;
@@ -33,7 +50,7 @@ export function TableActionDrawer({
   table,
   sectionName,
   reservation,
-  isUpdating,
+  updatingTo,
   error,
   formatTime,
   onStatusChange,
@@ -139,7 +156,7 @@ export function TableActionDrawer({
           </Text>
           <div className={styles.actions}>
             {reservation && onSeatGuest ? (
-              <Button variant="primary" disabled={isUpdating} onClick={onSeatGuest}>
+              <Button variant="primary" disabled={updatingTo !== null} onClick={onSeatGuest}>
                 {t("hostStand.arrival.seatLabel", {
                   name: reservation.guestName ?? t("hostStand.panel.unnamed"),
                   size: reservation.partySize,
@@ -147,59 +164,17 @@ export function TableActionDrawer({
               </Button>
             ) : null}
 
-            {table.status === "AVAILABLE" ? (
+            {STATUS_ACTIONS[table.status]?.map(({ to, label: action }, index) => (
               <Button
-                variant={onSeatGuest ? "secondary" : "primary"}
-                disabled={isUpdating}
-                isLoading={isUpdating}
-                onClick={() => void onStatusChange(table, "OCCUPIED")}
+                key={to}
+                variant={index === 0 && !onSeatGuest ? "primary" : "secondary"}
+                disabled={updatingTo !== null}
+                isLoading={updatingTo === to}
+                onClick={() => void onStatusChange(table, to)}
               >
-                {t("hostStand.tableDrawer.seatWalkIn")}
+                {t(`hostStand.tableDrawer.${action}`)}
               </Button>
-            ) : null}
-
-            {table.status === "OCCUPIED" ? (
-              <Button
-                variant="primary"
-                disabled={isUpdating}
-                isLoading={isUpdating}
-                onClick={() => void onStatusChange(table, "DIRTY")}
-              >
-                {t("hostStand.tableDrawer.markDirty")}
-              </Button>
-            ) : null}
-
-            {table.status === "DIRTY" ? (
-              <>
-                <Button
-                  variant="primary"
-                  disabled={isUpdating}
-                  isLoading={isUpdating}
-                  onClick={() => void onStatusChange(table, "AVAILABLE")}
-                >
-                  {t("hostStand.tableDrawer.markAvailable")}
-                </Button>
-                <Button
-                  variant="secondary"
-                  disabled={isUpdating}
-                  isLoading={isUpdating}
-                  onClick={() => void onStatusChange(table, "READY")}
-                >
-                  {t("hostStand.tableDrawer.markReady")}
-                </Button>
-              </>
-            ) : null}
-
-            {table.status === "READY" ? (
-              <Button
-                variant="primary"
-                disabled={isUpdating}
-                isLoading={isUpdating}
-                onClick={() => void onStatusChange(table, "AVAILABLE")}
-              >
-                {t("hostStand.tableDrawer.markAvailable")}
-              </Button>
-            ) : null}
+            ))}
           </div>
         </Stack>
       </Stack>

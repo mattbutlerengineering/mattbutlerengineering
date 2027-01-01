@@ -162,6 +162,16 @@ describe("ChatHistory", () => {
       }
     });
 
+    it("repeating a letter steps through every title that starts with it (#15671)", async () => {
+      setup();
+      const [patio, , pastry] = rowButtons();
+      act(() => patio?.focus());
+      await userEvent.keyboard("p");
+      expect(pastry).toHaveFocus();
+      await userEvent.keyboard("p");
+      expect(patio).toHaveFocus();
+    });
+
     it("ignores accents when searching", async () => {
       setup({ conversations: [{ id: "x", title: "Réservé pour José", updatedAt: NOW }] });
       await userEvent.type(screen.getByRole("searchbox", { name: "Search chats" }), "jose");

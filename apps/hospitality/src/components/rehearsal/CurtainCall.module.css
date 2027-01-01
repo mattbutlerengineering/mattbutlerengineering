@@ -4,7 +4,7 @@
   gap: var(--rialto-space-sm);
   padding: var(--rialto-space-md);
   margin-block-start: var(--rialto-space-sm);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface);
 }

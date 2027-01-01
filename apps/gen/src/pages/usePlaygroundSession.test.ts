@@ -161,6 +161,68 @@ describe("usePlaygroundSession", () => {
     expect(sessionStorage.getItem("gen.pendingPrompt")).toBe("pricing page");
   });
 
+  describe("a History save that returns after the user moved on", () => {
+    async function finishWithSlowSave() {
+      specsApiState = {
+        specs: [makeStoredSpec({ id: "s1" }), makeStoredSpec({ id: "new-id" })],
+        isLoading: false,
+      };
+      let finishSave: () => void = () => {};
+      mockSaveSpec.mockImplementationOnce(
+        () =>
+          new Promise<StoredSpec>((resolve) => {
+            finishSave = () => resolve(makeStoredSpec({ id: "new-id" }));
+          })
+      );
+      const view = renderHook(() => usePlaygroundSession());
+      act(() => view.result.current.submit("pricing page"));
+      await act(async () => {
+        capturedOnComplete?.({ root: "r", elements: {} }, []);
+      });
+      return { ...view, finishSave: () => act(async () => finishSave()) };
+    }
+
+    it("selects the saved result when the user has not moved on", async () => {
+      const { result, finishSave } = await finishWithSlowSave();
+      await finishSave();
+      expect(result.current.activeSpecId).toBe("new-id");
+    });
+
+    it("leaves New Generation empty", async () => {
+      const { result, finishSave } = await finishWithSlowSave();
+      act(() => result.current.reset());
+      await finishSave();
+      expect(result.current.activeSpecId).toBeNull();
+    });
+
+    it("keeps the History row the user picked", async () => {
+      const { result, finishSave } = await finishWithSlowSave();
+      act(() => result.current.selectHistory("s1"));
+      await finishSave();
+      expect(result.current.activeSpecId).toBe("s1");
+    });
+
+    it("does not select the old result under the next prompt", async () => {
+      const { result, finishSave } = await finishWithSlowSave();
+      act(() => result.current.submit("sign-up form"));
+      await finishSave();
+      expect(result.current.activeSpecId).toBeNull();
+    });
+
+    it("does not unpin the spec a new node refinement started on", async () => {
+      const base = {
+        root: "card",
+        elements: { card: { type: "Card", props: {}, children: [] } },
+      } as unknown as Spec;
+      genStreamState = { ...genStreamState, spec: base };
+      const { result, finishSave } = await finishWithSlowSave();
+      act(() => result.current.refineNode("card", "louder"));
+      await finishSave();
+      expect(result.current.activeSpecId).toBeNull();
+      expect(result.current.displaySpec).toBe(base);
+    });
+  });
+
   describe("submit", () => {
     it("stops an in-flight generation before sending, so send is not ignored", () => {
       genStreamState = { spec: null, isStreaming: true, error: null, rawLines: [] };
@@ -203,6 +265,17 @@ describe("usePlaygroundSession", () => {
 
       act(() => result.current.submit("make it blue"));
       expect(mockSend).toHaveBeenCalledWith(createRefinementPrompt(currentSpec, "make it blue"));
+    });
+
+    it("starts over for a fresh prompt, such as a template, while in refine mode", () => {
+      genStreamState = { ...genStreamState, spec: { root: "r", elements: {} } };
+      const { result } = renderHook(() => usePlaygroundSession());
+      act(() => result.current.refine());
+
+      act(() => result.current.submit("a pricing page", { fresh: true }));
+
+      expect(mockSend).toHaveBeenCalledWith("a pricing page");
+      expect(result.current.mode).toBe("generate");
     });
 
     it("falls back to a plain submit in refine mode when there is no display spec", () => {
@@ -514,6 +587,26 @@ describe("usePlaygroundSession", () => {
       act(() => result.current.retry());
       expect(mockSend).toHaveBeenCalledTimes(1);
       expect(mockSend.mock.calls[0]?.[2]).toEqual({ target: { key: "card", type: "Stack" } });
+    });
+
+    it("keeps a failed node instruction out of the prompt bar, which would generate a new UI", () => {
+      const { result, rerender } = setup();
+      act(() => result.current.refineNode("card", "make this red"));
+      genStreamState = { ...genStreamState, spec: null, error: new Error("boom") };
+      rerender();
+
+      expect(result.current.displayError?.message).toBe("boom");
+      expect(result.current.failedPrompt).toBeNull();
+    });
+
+    it("restores a whole-page prompt that fails after a failed node refine", () => {
+      const { result, rerender } = setup();
+      act(() => result.current.refineNode("card", "make this red"));
+      act(() => result.current.submit("pricing page"));
+      genStreamState = { ...genStreamState, spec: null, error: new Error("boom") };
+      rerender();
+
+      expect(result.current.failedPrompt).toBe("pricing page");
     });
 
     it("marks a failed node refine, also when its error-context retry fails", () => {

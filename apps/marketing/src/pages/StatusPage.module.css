@@ -9,6 +9,10 @@
   margin-bottom: var(--rialto-space-xl);
 }
 
+.header p {
+  margin-inline: auto;
+}
+
 .header h1 {
   font-size: var(--rialto-text-xl);
   margin-bottom: var(--rialto-space-xs);
@@ -25,7 +29,7 @@
 
 .independentNote {
   margin-top: var(--rialto-space-xs);
-  font-size: var(--rialto-text-sm);
+  font-size: var(--rialto-text-base);
   color: var(--rialto-text-secondary);
 }
 

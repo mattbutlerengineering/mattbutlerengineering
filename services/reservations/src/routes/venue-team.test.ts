@@ -25,8 +25,20 @@ const OWNER_URL = `${TEAM_URL}/members/${encodeURIComponent("auth0|other-owner")
 
 const team = {
   members: [
-    { userSub: "auth0|manager", role: "manager", isViewer: false, isOwner: true },
-    { userSub: "auth0|host", role: "host", isViewer: true, isOwner: false },
+    {
+      userSub: "auth0|manager",
+      displayName: null,
+      role: "manager",
+      isViewer: false,
+      isOwner: true,
+    },
+    {
+      userSub: "auth0|host",
+      displayName: null,
+      role: "host",
+      isViewer: true,
+      isOwner: false,
+    },
   ],
   hostEmergencyClose: false,
   viewerRole: "host",
@@ -44,13 +56,14 @@ const noRole: VenueRoleLookup = async () => {
 let roleLookup: VenueRoleLookup = noRole;
 
 /** Signs the next request in as `auth0|<role>`, holding `role` at VENUE. */
-function signInAs(role: VenueRole): void {
+function signInAs(role: VenueRole, extraPayload: Record<string, unknown> = {}): void {
   vi.mocked(jwtVerify).mockResolvedValue({
     payload: {
       sub: `auth0|${role}`,
       iss: "https://test.auth0.com/",
       aud: "https://api.example.com",
       permissions: [],
+      ...extraPayload,
     },
     protectedHeader: { alg: "RS256" },
   } as never);
@@ -100,15 +113,49 @@ describe("Venue team routes", () => {
     vi.resetAllMocks();
   });
 
-  it("lets a Host read the team, with the caller's sub and admin flag", async () => {
-    signInAs("staff");
+  it("lets a Host read the team, with the caller's sub, admin flag, and sign-in name", async () => {
+    signInAs("staff", { name: "Sam Rivera" });
     svc.get.mockResolvedValueOnce(team);
 
     const res = await app.inject({ method: "GET", url: TEAM_URL, headers: BEARER });
 
     expect(res.statusCode).toBe(200);
     expect(res.json().data).toEqual(team);
-    expect(svc.get).toHaveBeenCalledWith(VENUE, "auth0|staff", false);
+    expect(svc.get).toHaveBeenCalledWith(VENUE, "auth0|staff", false, "Sam Rivera");
+  });
+
+  it("ignores spoofed displayName query params or headers and reads only from the verified JWT", async () => {
+    signInAs("staff");
+    svc.get.mockResolvedValueOnce(team);
+
+    const res = await app.inject({
+      method: "GET",
+      url: `${TEAM_URL}?displayName=Spoofed+Name`,
+      headers: { ...BEARER, "x-display-name": "Spoofed Header" },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(svc.get).toHaveBeenCalledWith(VENUE, "auth0|staff", false, null);
+  });
+
+  it("never passes a display name on a PAT-authenticated request", async () => {
+    signInAs("staff", { mbePat: true, name: "Should Be Ignored" });
+    svc.get.mockResolvedValueOnce(team);
+
+    const res = await app.inject({ method: "GET", url: TEAM_URL, headers: BEARER });
+
+    expect(res.statusCode).toBe(200);
+    expect(svc.get).toHaveBeenCalledWith(VENUE, "auth0|staff", false, null);
+  });
+
+  it("forbids a non-member of another venue from reading the team (tenancy)", async () => {
+    signInAs("manager", { name: "Other Venue Manager" });
+    activeMembership = async () => false;
+
+    const res = await app.inject({ method: "GET", url: TEAM_URL, headers: BEARER });
+
+    expect(res.statusCode).toBe(403);
+    expect(svc.get).not.toHaveBeenCalled();
   });
 
   it("answers 404 when the venue is gone", async () => {

@@ -15,10 +15,7 @@ const ALERT_TITLE_FILES = [
 // Files whose failed-read error state is ErrorRetryBanner, not a bare Alert (ADR-057: one
 // pattern per surface state, with Retry). Each file moves here as it's converted; the rule
 // becomes src/**/*.tsx (minus ErrorRetryBanner.tsx's own internals) once the sweep is done.
-const NO_BARE_ERROR_ALERT_FILES = [
-  "src/components/availability/AvailabilityDayDrawer.tsx",
-  "src/components/availability/AvailabilityHistoryPage.tsx",
-];
+const NO_BARE_ERROR_ALERT_FILES = ["src/components/availability/AvailabilityDayDrawer.tsx"];
 
 // Files confirmed free of raw <button>/<input>/<select>/etc. (CLAUDE.md:
 // "Uses Rialto components exclusively"). mbe-local/prefer-rialto-components is
@@ -132,6 +129,16 @@ export default [
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["**/*.test.{ts,tsx}"],
     rules: { "mbe-local/no-member-list-owner-derivation": "error" },
+  },
+  {
+    // A Big Table event holds one reservation per table and cancels them all when the hold
+    // is let go, so picking the CANCELLED rows out of a raw reservation list reads those as
+    // guest cancellations and inflates every cancellation figure the venue sees (#15647 on
+    // the dashboard, the same bug on the Reservations page KPI row and status menu). Scoped
+    // to src/** — wherever the app reads a venue's cancellations.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: { "mbe-local/no-unguarded-cancelled-filter": "error" },
   },
   {
     // The venue slug feeds a guest-facing booking URL: stripping non-ASCII

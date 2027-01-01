@@ -1,6 +1,7 @@
 import type { Locator, Page, Request } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { localDay } from "./local-day.js";
+import { chooseCancelReason } from "./pages/cancel-dialog.js";
 import { waitForPageIdle } from "./pages/page-idle.js";
 import { TimelinePage } from "./pages/timeline-page.js";
 
@@ -100,6 +101,7 @@ test.describe("Timeline phone drawer dialogs (#8004)", () => {
     await directEntryPage.getByRole("button", { name: "Cancel Reservation", exact: true }).click();
     const dialog = directEntryPage.getByRole("dialog", { name: "Cancel Reservation" });
 
+    await chooseCancelReason(dialog);
     const sent = directEntryPage.waitForRequest((r) =>
       isReservationPatch(r, "res_e2e_002", "CANCELLED")
     );
@@ -784,6 +786,7 @@ test.describe("Escape while a save is in flight (#8029)", () => {
         await block(directEntryPage, "res_e2e_002").click();
         await directEntryPage.getByRole("button", { name: /^cancel reservation$/i }).click();
         const dialog = directEntryPage.getByRole("dialog", { name: "Cancel Reservation" });
+        await chooseCancelReason(dialog);
         await dialog.getByRole("button", { name: "Cancel Reservation", exact: true }).click();
         await expect.poll(() => save.held.length).toBe(1);
 
@@ -933,6 +936,7 @@ test.describe("A confirmation stays with its party (#8031)", () => {
           await block(directEntryPage, id).click();
           await directEntryPage.getByRole("button", { name, exact: false }).first().click();
           const dialog = directEntryPage.getByRole("dialog", { name });
+          await chooseCancelReason(dialog, name);
           await dialog.getByRole("button", { name, exact: true }).click();
           await expect.poll(() => save.held.length).toBe(1);
 
@@ -953,6 +957,7 @@ test.describe("A confirmation stays with its party (#8031)", () => {
           await block(directEntryPage, id).click();
           await directEntryPage.getByRole("button", { name, exact: false }).first().click();
           const dialog = directEntryPage.getByRole("dialog", { name });
+          await chooseCancelReason(dialog, name);
           await dialog.getByRole("button", { name, exact: true }).click();
           await expect.poll(() => save.held.length).toBe(1);
 
@@ -1154,6 +1159,7 @@ test.describe("A late response under the walk-in dialog (#8031)", () => {
           await block(directEntryPage, id).click();
           await directEntryPage.getByRole("button", { name, exact: false }).first().click();
           const dialog = directEntryPage.getByRole("dialog", { name });
+          await chooseCancelReason(dialog, name);
           await dialog.getByRole("button", { name, exact: true }).click();
           await expect.poll(() => save.held.length).toBe(1);
           const walkIn = await openWalkInFromPaletteAt(directEntryPage);
@@ -1177,6 +1183,7 @@ test.describe("A late response under the walk-in dialog (#8031)", () => {
           await block(directEntryPage, id).click();
           await directEntryPage.getByRole("button", { name, exact: false }).first().click();
           const dialog = directEntryPage.getByRole("dialog", { name });
+          await chooseCancelReason(dialog, name);
           await dialog.getByRole("button", { name, exact: true }).click();
           await expect.poll(() => save.held.length).toBe(1);
           const walkIn = await openWalkInFromPaletteAt(directEntryPage);
@@ -1205,10 +1212,9 @@ test.describe("A failure after its dialog has gone, with the party open again (#
       url: BOB,
       send: async (page: Page) => {
         await page.getByRole("button", { name: "Cancel Reservation", exact: true }).first().click();
-        await page
-          .getByRole("dialog", { name: "Cancel Reservation" })
-          .getByRole("button", { name: "Cancel Reservation", exact: true })
-          .click();
+        const dialog = page.getByRole("dialog", { name: "Cancel Reservation" });
+        await chooseCancelReason(dialog);
+        await dialog.getByRole("button", { name: "Cancel Reservation", exact: true }).click();
       },
     },
     {
@@ -1436,6 +1442,7 @@ test.describe("A failed save with the details surface under its dialog (#8031)",
           await block(directEntryPage, party).click();
           await open(directEntryPage);
           const dialog = directEntryPage.getByRole("dialog", { name });
+          await chooseCancelReason(dialog, name);
           const button = dialog.getByRole("button", {
             name: action,
             exact: typeof action === "string",
@@ -1465,6 +1472,7 @@ test.describe("A failed save with the details surface under its dialog (#8031)",
       await block(directEntryPage, "res_e2e_002").click();
       await directEntryPage.getByRole("button", { name: /^cancel reservation$/i }).click();
       const dialog = directEntryPage.getByRole("dialog", { name: "Cancel Reservation" });
+      await chooseCancelReason(dialog);
       await dialog.getByRole("button", { name: "Cancel Reservation", exact: true }).click();
       await expect.poll(() => save.held.length).toBe(1);
       await directEntryPage.keyboard.press("ControlOrMeta+k");

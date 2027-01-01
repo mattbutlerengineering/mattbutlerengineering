@@ -3,7 +3,7 @@
   align-items: center;
   gap: var(--rialto-space-xs);
   max-inline-size: 100%;
-  padding-block: 2px;
+  padding-block: calc(var(--rialto-space-2xs) / 2);
   padding-inline: var(--rialto-space-sm) var(--rialto-space-2xs);
   border-radius: var(--rialto-radius-round);
   border: 1px solid color-mix(in srgb, var(--rialto-accent) 30%, var(--rialto-surface-elevated));

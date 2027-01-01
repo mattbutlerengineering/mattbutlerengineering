@@ -11,7 +11,7 @@
   display: flex;
   gap: var(--rialto-space-2xs);
   position: relative;
-  border-bottom: 1px solid var(--rialto-border);
+  border-bottom: 1px solid var(--rialto-border-subtle);
   min-inline-size: 0;
   max-inline-size: 100%;
 }
@@ -50,6 +50,7 @@
 
 .tab:hover {
   color: var(--rialto-text-primary);
+  /* stylelint-disable-next-line function-disallowed-list -- fixed gold glow: the accent token changes with the theme */
   background: linear-gradient(180deg, rgb(196 146 42 / 0.08) 0%, rgb(196 146 42 / 0.04) 100%);
 }
 

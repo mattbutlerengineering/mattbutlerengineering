@@ -4,6 +4,23 @@ import { parseTypedDate } from "./parse-typed-date";
 const TODAY = "2024-06-10";
 
 describe("parseTypedDate", () => {
+  // Intl's en-GB short name is "Sept", its en-US one "Sep": a venue types either.
+  it.each([
+    ["5 Sep 2024", "en-GB", "2024-09-05"],
+    ["Sept 5, 2024", "en-US", "2024-09-05"],
+    ["5 jan 2025", "fr-CA", "2025-01-05"],
+  ])("reads the abbreviated month in %s (%s)", (text, locale, expected) => {
+    expect(parseTypedDate(text, locale, TODAY)).toBe(expected);
+  });
+
+  it.each([
+    ["5 Se 2024", "en-GB"],
+    ["5 jui 2024", "fr-CA"],
+    ["5 Sepx 2024", "en-US"],
+  ])("refuses the short or ambiguous month in %s (%s)", (text, locale) => {
+    expect(parseTypedDate(text, locale, TODAY)).toBeNull();
+  });
+
   it.each([
     ["2024-06-20", "en-US", "2024-06-20"],
     ["Jun 20, 2024", "en-US", "2024-06-20"],

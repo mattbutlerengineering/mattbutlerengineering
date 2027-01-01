@@ -200,9 +200,9 @@ describe("e2e.yml hospitality shard weights", () => {
     return parallel;
   };
 
-  // Estimated seconds per shard: 196/193/199/199/197/214/209/215 (1.11x).
+  // Estimated seconds per shard: 215/216/202/210/199/200/189/194 (1.14x).
   it("uses the 8-shard weights rebalanced from measured spec durations", () => {
-    expect(weights).toBe("8:13:12:15:15:16:10:11");
+    expect(weights).toBe("10:14:12:16:15:14:9:10");
   });
 
   it("gives one integer weight per shard summing to 100", () => {

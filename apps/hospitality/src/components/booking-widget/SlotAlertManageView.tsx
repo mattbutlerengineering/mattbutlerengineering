@@ -19,6 +19,7 @@ import { mayLoadLater } from "../error-page/load-failure.js";
 import { appUrl } from "../../lib/host-brand.js";
 import { formatSlotAlertWindow } from "./WaitlistJoinView.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
+import { ConfirmButton } from "../ConfirmButton.js";
 import styles from "./SlotAlertManageView.module.css";
 
 export interface SlotAlertManageViewProps {
@@ -390,35 +391,47 @@ export function SlotAlertManageView({
             variant="primary"
             onClick={() => void handleClaim()}
             disabled={busyAction !== null}
+            isLoading={busyAction === "claim"}
+            loadingText={t("bookingWidget.slotAlert.manage.claiming")}
           >
-            {busyAction === "claim"
-              ? t("bookingWidget.slotAlert.manage.claiming")
-              : t("bookingWidget.slotAlert.manage.claimAction")}
+            {t("bookingWidget.slotAlert.manage.claimAction")}
           </Button>
         )}
 
         {isNotified && (
-          <Button
+          <ConfirmButton
             variant="secondary"
-            onClick={() => void handleDecline()}
+            ask={{
+              title: t("bookingWidget.slotAlert.manage.declineAsk.title"),
+              description: t("bookingWidget.slotAlert.manage.declineAsk.description"),
+              confirmLabel: t("bookingWidget.slotAlert.manage.declineAsk.confirm"),
+              keepLabel: t("bookingWidget.slotAlert.manage.declineAsk.keep"),
+            }}
+            onConfirm={() => void handleDecline()}
             disabled={busyAction !== null}
+            isLoading={busyAction === "decline"}
+            loadingText={t("bookingWidget.slotAlert.manage.declining")}
           >
-            {busyAction === "decline"
-              ? t("bookingWidget.slotAlert.manage.declining")
-              : t("bookingWidget.slotAlert.manage.declineAction")}
-          </Button>
+            {t("bookingWidget.slotAlert.manage.declineAction")}
+          </ConfirmButton>
         )}
 
         {isWaiting && (
-          <Button
+          <ConfirmButton
             variant="secondary"
-            onClick={() => void handleCancel()}
+            ask={{
+              title: t("bookingWidget.slotAlert.manage.cancelAsk.title"),
+              description: t("bookingWidget.slotAlert.manage.cancelAsk.description"),
+              confirmLabel: t("bookingWidget.slotAlert.manage.cancelAsk.confirm"),
+              keepLabel: t("bookingWidget.slotAlert.manage.cancelAsk.keep"),
+            }}
+            onConfirm={() => void handleCancel()}
             disabled={busyAction !== null}
+            isLoading={busyAction === "cancel"}
+            loadingText={t("bookingWidget.slotAlert.manage.cancelling")}
           >
-            {busyAction === "cancel"
-              ? t("bookingWidget.slotAlert.manage.cancelling")
-              : t("bookingWidget.slotAlert.manage.cancelAction")}
-          </Button>
+            {t("bookingWidget.slotAlert.manage.cancelAction")}
+          </ConfirmButton>
         )}
 
         {isTerminal && searchLink}

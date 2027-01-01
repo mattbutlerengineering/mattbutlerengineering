@@ -1,8 +1,8 @@
 /**
  * Derived tokens re-resolve on scope elements (ADR-035).
  *
- * A custom property defined from another (`--rialto-input-border-focus:
- * var(--rialto-accent)`) is substituted where it is declared, and descendants
+ * A custom property defined from another (`--rialto-input-bg:
+ * var(--rialto-surface-recessed)`) is substituted where it is declared, and descendants
  * inherit the substituted value. So Tier-3 component tokens and the focus
  * shadow must be declared on every element that re-declares the semantic
  * tokens they read — `data-surface` bands and the `data-palette` kill-test
@@ -36,7 +36,7 @@ const SCOPE_SELECTORS = [":root", "[data-theme]", "[data-surface]", "[data-palet
 describe("component-tokens.css", () => {
   it("declares the Tier-3 tokens on :root and on every surface and palette scope", () => {
     const tokenRules = rules(sheet("component-tokens.css")).filter((rule) =>
-      rule.body.includes("--rialto-button-primary-bg")
+      rule.body.includes("--rialto-button-secondary-bg")
     );
     expect(tokenRules).toHaveLength(1);
     expect(tokenRules[0]?.selectors).toEqual(SCOPE_SELECTORS);
@@ -44,14 +44,14 @@ describe("component-tokens.css", () => {
 });
 
 describe("nested light island", () => {
-  it("re-resolves the Tier-3 focus border from the island's light accent", () => {
+  it("re-resolves the Tier-3 input well from the island's light surface", () => {
     // `[data-theme]` matches the island, so it re-substitutes
-    // --rialto-input-border-focus from the light --rialto-accent it declares.
+    // --rialto-input-bg from the light --rialto-surface-recessed it declares.
     const base = rules(sheet("component-tokens.css")).find((rule) =>
-      rule.body.includes("--rialto-input-border-focus")
+      rule.body.includes("--rialto-input-bg")
     );
     expect(base?.selectors).toContain("[data-theme]");
-    expect(base?.body).toMatch(/--rialto-input-border-focus:\s*var\(--rialto-accent\)/);
+    expect(base?.body).toMatch(/--rialto-input-bg:\s*var\(--rialto-surface-recessed\)/);
   });
 });
 

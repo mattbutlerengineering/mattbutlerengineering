@@ -65,7 +65,7 @@
   gap: var(--rialto-space-2xs);
   padding: var(--lb-pad);
   background: var(--lb-plate);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   box-shadow: var(--rialto-shadow-pressed), var(--rialto-shadow-sm);
 }
@@ -78,7 +78,7 @@
   display: flex;
   justify-content: var(--lb-justify);
   min-height: 1em;
-  padding-block-end: 4px;
+  padding-block-end: var(--rialto-space-2xs);
   font-size: var(--lb-glyph);
 }
 
@@ -89,6 +89,7 @@
   bottom: 0;
   height: 3px;
   border-radius: var(--rialto-radius-sharp);
+  /* stylelint-disable-next-line function-disallowed-list -- drawn object: its materials keep their own colors in every theme */
   background: linear-gradient(180deg, rgb(255 255 255 / 0.14) 0%, rgb(0 0 0 / 0.22) 100%);
 }
 
@@ -98,7 +99,7 @@
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: inherit;
-  gap: 2px;
+  gap: calc(var(--rialto-space-2xs) / 2);
 }
 
 /* ── Letter piece — one moulded character ──────
@@ -108,19 +109,23 @@
   align-items: center;
   justify-content: center;
   min-width: 0.72em;
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- scales with the letter, not the page */
   padding-block: 0.12em 0.16em;
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- scales with the letter, not the page */
   padding-inline: 0.07em;
   color: var(--lb-ink);
   font-weight: var(--rialto-weight-medium);
-  font-size: 1em;
+  font-size: inherit;
   line-height: 1;
   text-transform: uppercase;
   background: var(--lb-piece);
   border-radius: var(--rialto-radius-sharp);
+  /* stylelint-disable function-disallowed-list -- drawn object: its materials keep their own colors in every theme */
   box-shadow:
     var(--rialto-shadow-xs),
     inset 0 -1px 0 rgb(0 0 0 / 0.14),
     inset 0 1px 0 rgb(255 255 255 / 0.1);
+  /* stylelint-enable function-disallowed-list */
 }
 
 /* The red letters of the set. Decorative emphasis only — the accessible

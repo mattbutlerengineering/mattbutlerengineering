@@ -426,32 +426,75 @@ describe("sensors-registry", () => {
   });
 
   describe('collectors use the injected ghClient, not raw execFileSync("gh")', () => {
-    it("prCategoryMetrics collects PRs via ghClient.pr.list", () => {
-      const prs = [
-        {
-          number: 1,
-          state: "MERGED",
-          headRefName: "agent-feature-1",
-          mergedAt: "2026-06-01T10:00:00Z",
-          closedAt: "2026-06-01T10:00:00Z",
-          labels: [{ name: "feature" }],
-        },
+    /**
+     * Answers `--search <field>:<day>..<day>` the way GitHub does: at most
+     * `--limit` rows, with no sign that any were left out.
+     */
+    const rangeList = (rowsByField) =>
+      vi.fn((args) => {
+        const limit = Number(args[args.indexOf("--limit") + 1]);
+        const search = args[args.indexOf("--search") + 1];
+        const range = /^(\w+):(.+)\.\.(.+)$/.exec(args.includes("--search") ? search : "");
+        if (!range) return (rowsByField.open ?? []).slice(0, limit);
+        const [, field, from, to] = range;
+        const day = (row) => row[`${field}At`].slice(0, 10);
+        return rowsByField[field].filter((r) => day(r) >= from && day(r) <= to).slice(0, limit);
+      });
+    const WEEK_NOW = new Date("2026-12-31T12:00:00Z");
+    /** `count` rows spread evenly over the seven days before WEEK_NOW. */
+    const spreadOverWeek = (count, build) =>
+      Array.from({ length: count }, (_, i) => {
+        const ms = WEEK_NOW.getTime() - ((i + 0.5) / count) * 7 * 24 * 60 * 60 * 1000;
+        return build(i + 1, new Date(ms).toISOString());
+      });
+
+    // #15572: the newest 100 PRs were half a day's work, shown without a window.
+    it("prCategoryMetrics counts every PR decided in the last 7 days, and no older one", () => {
+      const decided = (number, closedAt) => ({
+        number,
+        state: number % 4 === 0 ? "CLOSED" : "MERGED",
+        mergedAt: number % 4 === 0 ? null : closedAt,
+        closedAt,
+        labels: [{ name: "tier:standard" }],
+      });
+      const closed = [
+        ...spreadOverWeek(1200, decided),
+        // The range is whole days, so it also returns the morning before the window.
+        decided(5001, "2026-12-24T11:59:59Z"),
       ];
-      const ghClient = { pr: { list: vi.fn().mockReturnValue(prs) } };
       const sensor = SENSORS.find((s) => s.id === "prCategoryMetrics");
 
-      const result = sensor.collect({ ghClient });
+      const result = sensor.collect({
+        ghClient: { pr: { list: rangeList({ closed }) } },
+        now: WEEK_NOW,
+      });
 
-      expect(ghClient.pr.list).toHaveBeenCalledWith([
-        "--state",
-        "all",
-        "--limit",
-        "100",
-        "--json",
-        "number,state,headRefName,mergedAt,closedAt,labels",
-      ]);
-      expect(result.available).toBe(true);
-      expect(result.total_prs).toBe(1);
+      expect(result).toMatchObject({
+        available: true,
+        window_days: 7,
+        total_prs: 1200,
+        total_merged: 900,
+        total_closed_without_merge: 300,
+      });
+    });
+
+    it("prCategoryMetrics gives no counts when it can't read the whole window", () => {
+      const closed = Array.from({ length: 1000 }, (_, i) => ({
+        number: i + 1,
+        state: "MERGED",
+        mergedAt: "2026-12-30T10:00:00Z",
+        closedAt: "2026-12-30T10:00:00Z",
+        labels: [],
+      }));
+      const sensor = SENSORS.find((s) => s.id === "prCategoryMetrics");
+
+      const result = sensor.collect({
+        ghClient: { pr: { list: rangeList({ closed }) } },
+        now: WEEK_NOW,
+      });
+
+      expect(result).toMatchObject({ available: false, partial: true, window_days: 7 });
+      expect(result).not.toHaveProperty("total_prs");
     });
 
     // #3946: same swallow #3937/#3944 fixed for ci/issues/issueFeedback — also
@@ -546,6 +589,26 @@ describe("sensors-registry", () => {
     });
 
     // #6344: zero-job failures on bot branches are phantoms, not CI failures.
+    // #15571: 100% with no run behind it reads as "all green".
+    it("ci sensor gives no rate, and reports no drop, when no run passed or failed", () => {
+      const runs = ["skipped", "cancelled", "skipped"].map((conclusion) => ({
+        status: "completed",
+        conclusion,
+        createdAt: "2026-12-30T00:00:00Z",
+        name: "CI",
+      }));
+      const ghClient = { workflow: { runs: vi.fn().mockReturnValue(runs) } };
+      const sensor = SENSORS.find((s) => s.id === "ci");
+
+      const result = sensor.collect({ ghClient });
+
+      expect(result).toMatchObject({ passed: 0, failed: 0, pass_rate_pct: null });
+      expect(sensor.format(result, "ci")).toBe("ci: no pass rate (0 passed, 0 failed)");
+      const scored = { available: true, pass_rate_pct: 90 };
+      expect(sensor.detectRegression(result, scored, sensor.thresholds)).toEqual([]);
+      expect(sensor.detectRegression(scored, result, sensor.thresholds)).toEqual([]);
+    });
+
     it("ci sensor reports zero-job bot-branch failures as phantom, outside failed and the denominator", () => {
       const runs = [
         { status: "completed", conclusion: "success", headBranch: "main", jobCount: 4 },
@@ -604,73 +667,64 @@ describe("sensors-registry", () => {
       expect(result.error).toMatch(/auth/i);
     });
 
-    // #4641: a single `--limit 50 --state all` fetch sorted by createdAt desc
-    // gets crowded out by a creation burst — issues closed in the window but
-    // created before it fall off the top-50 and silently vanish from
-    // closed_7d, even though they really did close. Scoping created/closed
-    // counts to two independent server-side searches (rather than filtering
-    // one shared, capped array) means closed_7d can never be truncated by
-    // creation volume.
-    it("issues sensor scopes created/closed counts to independent search queries, not one shared capped list", () => {
-      const now = new Date("2026-08-29T00:00:00Z");
-      const ghClient = {
-        issue: {
-          list: vi
-            .fn()
-            // 1st call: issues created in the window
-            .mockReturnValueOnce([{ number: 1 }, { number: 2 }])
-            // 2nd call: issues closed in the window — #3 was created well
-            // before the window and would have been pushed out of any
-            // shared, creation-sorted, capped fetch.
-            .mockReturnValueOnce([{ number: 3 }])
-            // 3rd call: currently-open issues, for queue_depth/agent_failed
-            .mockReturnValueOnce([
-              { number: 4, labels: [{ name: "ready" }] },
-              { number: 5, labels: [{ name: "agent-failed" }] },
-            ]),
-        },
-      };
+    // #4641: created and closed are read separately, so a burst of new issues
+    // can't push closed ones out of the count. #15574: neither stops at a cap.
+    it("issues sensor counts every issue created and closed in a week past GitHub's 1,000", () => {
+      const created = spreadOverWeek(1200, (number, createdAt) => ({ number, createdAt }));
+      const closed = [
+        ...spreadOverWeek(900, (number, closedAt) => ({ number: 5000 + number, closedAt })),
+        // The range is whole days, so it also returns the morning before the window.
+        { number: 9001, closedAt: "2026-12-24T11:59:59Z" },
+      ];
+      const open = Array.from({ length: 260 }, (_, i) => ({
+        number: i + 1,
+        labels: [{ name: i < 230 ? "ready" : "agent-failed" }],
+      }));
       const sensor = SENSORS.find((s) => s.id === "issues");
 
-      const result = sensor.collect({ ghClient, now });
+      const result = sensor.collect({
+        ghClient: { issue: { list: rangeList({ created, closed, open }) } },
+        now: WEEK_NOW,
+      });
 
       expect(result).toEqual({
         available: true,
-        open: 2,
-        created_7d: 2,
-        closed_7d: 1,
-        closure_rate: 50,
-        queue_depth: 1,
-        agent_failed: 1,
+        window_days: 7,
+        partial: false,
+        open: 260,
+        created_7d: 1200,
+        closed_7d: 900,
+        closure_rate: 75,
+        queue_depth: 230,
+        agent_failed: 30,
       });
-      expect(ghClient.issue.list).toHaveBeenNthCalledWith(1, [
-        "--state",
-        "all",
-        "--search",
-        "created:>=2026-08-22",
-        "--limit",
-        "200",
-        "--json",
-        "number,createdAt",
-      ]);
-      expect(ghClient.issue.list).toHaveBeenNthCalledWith(2, [
-        "--state",
-        "closed",
-        "--search",
-        "closed:>=2026-08-22",
-        "--limit",
-        "200",
-        "--json",
-        "number,closedAt",
-      ]);
-      expect(ghClient.issue.list).toHaveBeenNthCalledWith(3, [
-        "--state",
-        "open",
-        "--limit",
-        "200",
-        "--json",
-        "number,labels",
-      ]);
+    });
+
+    it("issues sensor gives no rate, and reports no drop, when a count can't be completed", () => {
+      const created = Array.from({ length: 1000 }, (_, i) => ({
+        number: i + 1,
+        createdAt: "2026-12-30T10:00:00Z",
+      }));
+      const closed = [{ number: 9001, closedAt: "2026-12-30T10:00:00Z" }];
+      const sensor = SENSORS.find((s) => s.id === "issues");
+
+      const result = sensor.collect({
+        ghClient: { issue: { list: rangeList({ created, closed }) } },
+        now: WEEK_NOW,
+      });
+
+      expect(result).toMatchObject({
+        available: true,
+        partial: true,
+        created_7d: null,
+        closed_7d: 1,
+        closure_rate: null,
+      });
+      expect(sensor.format(result, "issues")).toBe(
+        "issues: unknown created, 1 closed, 0 ready (partial)"
+      );
+      const complete = { available: true, closure_rate: 80 };
+      expect(sensor.detectRegression(result, complete)).toEqual([]);
     });
 
     // readQueueEfficiencyPrs is exercised directly (rather than through the

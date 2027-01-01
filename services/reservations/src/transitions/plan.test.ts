@@ -189,12 +189,17 @@ describe("planEffects — the effects table", () => {
       });
     });
 
-    it("time change into the next 24h: day-of replaced, the stale day-before reminder cancelled", () => {
-      expect(view(plan(fact({ startTime: at(5) }, { startTime: at(5) })))).toEqual([
+    it("time change into the next 24h: day-of replaced, the stale day-before reminder move-cancelled", () => {
+      const planned = plan(fact({ startTime: at(5) }, { startTime: at(5) }));
+      expect(view(planned)).toEqual([
         "jobs:cancel booking-reminder_res-1 [background/log]",
         "jobs:replace-if-present day-of-reminder_res-1 @3h [background/log]",
         "events:reservation:updated [await/log]",
       ]);
+      expect(planned[0]!.effect).toEqual({
+        port: "jobs",
+        op: { op: "cancel", jobId: "booking-reminder_res-1", moveVenueId: "venue-1" },
+      });
     });
 
     it("time change with no venue plans no job", () => {
@@ -269,9 +274,9 @@ describe("planEffects — the effects table", () => {
 
     it("public-booking: confirmation then reminders in one background chain, hold:confirmed (D5)", () => {
       expect(view(plan(fact("public-booking")))).toEqual([
-        "messaging:booking-confirmation [background/propagate]",
-        "jobs:schedule booking-reminder_res-1 @48h [background/propagate]",
-        "jobs:schedule day-of-reminder_res-1 @70h [background/propagate]",
+        "messaging:booking-confirmation [background/log]",
+        "jobs:schedule booking-reminder_res-1 @48h [background/log]",
+        "jobs:schedule day-of-reminder_res-1 @70h [background/log]",
         "events:hold:confirmed [await/log]",
       ]);
     });
@@ -291,22 +296,22 @@ describe("planEffects — the effects table", () => {
 
     it("public-booking starting within 24h schedules only the day-of reminder", () => {
       expect(view(plan(fact("public-booking", { startTime: at(5) })))).toEqual([
-        "messaging:booking-confirmation [background/propagate]",
-        "jobs:schedule day-of-reminder_res-1 @3h [background/propagate]",
+        "messaging:booking-confirmation [background/log]",
+        "jobs:schedule day-of-reminder_res-1 @3h [background/log]",
         "events:hold:confirmed [await/log]",
       ]);
     });
 
     it("public-booking starting in exactly 2h sits on the day-of boundary: still no reminder (delayMs=0 is not 'still future')", () => {
       expect(view(plan(fact("public-booking", { startTime: at(2) })))).toEqual([
-        "messaging:booking-confirmation [background/propagate]",
+        "messaging:booking-confirmation [background/log]",
         "events:hold:confirmed [await/log]",
       ]);
     });
 
     it("public-booking whose start has passed schedules no reminder", () => {
       expect(view(plan(fact("public-booking", { startTime: at(-1) })))).toEqual([
-        "messaging:booking-confirmation [background/propagate]",
+        "messaging:booking-confirmation [background/log]",
         "events:hold:confirmed [await/log]",
       ]);
     });

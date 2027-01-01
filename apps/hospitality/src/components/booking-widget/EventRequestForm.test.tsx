@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import type * as RialtoModule from "@mattbutlerengineering/rialto";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
@@ -6,8 +7,8 @@ import { EventRequestForm } from "./EventRequestForm.js";
 import enUS from "../../i18n/catalogs/en-US.json";
 import { localeRuntime } from "../../i18n/runtime.js";
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
-  Button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
+vi.mock("@mattbutlerengineering/rialto", async () => ({
+  Button: (await vi.importActual<typeof RialtoModule>("@mattbutlerengineering/rialto")).Button,
   Input: ({ label, error, hint, ref, ...props }: any) => (
     <div>
       <label>
@@ -235,6 +236,17 @@ describe("EventRequestForm", () => {
       expect(screen.getByTestId("field-error").textContent).toBe(copy.emailInvalid)
     );
     expect(screen.getByRole("button", { name: copy.submit })).toBeDefined();
+  });
+
+  it("flags a malformed phone inline and sends nothing", () => {
+    renderForm();
+    fill(copy.name, "Ada");
+    fill(copy.email, "ada@example.com");
+    fill(copy.phone, "call me");
+    fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+
+    expect(screen.getByTestId("field-error").textContent).toBe(copy.phoneInvalid);
+    expect(requestEvent).not.toHaveBeenCalled();
   });
 
   it("asks the guest to retry after a 429, keeping the form", async () => {

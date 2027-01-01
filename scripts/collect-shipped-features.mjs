@@ -44,7 +44,6 @@ const HOSPITALITY_PAGE_ROUTES = {
   FloorPlansPage: "floor-plans",
   GuestsPage: "guests",
   MenusPage: "menus",
-  ProfilePage: "profile",
   ReservationsPage: "reservations",
   SettingsPage: "settings",
   TimelinePage: "timeline",

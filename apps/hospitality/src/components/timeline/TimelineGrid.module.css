@@ -16,7 +16,7 @@
   min-block-size: 0;
   max-block-size: max(16rem, calc(100dvh - 14rem));
   overflow: auto;
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   background: var(--rialto-surface);
 }
@@ -38,7 +38,7 @@
   z-index: calc(var(--rialto-z-sticky) + 10);
   display: flex;
   background: var(--rialto-surface-recessed);
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
 }
 
 /* Sticky table-name column header */
@@ -52,7 +52,7 @@
   /* Same strip as .hourHeader, so "Tables" lines up with the hour headings. */
   padding-block-end: var(--timeline-now-strip-height);
   background: var(--rialto-surface-recessed);
-  border-inline-end: 1px solid var(--rialto-border);
+  border-inline-end: 1px solid var(--rialto-border-subtle);
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
   flex-shrink: 0;
@@ -64,7 +64,7 @@
   align-items: center;
   justify-content: center;
   padding-block-end: var(--timeline-now-strip-height);
-  border-inline-end: 1px solid var(--rialto-border);
+  border-inline-end: 1px solid var(--rialto-border-subtle);
   font-size: var(--rialto-text-sm);
   color: var(--rialto-text-secondary);
   flex-shrink: 0;
@@ -87,8 +87,8 @@
   padding-block-start: calc(var(--rialto-space-xs) - 1px);
   padding-inline: var(--rialto-space-sm);
   background: var(--rialto-surface);
-  border-inline-end: 1px solid var(--rialto-border);
-  border-block-end: 1px solid var(--rialto-border);
+  border-inline-end: 1px solid var(--rialto-border-subtle);
+  border-block-end: 1px solid var(--rialto-border-subtle);
   flex-shrink: 0;
 }
 
@@ -145,7 +145,7 @@
 .reservationArea {
   position: relative;
   flex: 1;
-  border-block-end: 1px solid var(--rialto-border);
+  border-block-end: 1px solid var(--rialto-border-subtle);
 }
 
 /* Hour grid lines within reservation area */
@@ -156,7 +156,7 @@
 }
 
 .hourGridLine {
-  border-inline-end: 1px solid var(--rialto-border);
+  border-inline-end: 1px solid var(--rialto-border-subtle);
   flex-shrink: 0;
 }
 

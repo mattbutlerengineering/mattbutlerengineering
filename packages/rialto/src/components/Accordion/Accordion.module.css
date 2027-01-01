@@ -1,5 +1,5 @@
 .accordion {
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   overflow: hidden;
 }
@@ -9,7 +9,7 @@
 .item {
   border: none;
   border-radius: 0;
-  border-top: 1px solid var(--rialto-border);
+  border-top: 1px solid var(--rialto-border-subtle);
 }
 
 .item:first-child {

@@ -1,0 +1,12 @@
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--rialto-space-md);
+}
+
+.names {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}

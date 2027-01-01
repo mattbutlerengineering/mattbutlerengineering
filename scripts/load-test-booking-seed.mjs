@@ -41,6 +41,7 @@ function connect(url) {
   // Named for where it resolves from: these are the service's dependencies, not this package's.
   const fromService = createRequire(new URL(`${SERVICE}/package.json`, import.meta.url));
   const { PrismaPg } = fromService("@prisma/adapter-pg");
+  // @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
   const { PrismaClient } = fromService("./src/generated/prisma/index.js");
   return new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
 }

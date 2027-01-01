@@ -32,6 +32,7 @@ export const RLS_MODELS: ReadonlySet<string> = new Set([
   "closureOutcome",
   "guestWinBack",
   "noSlotSearch",
+  "bookingStepCount",
   "reservationInvite",
   "reservationRsvp",
   "reservationTimeUpgradeAuthorization",

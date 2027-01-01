@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
@@ -157,6 +157,27 @@ describe("PublicMenuPage", () => {
     expect(names[1]).toContain("Soup");
     expect(names[2]).toContain("Steak");
     expect(mockGetPublic).toHaveBeenCalledWith("grand", "dinner");
+  });
+
+  it("gives the guest a course index that jumps to each section, in menu order", async () => {
+    mockGetPublic.mockResolvedValue(menu("USD"));
+    renderPage();
+    const index = await screen.findByRole("navigation", { name: "Courses" });
+    const links = within(index).getAllByRole("link");
+    expect(links.map((a) => a.textContent)).toEqual(["Starters", "Mains"]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["#s-s1", "#s-s2"]);
+    for (const link of links) {
+      const target = document.getElementById(link.getAttribute("href")?.slice(1) ?? "");
+      expect(target?.tagName).toBe("H2");
+    }
+  });
+
+  it("leaves the course index out when there is only one course to jump to", async () => {
+    const [mains] = menu("USD").sections;
+    mockGetPublic.mockResolvedValue({ ...menu("USD"), sections: [mains] });
+    renderPage();
+    await screen.findByRole("heading", { level: 2, name: "Mains" });
+    expect(screen.queryByRole("navigation", { name: "Courses" })).toBeNull();
   });
 
   it("formats prices in the venue currency (USD)", async () => {
@@ -381,7 +402,7 @@ describe("PublicMenuPage", () => {
                 partySize: 4,
                 sectionId: "sec-patio",
                 tableId: "tbl-9",
-                label: "7:00 PM · Patio · 4",
+                label: "7:00 PM · Patio",
               },
             ],
             citations: [],
@@ -435,7 +456,7 @@ describe("PublicMenuPage", () => {
       const input = await screen.findByPlaceholderText("Ask about tables or menu…");
       await user.type(input, "Patio for 4?");
       await user.click(screen.getByRole("button", { name: "Ask" }));
-      await user.click(await screen.findByRole("button", { name: "7:00 PM · Patio · 4" }));
+      await user.click(await screen.findByRole("button", { name: "7:00 PM · Patio · 4 guests" }));
 
       const route = await screen.findByTestId("book-route");
       expect(route.textContent).toBe(

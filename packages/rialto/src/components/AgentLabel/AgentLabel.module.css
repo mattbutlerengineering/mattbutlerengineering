@@ -4,7 +4,7 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  padding: 2px var(--rialto-space-xs);
+  padding: calc(var(--rialto-space-2xs) / 2) var(--rialto-space-xs);
   border-radius: var(--rialto-radius-sharp);
   border: 1px solid color-mix(in srgb, var(--rialto-accent) 30%, var(--rialto-surface-elevated));
   background: var(--rialto-accent-muted);

@@ -26,13 +26,13 @@
 
 .letter {
   position: relative;
-  z-index: 1;
+  z-index: var(--rialto-z-local);
   box-sizing: border-box;
   margin-inline: var(--rialto-space-md);
   padding: var(--rialto-space-lg);
   padding-block-end: calc(var(--paperenvelope-tuck) + var(--rialto-space-md));
   overflow-wrap: anywhere;
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   box-shadow: var(--rialto-shadow-sm);
   transition:
     transform var(--rialto-duration-scene) var(--rialto-ease-precision) var(--rialto-duration-scene),
@@ -41,7 +41,7 @@
 
 .pocket {
   position: relative;
-  z-index: 2;
+  z-index: calc(var(--rialto-z-local) + 1);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -50,7 +50,7 @@
   margin-block-start: calc(var(--paperenvelope-tuck) * -1);
   padding: var(--rialto-space-md);
   background-color: var(--rialto-surface-tinted);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   box-shadow: var(--rialto-shadow-md);
 }
 
@@ -73,7 +73,7 @@
 
 .front {
   position: relative;
-  z-index: 1;
+  z-index: var(--rialto-z-local);
 }
 
 /* Open: the flap has swung back behind the letter. */
@@ -85,6 +85,7 @@
 .paperEnvelope[data-open="false"] .letter {
   transform: translateY(100%);
   opacity: 0;
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- cancels the delay */
   transition-delay: 0s;
 }
 

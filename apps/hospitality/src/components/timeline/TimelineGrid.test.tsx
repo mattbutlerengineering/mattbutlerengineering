@@ -103,7 +103,7 @@ vi.mock("./TableStatusMenu.js", () => ({
         data-testid={`table-status-item-${tableId}`}
         onClick={() => onChange("DIRTY")}
       >
-        Mark dirty
+        Mark needs bussing
       </button>
     </div>
   ),

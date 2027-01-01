@@ -9,6 +9,10 @@
   margin-bottom: var(--rialto-space-2xl);
 }
 
+.header p {
+  margin-inline: auto;
+}
+
 /* Heading defaults to the display scale (~4.3rem) sized for hero sections;
    at that size the unbreakable word "Dashboard" doesn't fit a 360px mobile
    viewport and overflows horizontally (see #3902). Match the MetricsPage /
@@ -80,7 +84,7 @@
   font-size: var(--rialto-text-3xl);
   font-weight: var(--rialto-weight-medium);
   line-height: 1;
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
   flex-shrink: 0;
 }
 
@@ -129,7 +133,7 @@
 }
 
 .wsDetails {
-  border-top: 1px solid var(--rialto-border);
+  border-top: 1px solid var(--rialto-border-subtle);
   padding-top: var(--rialto-space-sm);
   display: flex;
   flex-direction: column;

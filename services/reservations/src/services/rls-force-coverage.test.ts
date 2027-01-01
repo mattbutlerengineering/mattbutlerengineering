@@ -123,6 +123,7 @@ describe("committed reservations migrations (ADR-026 / #5369)", () => {
       "availability_block_tables",
       "availability_blocks",
       "availability_changes",
+      "booking_step_counts",
       "closure_outcomes",
       "date_exceptions",
       "deposits",

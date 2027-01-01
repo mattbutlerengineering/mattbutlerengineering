@@ -38,7 +38,7 @@ import { useVenuePolicy } from "../hooks/useVenuePolicy.js";
 import { buildReservationIcs, downloadIcsFile } from "../utils/ics.js";
 import { manageReservationUrl } from "../lib/host-brand.js";
 import { buildGoogleCalendarUrl, buildOutlookCalendarUrl } from "../utils/calendarLinks.js";
-import { specialRequestsText } from "../utils/reservation-display.js";
+import { STATUS_BADGE_VARIANT, specialRequestsText } from "../utils/reservation-display.js";
 import {
   WidgetLocaleScope,
   WidgetLocalePicker,
@@ -52,12 +52,6 @@ import styles from "./ManageReservationPage.module.css";
 const NIGHT_OF_TICK_MS = 15_000;
 
 const API_BASE = import.meta.env.VITE_API_URL ?? "";
-
-/** The ticket's status badge tone, by reservation status. */
-const STATUS_BADGE: Partial<Record<string, "success" | "warning" | "neutral">> = {
-  CONFIRMED: "success",
-  PENDING: "warning",
-};
 
 const CHANGE_TRIGGER_TEST_ID = "manage-change-booking";
 
@@ -552,7 +546,7 @@ function ManageReservationPageContent() {
                   <Stack gap="xs">
                     <Badge
                       className={styles.statusBadge}
-                      variant={STATUS_BADGE[reservation.status] ?? "neutral"}
+                      variant={STATUS_BADGE_VARIANT[reservation.status]}
                       dot
                     >
                       {t(`manageReservation.status.${reservation.status}`)}
@@ -656,7 +650,7 @@ function ManageReservationPageContent() {
                         )
                       }
                     >
-                      {t("bookingWidget.calendar.downloadIcs")}
+                      {t("bookingWidget.calendar.appleOrOther")}
                     </Button>
                     <a
                       className={styles.calendarLink}

@@ -18,7 +18,7 @@ import {
 import { useVenue } from "../contexts/VenueContext.js";
 import { useFloorPlanSections, useFloorPlans } from "../hooks/useFloorPlans.js";
 import { useTables, useUpdateTableStatus } from "../hooks/useTables.js";
-import { useClearUndo } from "../hooks/useClearUndo.js";
+import { useTableStatusUndo } from "../hooks/useTableStatusUndo.js";
 import { useWaitlist } from "../hooks/useWaitlist.js";
 import { useReservations } from "../hooks/useReservations.js";
 import { liveFloorStatuses } from "../utils/floor-statuses.js";
@@ -38,7 +38,9 @@ import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { venueDate } from "../utils/service-day.js";
 import { usePausedTableIds } from "../hooks/usePausedTableIds.js";
+import { useKeepAwake } from "../hooks/useKeepAwake.js";
 import { PageHeader } from "../components/PageHeader";
+import { KeepAwake } from "../components/KeepAwake.js";
 import { PageBody } from "../components/PageBody.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { OfflineBanner } from "../components/OfflineBanner.js";
@@ -136,6 +138,7 @@ export function HostStandPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const onPhone = useViewport() === "phone";
+  const keepAwake = useKeepAwake();
   const { selectedVenueId, selectedVenue } = useVenue();
   // Floor plans are managers' pages, so a host is told whom to ask instead.
   const isHost = useIsHost();
@@ -213,10 +216,10 @@ export function HostStandPage() {
   );
   const pausedTableIds = usePausedTableIds(tonight, planTables, now);
   const updateTableStatus = useUpdateTableStatus();
-  const offerClearUndo = useClearUndo();
+  const offerStatusUndo = useTableStatusUndo();
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const [tableStatusError, setTableStatusError] = useState<string | null>(null);
-  const [updatingTableStatus, setUpdatingTableStatus] = useState(false);
+  const [updatingTableStatus, setUpdatingTableStatus] = useState<TableStatus | null>(null);
   const selectedTable = useMemo(
     () =>
       selectedTableId
@@ -301,35 +304,37 @@ export function HostStandPage() {
   const handleTableStatusChange = useCallback(
     async (targetTable: Table, targetStatus: TableStatus) => {
       if (updatingTableStatus) return;
-      setUpdatingTableStatus(true);
+      setUpdatingTableStatus(targetStatus);
       setTableStatusError(null);
+      let markedReady = false;
       try {
         if (targetTable.status === "DIRTY" && targetStatus === "AVAILABLE") {
           await updateTableStatus.mutateAsync({ tableId: targetTable.id, status: "READY" });
-          await updateTableStatus.mutateAsync({ tableId: targetTable.id, status: "AVAILABLE" });
-        } else {
-          const { undo } = await updateTableStatus.mutateAsync({
-            tableId: targetTable.id,
-            status: targetStatus,
-          });
-          if (undo) {
-            offerClearUndo(targetTable.id, tableLabel(targetTable), undo);
-            return;
-          }
+          markedReady = true;
         }
-        tell(
-          t("hostStand.tableDrawer.statusUpdated", {
-            table: tableLabel(targetTable),
-            status: t(TABLE_STATUS_KEYS[targetStatus]),
-          })
-        );
+        const change = await updateTableStatus.mutateAsync({
+          tableId: targetTable.id,
+          status: targetStatus,
+        });
+        const message = t("hostStand.tableDrawer.statusUpdated", {
+          table: tableLabel(targetTable),
+          status: t(TABLE_STATUS_KEYS[targetStatus]),
+        });
+        const table = { id: targetTable.id, name: tableLabel(targetTable) };
+        if (offerStatusUndo(table, message, change)) announce(message);
+        else tell(message);
       } catch (err) {
-        setTableStatusError(describeApiError(err).detail);
+        const { detail } = describeApiError(err);
+        setTableStatusError(
+          markedReady
+            ? t("hostStand.tableDrawer.onlyMarkedReady", { table: tableLabel(targetTable), detail })
+            : detail
+        );
       } finally {
-        setUpdatingTableStatus(false);
+        setUpdatingTableStatus(null);
       }
     },
-    [updatingTableStatus, updateTableStatus, offerClearUndo, tell, t]
+    [updatingTableStatus, updateTableStatus, offerStatusUndo, announce, tell, t]
   );
 
   const handleDragCancel = useCallback(
@@ -660,6 +665,8 @@ export function HostStandPage() {
   const tablesKnown = plans.data !== undefined && tables.data !== undefined;
   const loading = queries.some((q) => q.isLoading && q.data === undefined);
 
+  // On a phone the switch sits beside the list button; the header has it only when there is no list.
+  const showsTableList = onPhone && Boolean(plan) && planTables.length > 0;
   const header = (
     <PageHeader
       title={t("hostStand.title")}
@@ -670,7 +677,8 @@ export function HostStandPage() {
           <Text variant="label" color="primary" data-testid="host-stand-clock">
             {fmt.formatInstant(now, { hour: "numeric", minute: "2-digit" })}
           </Text>
-          <Button variant="secondary" onClick={() => navigate("/timeline?walkin=true")}>
+          {!showsTableList && !(onPhone && loading) && <KeepAwake {...keepAwake} />}
+          <Button variant="primary" onClick={() => navigate("/timeline?walkin=true")}>
             {t("timeline.page.walkIn")}
           </Button>
         </div>
@@ -729,6 +737,14 @@ export function HostStandPage() {
                   formatTableLabel={tableLabel}
                   onSelect={handleSelectSuggestion}
                 />
+                {showsTableList && (
+                  <HostStandTableList
+                    tables={planTables}
+                    statuses={displayStatuses}
+                    onSelect={handleTableSelect}
+                    aside={<KeepAwake {...keepAwake} />}
+                  />
+                )}
                 <FloorPlanCanvas
                   floorPlan={plan}
                   tables={planTables}
@@ -748,13 +764,6 @@ export function HostStandPage() {
                   walls={plan.layoutJson.walls}
                   suggestedTables={floorPlanSuggestions}
                 />
-                {onPhone && (
-                  <HostStandTableList
-                    tables={planTables}
-                    statuses={displayStatuses}
-                    onSelect={handleTableSelect}
-                  />
-                )}
               </>
             ) : (
               plans.data &&
@@ -837,7 +846,7 @@ export function HostStandPage() {
             selectedTable.sectionId ? sectionNameById.get(selectedTable.sectionId) : null
           }
           reservation={selectedTableReservation}
-          isUpdating={updatingTableStatus}
+          updatingTo={updatingTableStatus}
           error={tableStatusError}
           formatTime={fmt.formatTime}
           onStatusChange={handleTableStatusChange}

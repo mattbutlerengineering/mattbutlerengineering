@@ -167,6 +167,27 @@ describe("PATCH /public/v1/reservations/confirm", () => {
     expect(reservationService.update).not.toHaveBeenCalled();
   });
 
+  it.each(["CANCELLED", "COMPLETED", "NO_SHOW"] as const)(
+    "does not confirm a %s reservation and does not claim success",
+    async (status) => {
+      const token = generateManageToken("res_1", "jane@example.com");
+      vi.mocked(reservationService.getById).mockResolvedValueOnce({
+        ...makePendingReservation(),
+        status,
+      } as never);
+
+      const response = await app.inject({
+        method: "PATCH",
+        url: `/public/v1/reservations/confirm?token=${token}`,
+      });
+
+      expect(response.statusCode).toBe(409);
+      expect(response.headers["content-type"]).toContain("text/html");
+      expect(response.body).not.toContain("Thanks for confirming");
+      expect(reservationService.update).not.toHaveBeenCalled();
+    }
+  );
+
   it("returns 401 for invalid token (preHandler — RFC 7807)", async () => {
     const response = await app.inject({
       method: "PATCH",

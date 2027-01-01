@@ -20,6 +20,15 @@ vi.mock("./party-came.js", () => ({
   PARTY_WAS_SEATED_DETAIL: "seated",
 }));
 
+// No event: an ordinary booking. #15567 tests override these per case.
+vi.mock("./database.js", () => ({
+  prisma: {
+    reservation: { findUnique: vi.fn(async () => ({ eventId: null })) },
+    eventProposal: { findFirst: vi.fn(async () => null) },
+  },
+}));
+
+import { prisma } from "./database.js";
 import { reservationService } from "./reservation.js";
 import { partyCame } from "./party-came.js";
 import {
@@ -586,6 +595,43 @@ describe("recordNoShow", () => {
     const result = await recordNoShow(reservation, makeLogger(), deposits);
 
     // 60% of 10000 cents = 6000 fee, 4000 refunded — floored integer cents.
+    expect(depositService.refundPartial).toHaveBeenCalledWith("dep_1", 4000);
+    expect(depositService.forfeit).not.toHaveBeenCalled();
+    expect(result.success).toBe(true);
+  });
+
+  it("forfeits an event deposit by the no-show terms the guest accepted, not the venue's policy today (#15567)", async () => {
+    // The guest accepted a Big Table proposal disclosing a 60% no-show fee
+    // (#15534's acceptedTerms). The venue has since raised its policy to a
+    // full 100% no-show fee — staff marking this no-show today must still
+    // charge only the 60% the guest actually agreed to.
+    const reservation = makeReservation();
+    vi.mocked(prisma.reservation.findUnique).mockResolvedValueOnce({ eventId: "evt_1" } as never);
+    vi.mocked(prisma.eventProposal.findFirst).mockResolvedValueOnce({
+      acceptedTerms: {
+        freeCancellationHours: 24,
+        lateCancellationFeePercent: 50,
+        noShowFeePercent: 60,
+      },
+    } as never);
+    vi.mocked(venueService.getPolicyById).mockResolvedValueOnce({
+      ...fullNoShowFeeVenuePolicy,
+      noShowFeePercent: 100,
+    });
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce(heldDeposit as never);
+    vi.mocked(depositService.refundPartial).mockResolvedValueOnce({
+      ...heldDeposit,
+      status: "partial_refunded",
+    } as never);
+    vi.mocked(reservationService.update).mockResolvedValueOnce({
+      ...reservation,
+      status: "NO_SHOW",
+    } as never);
+
+    const result = await recordNoShow(reservation, makeLogger(), deposits);
+
+    // 60% of 10000 cents = 6000 fee, 4000 refunded — the accepted terms, not
+    // today's 100% venue policy, which would have forfeited the whole deposit.
     expect(depositService.refundPartial).toHaveBeenCalledWith("dep_1", 4000);
     expect(depositService.forfeit).not.toHaveBeenCalled();
     expect(result.success).toBe(true);

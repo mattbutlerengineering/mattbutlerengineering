@@ -32,7 +32,7 @@
   padding: var(--rialto-space-md);
   border-radius: var(--rialto-radius-soft);
   background: var(--rialto-surface-recessed);
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
 }
 
 /* The tile is the surface. A second one inside it left too little width for the deposit total. */
@@ -120,7 +120,7 @@
   flex-wrap: wrap;
   gap: var(--rialto-space-xs);
   padding-block-start: var(--rialto-space-sm);
-  border-block-start: 1px solid var(--rialto-border);
+  border-block-start: 1px solid var(--rialto-border-subtle);
 }
 
 /* ── Skeletons ───────────────────────────────── */

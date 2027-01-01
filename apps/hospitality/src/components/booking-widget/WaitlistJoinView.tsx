@@ -457,10 +457,13 @@ export function WaitlistJoinView({
             />
           </div>
 
-          <Button variant="primary" type="submit" disabled={isLoading}>
-            {isLoading
-              ? t("bookingWidget.slotAlert.submitting")
-              : t("bookingWidget.slotAlert.submit")}
+          <Button
+            variant="primary"
+            type="submit"
+            isLoading={isLoading}
+            loadingText={t("bookingWidget.slotAlert.submitting")}
+          >
+            {t("bookingWidget.slotAlert.submit")}
           </Button>
         </form>
       </div>
@@ -545,8 +548,13 @@ export function WaitlistJoinView({
           hint={walkInEmailError ?? t("bookingWidget.waitlist.emailHint")}
         />
 
-        <Button variant="primary" type="submit" disabled={isLoading}>
-          {isLoading ? t("bookingWidget.waitlist.joining") : t("bookingWidget.waitlist.join")}
+        <Button
+          variant="primary"
+          type="submit"
+          isLoading={isLoading}
+          loadingText={t("bookingWidget.waitlist.joining")}
+        >
+          {t("bookingWidget.waitlist.join")}
         </Button>
       </form>
     </div>

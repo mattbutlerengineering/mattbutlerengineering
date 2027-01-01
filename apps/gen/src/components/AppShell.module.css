@@ -50,11 +50,12 @@
 }
 
 .logoButton:hover .logoText {
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
 }
 
 .logoAccent {
   font-size: var(--rialto-text-xs);
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- part of the wordmark */
   color: var(--rialto-accent);
   line-height: 1;
 }
@@ -178,7 +179,7 @@
   inset: 0;
   z-index: var(--rialto-z-sticky);
   background-color: var(--rialto-overlay);
-  animation: fadeIn 200ms var(--rialto-ease-smooth);
+  animation: fadeIn var(--rialto-duration-slow) var(--rialto-ease-smooth);
 }
 
 @keyframes fadeIn {
@@ -206,12 +207,12 @@
 
 .overlayStart {
   inset-inline-start: 0;
-  animation: slideInStart 250ms var(--rialto-ease-smooth);
+  animation: slideInStart var(--rialto-duration-slow) var(--rialto-ease-smooth);
 }
 
 .overlayEnd {
   inset-inline-end: 0;
-  animation: slideInEnd 250ms var(--rialto-ease-smooth);
+  animation: slideInEnd var(--rialto-duration-slow) var(--rialto-ease-smooth);
 }
 
 @keyframes slideInStart {

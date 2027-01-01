@@ -180,6 +180,19 @@ describe("NewReservationDialog", () => {
     expect(trigger).toHaveTextContent("Table 1 (seats 2)");
   });
 
+  it("asks before Escape drops a table the host picked, not one it chose itself (ADR-100)", () => {
+    const onClose = vi.fn();
+    render(<NewReservationDialog {...defaultProps} onClose={onClose} />);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("combobox", { name: /table/i }));
+    fireEvent.click(screen.getByRole("option", { name: /Table 2/ }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("accepts a party size larger than the preset buttons (#11031-party-size)", () => {
     render(<NewReservationDialog {...defaultProps} />);
 

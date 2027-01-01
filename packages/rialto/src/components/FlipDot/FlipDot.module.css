@@ -5,13 +5,16 @@
   --fd-dot-gap: 3px;
 
   display: inline-grid;
+  /* stylelint-disable-next-line color-no-hex -- drawn object: its materials keep their own colors in every theme */
   background: #0a0a09;
-  border: 1px solid var(--rialto-border);
+  border: 1px solid var(--rialto-border-subtle);
   border-radius: var(--rialto-radius-soft);
   padding: var(--rialto-space-md);
+  /* stylelint-disable function-disallowed-list -- drawn object: its materials keep their own colors in every theme */
   box-shadow:
     var(--rialto-shadow-pressed),
     inset 0 0 12px rgb(0 0 0 / 0.4);
+  /* stylelint-enable function-disallowed-list */
   gap: var(--fd-dot-gap);
 }
 
@@ -45,7 +48,9 @@
 
 .dotOff {
   composes: dotFace;
+  /* stylelint-disable-next-line color-no-hex -- drawn object: its materials keep their own colors in every theme */
   background: #1a1917;
+  /* stylelint-disable-next-line function-disallowed-list -- drawn object: its materials keep their own colors in every theme */
   box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5);
 }
 
@@ -54,10 +59,12 @@
 .dotOn {
   composes: dotFace;
   background: var(--rialto-accent);
+  /* stylelint-disable function-disallowed-list -- drawn object: its materials keep their own colors in every theme */
   box-shadow:
     0 0 6px var(--rialto-accent-glow),
     0 0 2px var(--rialto-accent-glow),
     inset 0 -1px 1px rgb(0 0 0 / 0.15);
+  /* stylelint-enable function-disallowed-list */
   transform: rotateX(180deg);
 }
 

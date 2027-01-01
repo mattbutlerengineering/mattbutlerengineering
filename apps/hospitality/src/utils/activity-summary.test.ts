@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ActivityQuerySchema, type ActivityDetail, type ActivityItem } from "@mbe/types";
 import esMX from "../i18n/catalogs/es-MX.json";
 import { localeRuntime } from "../i18n/runtime.js";
+import type { VenueFormat } from "../hooks/useVenueFormat.js";
+import { formatCalendarDate } from "./format.js";
 import { activitySearchCodes, activitySummary } from "./activity-summary.js";
 
 const item = (
@@ -24,7 +26,12 @@ const item = (
   ...(detail ? { detail } : {}),
 });
 
-const say = (entry: ActivityItem) => activitySummary(entry, localeRuntime.i18n.t);
+const format = {
+  locale: "en-US",
+  formatCalendarDate: (d: string, o: Intl.DateTimeFormatOptions) =>
+    formatCalendarDate(d, o, "en-US"),
+} as unknown as VenueFormat;
+const say = (entry: ActivityItem) => activitySummary(entry, localeRuntime.i18n.t, format);
 
 describe("activitySummary", () => {
   afterEach(async () => {
@@ -72,9 +79,9 @@ describe("activitySummary", () => {
   it("words a table change with the floor plan's status names", () => {
     const change = { fromStatus: "OCCUPIED", toStatus: "DIRTY" };
     expect(say(item("table", "status_changed", { ...change, tableNumber: "T4" }))).toBe(
-      "T4: Occupied → Dirty"
+      "T4: Seated → Needs bussing"
     );
-    expect(say(item("table", "status_changed", change))).toBe("Table: Occupied → Dirty");
+    expect(say(item("table", "status_changed", change))).toBe("Table: Seated → Needs bussing");
   });
 
   it("keeps the server's text for what this build cannot word", () => {
@@ -85,6 +92,25 @@ describe("activitySummary", () => {
     expect(
       say(item("table", "status_changed", { fromStatus: "READY", toStatus: "RESERVED" }))
     ).toBe("server text");
+  });
+
+  it("words an availability change from its facts, as the closure it was", () => {
+    const change: ActivityDetail["change"] = {
+      id: "chg-1",
+      actorId: "s-1",
+      at: "2026-12-20T18:00:00.000Z",
+      kind: "closure",
+      summary: "Closure saved for 2026-12-24: 14 cancelled, 0 moved, 0 kept",
+      affectedFrom: "2026-12-24",
+      affectedTo: "2026-12-24",
+      notifiedGuests: true,
+      revertedById: null,
+      revertible: false,
+      outcome: { cancelled: 14, moved: 0, kept: 0, closeEarly: false },
+    };
+    expect(say(item("availability", "closure", { change }))).toBe(
+      "Closed Thu, Dec 24: 14 bookings cancelled"
+    );
   });
 
   it("reads in the Manager's language", async () => {
@@ -112,6 +138,14 @@ describe("activitySearchCodes", () => {
     expect(codes("no-show")).toEqual(["reservation:no_show"]);
     expect(codes("authorized")).toEqual(["deposit:held"]);
     expect(codes("have arrived")).toEqual(["signal:arrived"]);
+  });
+
+  it("names the availability changes whose words hold it", () => {
+    expect(codes("online booking")).toEqual(["change:tonight_pause_online"]);
+    expect(codes("undone")).toEqual(["change:reverted"]);
+    expect(codes("reopened")).toEqual(["change:closure_reopened", "availability:reopen"]);
+    // A number that only fills a blank is not on every such entry.
+    expect(codes("2")).toEqual([""]);
   });
 
   it("names the actor shown on an entry with no name (#15472)", () => {

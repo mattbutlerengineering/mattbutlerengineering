@@ -136,10 +136,11 @@ function reservationEvent(
 /** All a reminder needs to know about a reservation. */
 type ReminderSubject = Pick<Reservation, "id" | "venueId" | "startTime">;
 
-function cancelReminders(reservationId: string): JobOp[] {
+function cancelReminders(reservationId: string, moveVenueId?: string): JobOp[] {
   return REMINDERS.map(({ jobType }) => ({
     op: "cancel" as const,
     jobId: reminderJobId(jobType, reservationId),
+    ...(moveVenueId ? { moveVenueId } : {}),
   }));
 }
 
@@ -177,19 +178,22 @@ function reminderOps(
       const op = { op: mode, jobType, jobId, delayMs, payload };
       return [rerun && mode === "schedule" ? { ...op, op: mode, rerun: true } : op];
     }
-    return mode === "replace-if-present" ? [{ op: "cancel", jobId }] : [];
+    return mode === "replace-if-present" ? [{ op: "cancel", jobId, moveVenueId: venueId }] : [];
   });
 }
 
-/** The booking-confirmation email followed by its reminders, one background chain. */
+/**
+ * The booking-confirmation email followed by its reminders, one background chain. Each is `log`:
+ * a send that fails must not leave the booking without reminders (#15696).
+ */
 function confirmationChain(
   reservation: Reservation,
   manageToken: string,
   now: Date
 ): PlannedEffect[] {
   return [
-    background(message({ kind: "booking-confirmation", reservation, manageToken }), "propagate"),
-    ...reminderOps(reservation, now, "schedule").map((op) => background(job(op), "propagate")),
+    background(message({ kind: "booking-confirmation", reservation, manageToken }), "log"),
+    ...reminderOps(reservation, now, "schedule").map((op) => background(job(op), "log")),
   ];
 }
 
@@ -268,9 +272,11 @@ function planForFact(fact: TransitionFact, now: Date): PlannedEffect[] {
 
     case "guest-modified":
       return [
-        ...(fact.timeChanged
+        ...(fact.timeChanged && fact.after.venueId
           ? [
-              ...cancelReminders(fact.after.id).map((op) => background(job(op), "log")),
+              ...cancelReminders(fact.after.id, fact.after.venueId).map((op) =>
+                background(job(op), "log")
+              ),
               // The modified email below carries the new details: no second confirmation.
               ...reminderOps(fact.after, now, "schedule", true).map((op) =>
                 background(job(op), "log")

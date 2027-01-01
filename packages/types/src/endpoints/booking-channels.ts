@@ -5,6 +5,7 @@
  */
 import { z } from "zod";
 import { RESERVATION_SOURCES } from "../reservation.js";
+import { BookingStepCountsSchema } from "./booking-steps.js";
 import { defineEndpoint, problem } from "./define.js";
 import { RESERVATIONS_PREFIX } from "./reservations.js";
 
@@ -40,6 +41,11 @@ export const DailyBookingMetricsSchema = z.object({
     rejectedTransitions: count,
   }),
   bySource: BookingSourceCountsSchema,
+  /**
+   * Steps of the public booking page reached on that service day (ADR-103), so a visit after
+   * midnight counts on the night before. Optional while a deploy is half out.
+   */
+  steps: BookingStepCountsSchema.optional(),
 });
 
 export type DailyBookingMetricsBody = z.infer<typeof DailyBookingMetricsSchema>;

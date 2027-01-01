@@ -22,5 +22,4 @@
 .directions:hover,
 .directions:focus-visible {
   border-color: var(--rialto-accent);
-  color: var(--rialto-accent);
 }
