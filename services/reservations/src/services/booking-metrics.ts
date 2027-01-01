@@ -2,9 +2,11 @@ import {
   BOOKING_CHANNELS,
   type BookingChannel,
   type BookingSourceCounts,
+  type BookingStepCounts,
   type JobQueueHealthMetrics,
 } from "@mbe/types";
 import { addDays } from "@mbe/availability";
+import { bookingStepsService } from "./booking-steps.js";
 import { loadTimezone, venueDayStart } from "./current-service-day.js";
 import { prisma } from "./database.js";
 import { RESERVATION_EVENT_KINDS, type ReservationEventKind } from "./reservation-events.js";
@@ -46,6 +48,8 @@ export interface DailyBookingMetrics {
   events: ReservationEventCounts;
   /** The day's bookings by channel; cancelled ones are left out. */
   bySource: BookingSourceCounts;
+  /** Steps of the public booking page reached that day (ADR-103). */
+  steps: BookingStepCounts;
 }
 
 export interface GetDailyBookingMetricsParams {
@@ -94,7 +98,7 @@ async function getDailyBookingMetrics(
     lt: venueDayStart(addDays(date, 1), timezone),
   };
 
-  const [reservationGroups, sourceGroups, held, applied, refunded, forfeited, eventGroups] =
+  const [reservationGroups, sourceGroups, held, applied, refunded, forfeited, eventGroups, steps] =
     await Promise.all([
       prisma.reservation.groupBy({
         by: ["status"],
@@ -123,6 +127,7 @@ async function getDailyBookingMetrics(
         where: { venueId, createdAt: range },
         _count: true,
       }),
+      bookingStepsService.stepsOn(venueId, date),
     ]);
 
   const reservations: ReservationStatusCounts = {
@@ -152,6 +157,7 @@ async function getDailyBookingMetrics(
     deposits: { held, applied, refunded, forfeited },
     events: { byKind, rejectedTransitions: byKind.transition_rejected },
     bySource: countBySource(sourceGroups),
+    steps,
   };
 }
 

@@ -64,6 +64,10 @@ import { BrokenPage } from "./error-page/BrokenPage.js";
 import { DashboardSidebar } from "./DashboardSidebar.js";
 import { CommandPalette } from "./CommandPalette.js";
 import { FeedbackControl } from "./FeedbackControl.js";
+import { currentHostConfig } from "../lib/host-brand.js";
+import { InstallLinks } from "./InstallLinks.js";
+import { LayoutErrorScreen } from "./LayoutErrorScreen.js";
+import { SiteRow } from "./SiteRow.js";
 import { SignedInUser } from "./SignedInUser.js";
 import { SystemHealthBadge } from "./SystemHealthBadge.js";
 import { availabilityPath } from "./availability/availability-address.js";
@@ -561,6 +565,11 @@ function DashboardLayoutInner() {
     return items;
   }, [location, navigate, t, recordLabel, sections]);
 
+  const wayOut = {
+    site: { theme: resolvedTheme, onThemeToggle: toggleTheme },
+    user: { name: userName, onSignOut: () => void signOut() },
+  };
+
   // Render-time gate: decide before painting any dashboard chrome, instead of
   // in a post-commit effect (#3889). All hooks above must still run
   // unconditionally on every render for the Rules of Hooks.
@@ -569,12 +578,14 @@ function DashboardLayoutInner() {
   if (venuesError && !selectedVenue) {
     const { detail, raw } = describeApiError(venuesError);
     return (
-      <ErrorRetryBanner
-        title={t("layout.venuesNotLoaded")}
-        error={detail}
-        details={raw}
-        onRetry={() => void refetchVenues()}
-      />
+      <LayoutErrorScreen {...wayOut}>
+        <ErrorRetryBanner
+          title={t("layout.venuesNotLoaded")}
+          error={detail}
+          details={raw}
+          onRetry={() => void refetchVenues()}
+        />
+      </LayoutErrorScreen>
     );
   }
 
@@ -583,7 +594,7 @@ function DashboardLayoutInner() {
     // The sidebar (and its venue switcher) is not mounted here; without this a
     // multi-venue user whose selected venue fails is stuck on Retry (#11245).
     return (
-      <>
+      <LayoutErrorScreen {...wayOut}>
         <VenueSwitcher onNavigate={navigate} />
         <ErrorRetryBanner
           title={t("layout.floorPlansNotLoaded")}
@@ -591,7 +602,7 @@ function DashboardLayoutInner() {
           details={raw}
           onRetry={readiness.loadError.retry}
         />
-      </>
+      </LayoutErrorScreen>
     );
   }
 
@@ -607,6 +618,7 @@ function DashboardLayoutInner() {
     <RecordCrumbContext.Provider value={recordCrumb}>
       <SubnavSlotContext.Provider value={subnav}>
         <div className={styles.root} data-testid="dashboard-layout">
+          <InstallLinks host={currentHostConfig()} />
           <a href="#main-content" className={styles.skipLink}>
             {t("shell.skipToContent")}
           </a>
@@ -634,6 +646,7 @@ function DashboardLayoutInner() {
                   <>
                     <FeedbackControl />
                     <SignedInUser name={userName} onSignOut={() => void signOut()} />
+                    <SiteRow theme={resolvedTheme} onThemeToggle={toggleTheme} />
                   </>
                 }
               />
@@ -730,26 +743,22 @@ function DashboardLayoutInner() {
                     </Text>
                   </Button>
                 )}
-                {userName && (
-                  <Button
-                    className={styles.mobileSidebarToggle}
-                    onClick={handleMobileToggle}
-                    aria-expanded={isMobileMenuOpen}
-                    type="button"
-                  >
-                    <Avatar name={userName} alt="" size="sm" title="" />{" "}
-                    <VisuallyHidden>{t("layout.signedInAs", { name: userName })}</VisuallyHidden>
-                  </Button>
-                )}
                 {/* In the bar rather than floating, so it never sits over the page (visible < 768px). */}
                 <Button
                   className={styles.mobileSidebarToggle}
                   onClick={handleMobileToggle}
-                  aria-label={isMobileMenuOpen ? t("layout.closeSidebar") : t("layout.openSidebar")}
                   aria-expanded={isMobileMenuOpen}
                   type="button"
                 >
-                  <UtilityIcon glyph="menu" />
+                  {/* One button (ADR-101). It also shows who is signed in (#15201). */}
+                  <Text as="span" className={styles.mobileSidebarToggleContent}>
+                    <UtilityIcon glyph="menu" />
+                    {userName && <Avatar name={userName} alt="" size="sm" title="" />}{" "}
+                    <VisuallyHidden>
+                      {isMobileMenuOpen ? t("layout.closeSidebar") : t("layout.openSidebar")}
+                      {userName && `. ${t("layout.signedInAs", { name: userName })}`}
+                    </VisuallyHidden>
+                  </Text>
                 </Button>
               </div>
               {selectedVenue && <PreServiceNudgesIndicator venueId={selectedVenue.id} />}

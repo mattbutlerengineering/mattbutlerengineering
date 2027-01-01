@@ -60,6 +60,9 @@ vi.mock("../hooks/use-command-palette.js", () => ({
 }));
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  ThemeToggle: ({ onToggle }: { onToggle: () => void }) => (
+    <button type="button" aria-label="Switch to dark mode" onClick={onToggle} />
+  ),
   StickerPeel: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
   // The chips in the sidebar read the icon registry; no glyph is enough here.
   getIcon: () => undefined,
@@ -355,17 +358,26 @@ describe("DashboardLayout", () => {
       ).toBeInTheDocument();
     });
 
+    it("ends the side nav with one link to the site and the theme switch (ADR-101)", () => {
+      renderLayout("/timeline");
+      expect(screen.getAllByRole("link", { name: "MBE" })).toHaveLength(1);
+      expect(screen.getByRole("button", { name: /switch to (dark|light)/i })).toBeInTheDocument();
+    });
+
     it("still lists Sign Out in the command palette", () => {
       renderLayout("/timeline");
       const { sections } = vi.mocked(useCommandPalette).mock.lastCall![0];
       expect(sections.flatMap((s) => s.items.map((i) => i.label))).toContain("Sign Out");
     });
 
-    it("opens the side nav from the phone's initials button", async () => {
+    // ADR-101: the phone has one menu button, and it carries who is signed in.
+    it("opens the side nav from one phone button that shows the initials", async () => {
       signedInAs({ name: "Jane Doe" });
       renderLayout("/timeline");
 
+      expect(screen.getAllByRole("button", { name: /open sidebar/i })).toHaveLength(1);
       const initials = screen.getByRole("button", { name: /Signed in as Jane Doe$/ });
+      expect(initials).toHaveAccessibleName(/Open sidebar/);
       // The initials are what a voice user reads out, so they are part of the name (WCAG 2.5.3).
       expect(initials).toHaveAccessibleName(/^JD\b/);
       expect(initials).toHaveAttribute("aria-expanded", "false");

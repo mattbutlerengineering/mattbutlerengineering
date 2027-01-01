@@ -27,7 +27,7 @@ export function ComponentPageLayout({ name, description, children }: ComponentPa
   return (
     <div className={styles.page}>
       <div className={styles.header}>
-        <Text variant="display" color="primary" as="h1">
+        <Text variant="display" color="primary" as="h1" className={styles.title}>
           {name}
         </Text>
         <Text variant="body" color="secondary">

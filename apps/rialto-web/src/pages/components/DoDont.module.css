@@ -15,6 +15,11 @@
   min-width: 0;
 }
 
+.pair > p {
+  max-inline-size: 65ch;
+  font-size: var(--rialto-text-base);
+}
+
 .pairGrid {
   margin: 0;
   padding: 0;

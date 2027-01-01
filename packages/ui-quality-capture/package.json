@@ -8,6 +8,11 @@
       "types": "./src/ui-quality-capture.ts",
       "production": "./dist/ui-quality-capture.js",
       "default": "./src/ui-quality-capture.ts"
+    },
+    "./reading-text": {
+      "types": "./src/reading-text.ts",
+      "production": "./dist/reading-text.js",
+      "default": "./src/reading-text.ts"
     }
   },
   "scripts": {
@@ -26,6 +31,7 @@
     "@playwright/test": "catalog:",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
+    "jsdom": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

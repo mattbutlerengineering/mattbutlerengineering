@@ -50,6 +50,13 @@ a {
   text-decoration: none;
 }
 
+/* A link in running text is underlined at rest, since color alone is easy to miss (ADR-104).
+   Nav lists, buttons and row actions are not in a paragraph; one that is sets its own class. */
+p a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 /* ── Scrollbar ─────────────────────────────────
    Warm aluminum scrollbar that matches the Rialto
    surface palette. Thin by default, widens on hover.

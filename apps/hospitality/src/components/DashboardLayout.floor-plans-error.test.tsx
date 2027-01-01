@@ -112,6 +112,8 @@ describe("DashboardLayout when the floor-plans fetch fails", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Floor plans not loaded.");
     expect(screen.queryByTestId("dashboard-layout")).not.toBeInTheDocument();
 
+    expect(screen.getByRole("button", { name: "Sign Out" })).toBeInTheDocument();
+
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
 
     expect(await screen.findByTestId("dashboard-layout")).toBeInTheDocument();

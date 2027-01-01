@@ -1861,6 +1861,7 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
   );
   // Sister-venue overflow availability (#13701, #13702). Default empty so
   // empty-slot specs never hit an unmocked request.
+  route("**/public/v1/venues/*/booking-steps", (route) => route.fulfill({ status: 204 }));
   route("**/public/v1/venues/*/overflow-availability*", (route) =>
     route.fulfill({
       status: 200,

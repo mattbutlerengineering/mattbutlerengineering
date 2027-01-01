@@ -106,6 +106,12 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-098](ADR-098-a-component-token-exists-only-if-it-is-read.md)                        | A Component Token Exists Only If It Is Read                                                      | active                                          | 2027-01-01 |
 | [ADR-099](ADR-099-a-destructive-press-offers-undo-or-asks-first.md)                      | A Destructive Press Offers Undo or Asks First                                                    | active                                          | 2027-01-01 |
 | [ADR-100](ADR-100-typed-input-is-not-discarded-by-accident.md)                           | Typed Input Is Not Discarded by Accident                                                         | active                                          | 2027-01-01 |
+| [ADR-101](ADR-101-signed-in-pages-carry-only-the-apps-navigation.md)                     | Signed-In Pages Carry Only the App's Navigation                                                  | active                                          | 2027-01-01 |
+| [ADR-102](ADR-102-hospitality-is-an-installable-web-app-not-an-offline-app.md)           | Hospitality Is an Installable Web App, Not an Offline App                                        | active                                          | 2027-01-01 |
+| [ADR-103](ADR-103-each-user-facing-feature-names-one-number-it-should-move.md)           | Each User-Facing Feature Names One Number It Should Move                                         | active                                          | 2027-01-01 |
+| [ADR-104](ADR-104-links-in-running-text-are-underlined.md)                               | Links in Running Text Are Underlined                                                             | active                                          | 2027-01-01 |
+| [ADR-105](ADR-105-on-public-sites-the-page-title-is-the-largest-heading.md)              | On Public Sites the Page Title Is the Largest Heading                                            | active                                          | 2027-01-01 |
+| [ADR-106](ADR-106-reading-text-is-at-least-16px-and-about-65-characters-wide.md)         | Reading Text Is at Least 16px and About 65 Characters Wide                                       | active                                          | 2027-01-01 |
 
 ## Format
 

@@ -92,6 +92,10 @@ describe("DashboardLayout when the venues fetch fails", () => {
 
     expect(screen.queryByText("Onboarding Content")).not.toBeInTheDocument();
     expect(screen.getByRole("alert")).toBeInTheDocument();
+    // No side nav here, so the way out comes with the error (ADR-101).
+    expect(screen.getByRole("link")).toHaveAttribute("href", `${window.location.origin}/`);
+    expect(screen.getByRole("button", { name: /dark mode/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign Out" })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(refetchVenues).toHaveBeenCalledTimes(1);

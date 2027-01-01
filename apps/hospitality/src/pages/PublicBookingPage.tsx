@@ -19,6 +19,7 @@ import {
   useBookingPrefill,
 } from "../components/booking-widget/GuestConciergeTrigger.js";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
+import { useBookingStepCounts } from "../hooks/useBookingStepCounts.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import styles from "./PublicBookingPage.module.css";
 import { homeUrl } from "../lib/host-brand.js";
@@ -69,14 +70,14 @@ function PublicBookingPageContent() {
   const rawSource = searchParams.get("src") ?? searchParams.get("source");
   const parsedSource = rawSource ? PublicReservationSourceSchema.safeParse(rawSource) : null;
   // Verified token flows take precedence over untrusted ?src= query params (#12879).
-  const bookingSource: ReservationSource =
-    waitlistClaimToken || slotAlertClaimToken || claimedSlotAlert
-      ? "waitlist_backfill"
-      : memberToken
-        ? "regulars_club"
-        : parsedSource?.success
-          ? parsedSource.data
-          : "direct";
+  const isClaimingOffer = Boolean(waitlistClaimToken || slotAlertClaimToken || claimedSlotAlert);
+  const bookingSource: ReservationSource = isClaimingOffer
+    ? "waitlist_backfill"
+    : memberToken
+      ? "regulars_club"
+      : parsedSource?.success
+        ? parsedSource.data
+        : "direct";
   // Guests resolve the venue through the unauthenticated by-slug read
   // (getBySlug -> /api/v1/venues/by-slug/:slug), the endpoint dedicated to
   // public booking URLs. It returns a curated PublicVenue projection —
@@ -84,6 +85,7 @@ function PublicBookingPageContent() {
   // which the deposit-only public config endpoint deliberately withholds
   // (#4022). The public client attaches no access token.
   const publicApiClient = usePublicApiClient({ baseUrl: BASE_URL, maxRetries: 0 });
+  const countStep = useBookingStepCounts(publicApiClient, venueSlug);
 
   // Tracks the widget's currently-held (not yet confirmed) reservation slot,
   // updated via BookingWidget's onHoldChange — see the pagehide handler below.
@@ -335,6 +337,8 @@ function PublicBookingPageContent() {
               prefill={prefill}
               initialVenueConfig={venueConfig}
               onSearchCriteriaChange={setLiveCriteria}
+              // An offer link skips steps, so its visits would make the counts mislead (ADR-103).
+              onStepReached={isClaimingOffer ? undefined : countStep}
               onHoldChange={(info) => {
                 activeHoldRef.current = info;
               }}

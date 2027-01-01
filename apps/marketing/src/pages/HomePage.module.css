@@ -137,6 +137,11 @@
     padding-inline: var(--rialto-space-md);
   }
 
+  /* The phone page title is a step smaller too, and stays the largest heading (ADR-105). */
+  .sectionHeading {
+    font-size: var(--rialto-text-xl);
+  }
+
   .metricsGrid {
     /* Single column on phones: a two-up grid is too tight on 360-412px
        screens.

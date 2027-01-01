@@ -1,4 +1,4 @@
-import { useRef, useEffect, forwardRef } from "react";
+import { useRef, useEffect, useLayoutEffect, forwardRef } from "react";
 import { Loader2 } from "lucide-react";
 import { Dialog } from "../Dialog/Dialog";
 import { cn } from "../../utils/class-composer";
@@ -100,6 +100,16 @@ export const ConfirmDialog = forwardRef<HTMLDivElement, ConfirmDialogProps>(func
   const confirmRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
 
+  // While the dialog fades out its buttons keep the handlers they had when open, so a second tap
+  // reads this instead: one question, one answer.
+  const openRef = useRef(open);
+  useLayoutEffect(() => {
+    openRef.current = open;
+  }, [open]);
+  const answer = (act: () => void) => () => {
+    if (openRef.current) act();
+  };
+
   // Auto-focus: destructive → cancel, default → confirm
   useEffect(() => {
     if (!open) return;
@@ -134,7 +144,7 @@ export const ConfirmDialog = forwardRef<HTMLDivElement, ConfirmDialogProps>(func
             type="button"
             ref={cancelRef}
             className={cn(styles.button, styles.cancel)}
-            onClick={isPending ? undefined : onCancel}
+            onClick={isPending ? undefined : answer(onCancel)}
             aria-disabled={isPending || undefined}
           >
             {cancelLabel ?? messages.cancel}
@@ -143,7 +153,7 @@ export const ConfirmDialog = forwardRef<HTMLDivElement, ConfirmDialogProps>(func
             type="button"
             ref={confirmRef}
             className={confirmClass}
-            onClick={isPending ? undefined : onConfirm}
+            onClick={isPending ? undefined : answer(onConfirm)}
             aria-disabled={isPending || undefined}
             aria-busy={isPending || undefined}
           >

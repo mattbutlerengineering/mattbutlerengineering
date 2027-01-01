@@ -163,6 +163,6 @@
   }
 
   .subtitle {
-    font-size: var(--rialto-text-sm);
+    font-size: var(--rialto-text-base);
   }
 }

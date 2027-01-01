@@ -396,6 +396,16 @@ describe("App", () => {
     });
   });
 
+  it("shows no site bar over the signed-in app, whose side nav has the way back (ADR-101)", () => {
+    const { container } = renderAt({ phase: "ready" }, DEEP_LINK);
+    expect(container.querySelector("[data-nav-sky]")).toBeNull();
+  });
+
+  it("keeps the bar during setup, which has no side nav", () => {
+    const { container } = renderAt({ phase: "ready" }, "/onboarding");
+    expect(container.querySelector("[data-nav-sky]")).not.toBeNull();
+  });
+
   it("renders Outlet in a flex column layout when ready", () => {
     const { container } = renderAt({ phase: "ready" });
     const wrapper = screen.getByTestId("auth-layout");

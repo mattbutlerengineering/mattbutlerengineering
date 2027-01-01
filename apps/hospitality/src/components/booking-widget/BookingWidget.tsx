@@ -26,7 +26,7 @@ import { LiveWaitlistConfirmation } from "./LiveWaitlistConfirmation";
 import { TimeWaitlistJoinView } from "./TimeWaitlistJoinView.js";
 import { TimeWaitlistStatusView } from "./TimeWaitlistStatusView.js";
 import { closureMessages } from "./closure-messages.js";
-import { useBookingFlow } from "./useBookingFlow.js";
+import { useBookingFlow, type BookingStep } from "./useBookingFlow.js";
 import { effectiveDepositPolicy, withChargedAmount } from "./effectiveDepositPolicy.js";
 import { useMemberStatus } from "./useMemberStatus.js";
 import { useDepositCancellationTerms } from "./formatDepositCancellationTerms.js";
@@ -120,6 +120,8 @@ export interface BookingWidgetProps {
   initialVenueConfig?: PublicVenueConfig;
   /** Optional listener receiving the guest's active date and party size. */
   onSearchCriteriaChange?: (criteria: { date: string; partySize: number }) => void;
+  /** Told each step as the guest reaches it, the first one included. */
+  onStepReached?: (step: BookingStep) => void;
   /**
    * Cancellation backfill claim link (`?claim=...`, #12877). Validated once on mount
    * to hydrate the pre-held slot and advance directly to guest details.
@@ -180,6 +182,7 @@ export function BookingWidget({
   prefill,
   initialVenueConfig,
   onSearchCriteriaChange,
+  onStepReached,
 }: BookingWidgetProps) {
   // API client - no auth token for public booking
   const api = usePublicApiClient({ baseUrl: apiBaseUrl, memberToken });
@@ -215,6 +218,10 @@ export function BookingWidget({
       onSearchCriteriaChange?.({ date: data.selectedDate, partySize: data.partySize });
     }
   }, [onSearchCriteriaChange, data.selectedDate, data.partySize]);
+
+  useEffect(() => {
+    onStepReached?.(state);
+  }, [onStepReached, state]);
 
   const lastSlotRef = useRef<TimeSlot | null>(null);
   const lastTableChoiceRef = useRef<{

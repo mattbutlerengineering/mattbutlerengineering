@@ -140,6 +140,7 @@ export const HOSPITALITY_SPEC_REGISTRY = Object.freeze({
   "form-chat-safety.spec.ts": { domains: ["chat"], tests: 18 },
   "golden-hour.spec.ts": { domains: ["host-stand", "booking-widget"], tests: 2 },
   "guest-assistant.spec.ts": { domains: ["reservations"], tests: 1 },
+  "guest-reading-text.spec.ts": { domains: ["reservations", "global-guards"], tests: 4 },
   "guests-table-width.spec.ts": { domains: ["guests"], tests: 5 },
   "guests.spec.ts": { domains: ["guests"], tests: 13 },
   "group-command-center.spec.ts": {
@@ -217,6 +218,10 @@ export const MARKETING_SPEC_REGISTRY = Object.freeze({
   "navigation.spec.ts": { domains: ["core", "nav"], tests: 14 },
   "not-found.spec.ts": { domains: ["not-found"], tests: 6 },
   "observability-narrow.spec.ts": { domains: ["observability"], tests: 6 },
+  "reading-text.spec.ts": {
+    domains: ["home", "nav", "status", "ai-health", "observability", "shipped"],
+    tests: 16,
+  },
   "seo.spec.ts": { domains: ["seo"], tests: 19 },
   "shipped-story-narrow.spec.ts": { domains: ["shipped"], tests: 28 },
   "status.spec.ts": { domains: ["status"], tests: 14 },

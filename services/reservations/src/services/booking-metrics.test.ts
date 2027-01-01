@@ -8,6 +8,7 @@ vi.mock("./database.js", async () => {
       deposit: { count: vi.fn() },
       reservationEvent: { groupBy: vi.fn() },
       scheduledJob: { groupBy: vi.fn() },
+      bookingStepCount: { findMany: vi.fn() },
       venue: { findUnique: vi.fn() },
     },
   });
@@ -29,6 +30,7 @@ describe("bookingMetricsService", () => {
     vi.mocked(prisma.deposit.count).mockResolvedValue(0 as never);
     vi.mocked(prisma.reservationEvent.groupBy).mockResolvedValue([] as never);
     vi.mocked(prisma.scheduledJob.groupBy).mockResolvedValue([] as never);
+    vi.mocked(prisma.bookingStepCount.findMany).mockResolvedValue([]);
     vi.mocked(prisma.venue.findUnique).mockResolvedValue({ ianaTimezone: "UTC" } as never);
   });
 
@@ -95,6 +97,17 @@ describe("bookingMetricsService", () => {
         completed: 3,
         noShow: 1,
       });
+    });
+
+    it("reports how far guests got on the booking page (ADR-103)", async () => {
+      vi.mocked(prisma.bookingStepCount.findMany).mockResolvedValue([
+        { step: "date-party", count: 7 },
+      ] as never);
+      const result = await bookingMetricsService.getDailyBookingMetrics({
+        date: TARGET_DATE,
+        venueId: "venue-1",
+      });
+      expect(result.steps).toMatchObject({ "date-party": 7, confirmation: 0 });
     });
 
     it("defaults missing statuses to zero", async () => {

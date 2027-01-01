@@ -33,8 +33,6 @@ export function ConfirmButton({ ask, onConfirm, ...button }: ConfirmButtonProps)
         confirmLabel={ask.confirmLabel}
         cancelLabel={ask.keepLabel}
         onConfirm={() => {
-          // Still on screen while it fades out.
-          if (isLocked || !asking) return;
           setAsking(false);
           onConfirm();
         }}

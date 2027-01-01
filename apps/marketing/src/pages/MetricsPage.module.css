@@ -9,6 +9,10 @@
   margin-bottom: var(--rialto-space-2xl);
 }
 
+.header p {
+  margin-inline: auto;
+}
+
 .header h1 {
   font-size: var(--rialto-text-xl);
   margin-bottom: var(--rialto-space-xs);

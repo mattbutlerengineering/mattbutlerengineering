@@ -27,14 +27,21 @@ vi.mock("react-router", () => ({
 // Hoisted mock for the seam hook — the public booking page resolves the venue
 // through the unauthenticated by-slug read (getBySlug -> /api/v1/venues/by-slug/:slug),
 // the endpoint dedicated to public booking URLs.
-const { mockGetBySlug, mockListPublicMenus, mockGetPublicConfig, mockGetPeek, mockGetOpenHours } =
-  vi.hoisted(() => ({
-    mockGetOpenHours: vi.fn(),
-    mockGetPeek: vi.fn(),
-    mockGetBySlug: vi.fn(),
-    mockListPublicMenus: vi.fn(),
-    mockGetPublicConfig: vi.fn(),
-  }));
+const {
+  mockCountStep,
+  mockGetBySlug,
+  mockListPublicMenus,
+  mockGetPublicConfig,
+  mockGetPeek,
+  mockGetOpenHours,
+} = vi.hoisted(() => ({
+  mockGetOpenHours: vi.fn(),
+  mockGetPeek: vi.fn(),
+  mockGetBySlug: vi.fn(),
+  mockListPublicMenus: vi.fn(),
+  mockGetPublicConfig: vi.fn(),
+  mockCountStep: vi.fn(async () => undefined),
+}));
 
 vi.mock("../hooks/usePublicApiClient.js", () => ({
   usePublicApiClient: vi.fn(() => ({
@@ -42,6 +49,7 @@ vi.mock("../hooks/usePublicApiClient.js", () => ({
       getBySlug: mockGetBySlug,
       getPublicConfig: mockGetPublicConfig,
     },
+    publicVenue: { countBookingStep: mockCountStep },
     menus: { listPublic: mockListPublicMenus },
     availability: { getPublicFloorPlanPeek: mockGetPeek, getOpenHours: mockGetOpenHours },
   })),
@@ -76,6 +84,7 @@ vi.mock("../components/booking-widget/index.js", async () => {
       slotAlertClaimToken,
       prefill,
       onHoldChange,
+      onStepReached,
     }: {
       venueId: string;
       hasOperatingHours: boolean;
@@ -91,6 +100,7 @@ vi.mock("../components/booking-widget/index.js", async () => {
         sectionId?: string | null;
       } | null;
       onHoldChange?: (info: { holdId: string; sessionId: string | null } | null) => void;
+      onStepReached?: (step: string) => void;
     }) => (
       <div
         data-testid="booking-widget"
@@ -108,6 +118,7 @@ vi.mock("../components/booking-widget/index.js", async () => {
           data-testid="trigger-hold-change"
           onClick={() => onHoldChange?.({ holdId: "hold-abc", sessionId: "sess-xyz" })}
         />
+        <button data-testid="reach-time" onClick={() => onStepReached?.("time-slot")} />
         <button data-testid="trigger-hold-clear" onClick={() => onHoldChange?.(null)} />
       </div>
     ),
@@ -625,6 +636,23 @@ describe("PublicBookingPage", () => {
         const widget = screen.getByTestId("booking-widget");
         expect(widget.getAttribute("data-member-token")).toBe("signed-token");
       });
+      vi.mocked(useSearchParams).mockReturnValue([new URLSearchParams(), vi.fn()]);
+    });
+
+    it("counts a step the guest reaches, for this venue (ADR-103)", async () => {
+      mockGetBySlug.mockResolvedValue(mockVenue);
+      renderPage();
+      fireEvent.click(await screen.findByTestId("reach-time"));
+      expect(mockCountStep).toHaveBeenCalledWith("the-grand-table", "time-slot");
+    });
+
+    it("does not count a visit from an offer link, which skips steps (ADR-103)", async () => {
+      vi.mocked(useSearchParams).mockReturnValue([new URLSearchParams("claim=tok"), vi.fn()]);
+      mockCountStep.mockClear();
+      mockGetBySlug.mockResolvedValue(mockVenue);
+      renderPage();
+      fireEvent.click(await screen.findByTestId("reach-time"));
+      expect(mockCountStep).not.toHaveBeenCalled();
       vi.mocked(useSearchParams).mockReturnValue([new URLSearchParams(), vi.fn()]);
     });
 

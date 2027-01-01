@@ -9,6 +9,10 @@
   margin-bottom: var(--rialto-space-2xl);
 }
 
+.header p {
+  margin-inline: auto;
+}
+
 .header h1 {
   font-size: var(--rialto-text-xl);
   margin-bottom: var(--rialto-space-xs);
@@ -110,7 +114,6 @@
 /* Caveat printed under a panel when its headline numbers need qualifying. */
 .panelNote {
   margin-top: var(--rialto-space-sm);
-  font-size: var(--rialto-text-sm);
   line-height: 1.5;
   opacity: 0.75;
 }
