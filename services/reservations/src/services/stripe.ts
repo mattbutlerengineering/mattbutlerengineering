@@ -150,6 +150,12 @@ export interface CustomerResult {
  */
 export type DepositRefundLeg = "refundPartial" | "closureRefund";
 
+/**
+ * Per-request Stripe timeout. The SDK default is 80s, longer than the 60s job
+ * lease, so a slow call could let a second worker claim the same job (#15644).
+ */
+export const STRIPE_CLIENT_TIMEOUT_MS = 30_000;
+
 export class StripeService {
   private readonly apiKey: string;
   private stripePromise: Promise<Stripe> | null = null;
@@ -166,7 +172,10 @@ export class StripeService {
   private getClient(): Promise<Stripe> {
     if (!this.stripePromise) {
       this.stripePromise = import("stripe")
-        .then(({ default: StripeCtor }) => new StripeCtor(this.apiKey))
+        .then(
+          ({ default: StripeCtor }) =>
+            new StripeCtor(this.apiKey, { timeout: STRIPE_CLIENT_TIMEOUT_MS })
+        )
         .catch((err) => {
           this.stripePromise = null;
           throw err;

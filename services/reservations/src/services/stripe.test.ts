@@ -29,8 +29,8 @@ vi.mock("stripe", () => {
     setupIntents = mockSetupIntents;
     customers = mockCustomers;
     refunds = mockRefunds;
-    constructor(_key: string) {
-      mockStripeCtor(_key);
+    constructor(_key: string, _config?: unknown) {
+      mockStripeCtor(_key, _config);
     }
   }
   return { default: MockStripe };
@@ -44,6 +44,16 @@ describe("StripeService", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     stripeService = new StripeService("sk_test_fake_key");
+  });
+
+  describe("client timeout (#15644)", () => {
+    it("builds the SDK with a timeout below the 60s job lease", async () => {
+      mockPaymentIntents.retrieve.mockResolvedValue({ id: "pi_1" });
+      await stripeService.retrievePaymentIntent("pi_1").catch(() => undefined);
+      const config = mockStripeCtor.mock.calls[0]?.[1] as { timeout?: number } | undefined;
+      expect(config?.timeout).toBeGreaterThan(0);
+      expect(config?.timeout).toBeLessThan(60_000);
+    });
   });
 
   describe("createPaymentIntent", () => {
