@@ -91,7 +91,7 @@ export interface SelectProps {
   "aria-label"?: string;
   /** References the id of an external element that labels the trigger. */
   "aria-labelledby"?: string;
-  /** Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-107). */
+  /** Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-108). */
   size?: "sm" | "md" | "lg";
 }
 

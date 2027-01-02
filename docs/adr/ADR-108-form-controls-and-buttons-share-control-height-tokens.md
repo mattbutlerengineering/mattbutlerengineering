@@ -1,11 +1,11 @@
 ---
-id: ADR-107
+id: ADR-108
 title: Form Controls and Buttons Share Control-Height Tokens
 status: active
 date: 2027-01-02
 ---
 
-# ADR-107: Form Controls and Buttons Share Control-Height Tokens
+# ADR-108: Form Controls and Buttons Share Control-Height Tokens
 
 Amends [ADR-054](ADR-054-controls-in-a-row-share-a-height-from-the-size-tokens.md) rule 1. Touch floor (rule 2) stays.
 

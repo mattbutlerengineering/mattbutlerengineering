@@ -77,7 +77,7 @@ Select (div.wrapper)
 | `className`       | `string`                  | —           | No       | Extra class on the root element                                       |
 | `aria-label`      | `string`                  | —           | No       | Name when no visible label is rendered                                |
 | `aria-labelledby` | `string`                  | —           | No       | Id of an external labelling element                                   |
-| `size`            | `"sm" \| "md" \| "lg"`    | `"md"`      | No       | Control height: 32 / 40 / 48px (ADR-107)                              |
+| `size`            | `"sm" \| "md" \| "lg"`    | `"md"`      | No       | Control height: 32 / 40 / 48px (ADR-108)                              |
 
 ### SelectOption shape
 

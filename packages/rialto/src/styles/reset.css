@@ -84,7 +84,7 @@ p a {
   background: var(--rialto-surface-deep);
 }
 
-/* Native selects keep the shared md control height (ADR-107). */
+/* Native selects keep the shared md control height (ADR-108). */
 select {
   appearance: none;
   box-sizing: border-box;

@@ -200,7 +200,7 @@
   appearance: none;
 }
 
-/* Touch devices: 44px target floor, level with Button (ADR-054, ADR-107). */
+/* Touch devices: 44px target floor, level with Button (ADR-054, ADR-108). */
 @media (pointer: coarse) {
   .input,
   .sm,

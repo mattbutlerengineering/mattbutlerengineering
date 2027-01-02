@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * ADR-107: form-control and button styles take height from
+ * ADR-108: form-control and button styles take height from
  * `--rialto-control-*-height` (or the 44px / `--rialto-control-touch-min` floor).
  * A hard-coded height, min-height, block-size, min-block-size, or vertical
  * padding on those control selectors fails.
@@ -127,8 +127,8 @@ export function main() {
     name: "control-heights",
     findings: controlHeightProblems(),
     formatFinding: (finding) => finding,
-    passMessage: "PASS: form controls take height from --rialto-control-*-height (ADR-107).",
-    failMessage: "FAIL: hard-coded form-control height or vertical padding (ADR-107):",
+    passMessage: "PASS: form controls take height from --rialto-control-*-height (ADR-108).",
+    failMessage: "FAIL: hard-coded form-control height or vertical padding (ADR-108):",
   });
 }
 

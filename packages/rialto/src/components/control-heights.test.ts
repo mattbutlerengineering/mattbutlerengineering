@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * ADR-107: every control and button of a size reads the shared height token.
+ * ADR-108: every control and button of a size reads the shared height token.
  * ADR-054's touch floor stays: 44px under (pointer: coarse).
  */
 const css = (name: string): string =>
@@ -14,7 +14,7 @@ const css = (name: string): string =>
 
 const tokens = readFileSync(resolve(__dirname, "../tokens/component-tokens.css"), "utf8");
 
-describe("ADR-107 shared control-height tokens", () => {
+describe("ADR-108 shared control-height tokens", () => {
   it("declares sm/md/lg and the touch floor", () => {
     expect(tokens).toContain("--rialto-control-sm-height: 32px");
     expect(tokens).toContain("--rialto-control-md-height: 40px");

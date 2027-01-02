@@ -7,7 +7,7 @@ Philosophy, token tables, file maps, motion/localization/overlay details: [docs/
 - **Colors:** never hardcode — use `var(--rialto-*)`. Gold `--rialto-accent` fill ONLY for focus rings, active/selected states, primary action fills (as light: `--rialto-accent-glow`, `--rialto-shadow-ambient`, `--rialto-shadow-luminous`, [ADR-033](../../docs/adr/ADR-033-expressive-motion-and-atmosphere-repo-wide.md)). Never flat gold background/text (except gold-filled buttons).
 - **Typography:** body/UI `var(--rialto-font-sans)` (DM Sans); display `var(--rialto-font-display)` (Bricolage Grotesque — hero, `PageHeader`, `Text variant="display"`). Scale `--rialto-text-xs..4xl`; max 3 weights (300/400/500); headings `--rialto-tracking-tight`.
 - **Spacing/radius/shadows:** 4px base (`--rialto-space-*`); `--rialto-radius-sharp|default|soft|round`; `--rialto-shadow-*` tiers ([reference](./docs/reference.md#token-inventory)).
-- **Control heights:** `--rialto-control-{sm,md,lg}-height` (32/40/48). Same size, same rendered box for fields and buttons ([ADR-107](../../docs/adr/ADR-107-form-controls-and-buttons-share-control-height-tokens.md)).
+- **Control heights:** `--rialto-control-{sm,md,lg}-height` (32/40/48). Same size, same rendered box for fields and buttons ([ADR-108](../../docs/adr/ADR-108-form-controls-and-buttons-share-control-height-tokens.md)).
 - **Easing:** never raw `cubic-bezier()` — use `--rialto-ease-precision` (crisp) or `--rialto-ease-smooth` (gentle).
 - **RTL:** always CSS logical properties (`margin-inline-*`, `padding-inline-*`, `inset-inline-*`, `border-inline-*`, `text-align: start|end`). Exceptions: `transform-origin` (add `[dir='rtl']` override), centering `translateX(-50%)` (directional animations need RTL keyframes).
 

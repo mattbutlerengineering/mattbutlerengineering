@@ -169,7 +169,7 @@ export interface DatePickerProps {
   /** When true and not required, shows "(optional)" after the label. */
   showOptional?: boolean;
   className?: string;
-  /** Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-107). */
+  /** Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-108). */
   size?: "sm" | "md" | "lg";
 }
 

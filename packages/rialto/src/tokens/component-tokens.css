@@ -25,7 +25,7 @@
   /* Secondary Button */
   --rialto-button-secondary-bg: var(--rialto-surface-elevated);
 
-  /* Shared control heights (ADR-107). Same size, same rendered box. */
+  /* Shared control heights (ADR-108). Same size, same rendered box. */
   --rialto-control-sm-height: 32px;
   --rialto-control-md-height: 40px;
   --rialto-control-lg-height: 48px;

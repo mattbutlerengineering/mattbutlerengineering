@@ -24,7 +24,7 @@ Default, hover, focus, open, disabled (`disabledReason`), error (`error` plus hi
 
 ## Consistency
 
-Same label, hint, error and disabled-reason slots as Input. Height follows `size` (`sm`/`md`/`lg`, ADR-107); default `md`. Option `label` is a `ReactNode` but keep it text, so type-ahead works.
+Same label, hint, error and disabled-reason slots as Input. Height follows `size` (`sm`/`md`/`lg`, ADR-108); default `md`. Option `label` is a `ReactNode` but keep it text, so type-ahead works.
 
 ## Do and don't
 

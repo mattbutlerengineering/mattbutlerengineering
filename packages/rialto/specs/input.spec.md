@@ -42,7 +42,7 @@ Input (div.wrapper)
 | Token                        | Purpose                                           |
 | ---------------------------- | ------------------------------------------------- |
 | `--rialto-space-2xs`         | Wrapper gap                                       |
-| `--rialto-control-md-height` | Default control height (40px, ADR-107)            |
+| `--rialto-control-md-height` | Default control height (40px, ADR-108)            |
 | `--rialto-space-sm`          | Input horizontal padding                          |
 | `--rialto-radius-default`    | Input border radius                               |
 | `--rialto-font-sans`         | Input font family                                 |
@@ -74,7 +74,7 @@ Input (div.wrapper)
 | `startIcon`      | `ReactNode`            | `undefined` | No       | Icon at inline-start of the input (e.g. `<Search size={16} />`) |
 | `endIcon`        | `ReactNode`            | `undefined` | No       | Icon at inline-end of the input                                 |
 | `showOptional`   | `boolean`              | `undefined` | No       | Shows "(optional)" after label when field is not required       |
-| `size`           | `"sm" \| "md" \| "lg"` | `"md"`      | No       | Control height: 32 / 40 / 48px (ADR-107)                        |
+| `size`           | `"sm" \| "md" \| "lg"` | `"md"`      | No       | Control height: 32 / 40 / 48px (ADR-108)                        |
 | `required`       | `boolean`              | `undefined` | No       | Shows `*` after label and sets native required attribute        |
 
 All other standard `InputHTMLAttributes` are forwarded (e.g. `placeholder`, `type`, `value`, `onChange`, `autoComplete`).

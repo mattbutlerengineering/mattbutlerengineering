@@ -1,6 +1,6 @@
 # Layout and responsive checklist
 
-Decisions: [ADR-107](../adr/ADR-107-form-controls-and-buttons-share-control-height-tokens.md)
+Decisions: [ADR-108](../adr/ADR-108-form-controls-and-buttons-share-control-height-tokens.md)
 (shared control heights), [ADR-054](../adr/ADR-054-controls-in-a-row-share-a-height-from-the-size-tokens.md)
 (touch floor) and [ADR-055](../adr/ADR-055-ui-polish-is-measured-at-four-widths-and-ratcheted.md)
 (the audit). Look at every changed screen at 375, 768, 1024 and 1440 wide, with

@@ -58,8 +58,8 @@ describe("ci.yml storybook Playwright install does not wait out a dead apt mirro
     expect(gate["continue-on-error"]).toBeUndefined();
   });
 
-  it("runs the ADR-107 control-height matrix after the browser is installed", () => {
-    const heights = getStep(getJob(CI, "storybook-tests"), "Control height matrix (ADR-107)");
+  it("runs the ADR-108 control-height matrix after the browser is installed", () => {
+    const heights = getStep(getJob(CI, "storybook-tests"), "Control height matrix (ADR-108)");
     expect(heights.run).toMatch(/test:control-heights/);
     expect(heights.if).toBeNull();
   });

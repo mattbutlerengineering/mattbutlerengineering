@@ -36,7 +36,7 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
   endIcon?: ReactNode;
   /** When true and not required, shows "(optional)" after the label */
   showOptional?: boolean;
-  /** Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-107). */
+  /** Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-108). */
   size?: "sm" | "md" | "lg";
 }
 

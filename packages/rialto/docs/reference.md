@@ -26,7 +26,7 @@ This component library embodies a design language of material honesty, precision
 
 ### Control heights
 
-- `--rialto-control-sm-height` 32px, `--rialto-control-md-height` 40px, `--rialto-control-lg-height` 48px ([ADR-107](../../../docs/adr/ADR-107-form-controls-and-buttons-share-control-height-tokens.md))
+- `--rialto-control-sm-height` 32px, `--rialto-control-md-height` 40px, `--rialto-control-lg-height` 48px ([ADR-108](../../../docs/adr/ADR-108-form-controls-and-buttons-share-control-height-tokens.md))
 - Touch floor: `--rialto-control-touch-min` 44px
 - `--rialto-button-{md,lg}-height` and `--rialto-input-sm-height` alias the same scale
 

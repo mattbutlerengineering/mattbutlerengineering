@@ -3326,7 +3326,7 @@
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
-          "description": "Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-107).",
+          "description": "Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-108).",
           "values": [
             "lg",
             "md",
@@ -5696,7 +5696,7 @@
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
-          "description": "Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-107).",
+          "description": "Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-108).",
           "default": "\"md\"",
           "values": [
             "lg",
@@ -8222,7 +8222,7 @@
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
-          "description": "Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-107).",
+          "description": "Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-108).",
           "default": "\"md\"",
           "values": [
             "lg",
@@ -10570,7 +10570,7 @@
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
-          "description": "Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-107).",
+          "description": "Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-108).",
           "values": [
             "lg",
             "md",

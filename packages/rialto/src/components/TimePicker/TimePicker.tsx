@@ -65,7 +65,7 @@ export interface TimePickerProps {
   /** Trigger input id (associates the label). */
   id?: string;
   className?: string;
-  /** Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-107). */
+  /** Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-108). */
   size?: "sm" | "md" | "lg";
 }
 

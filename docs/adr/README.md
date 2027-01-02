@@ -59,7 +59,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-051](ADR-051-chat-tools-load-by-group-and-request-size-is-budgeted.md)              | Chat Tools Load by Group and Request Size Is Budgeted                                            | active                                          | 2026-12-08 |
 | [ADR-052](ADR-052-mcp-servers-are-narrow-structured-and-scoped-by-the-callers-token.md)  | MCP Servers Are Narrow, Structured and Scoped by the Caller's Token                              | active                                          | 2026-12-12 |
 | [ADR-053](ADR-053-oauth-21-for-mcp-is-deferred-until-a-public-client-exists.md)          | OAuth 2.1 for MCP Is Designed Now, Built When a Public Client Exists                             | provisional                                     | 2026-12-13 |
-| [ADR-054](ADR-054-controls-in-a-row-share-a-height-from-the-size-tokens.md)              | Controls in a Row Use One Size Token and Meet a Touch Floor                                      | amended (by ADR-107)                            | 2026-12-12 |
+| [ADR-054](ADR-054-controls-in-a-row-share-a-height-from-the-size-tokens.md)              | Controls in a Row Use One Size Token and Meet a Touch Floor                                      | amended (by ADR-108)                            | 2026-12-12 |
 | [ADR-055](ADR-055-ui-polish-is-measured-at-four-widths-and-ratcheted.md)                 | UI Polish Is Measured at Four Widths and Ratcheted                                               | active                                          | 2026-12-12 |
 | [ADR-056](ADR-056-e2e-specs-follow-playwright-best-practices-enforced-by-lint.md)        | E2E Specs Follow Playwright Best Practices, Enforced by Lint                                     | active                                          | 2026-12-13 |
 | [ADR-057](ADR-057-loading-success-and-failure-have-one-pattern-each.md)                  | Loading, Success and Failure Have One Pattern Each                                               | active                                          | 2026-12-13 |
@@ -112,7 +112,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-104](ADR-104-links-in-running-text-are-underlined.md)                               | Links in Running Text Are Underlined                                                             | active                                          | 2027-01-01 |
 | [ADR-105](ADR-105-on-public-sites-the-page-title-is-the-largest-heading.md)              | On Public Sites the Page Title Is the Largest Heading                                            | active                                          | 2027-01-01 |
 | [ADR-106](ADR-106-reading-text-is-at-least-16px-and-about-65-characters-wide.md)         | Reading Text Is at Least 16px and About 65 Characters Wide                                       | active                                          | 2027-01-01 |
-| [ADR-107](ADR-107-form-controls-and-buttons-share-control-height-tokens.md)              | Form Controls and Buttons Share Control-Height Tokens                                            | active                                          | 2027-01-02 |
+| [ADR-108](ADR-108-form-controls-and-buttons-share-control-height-tokens.md)              | Form Controls and Buttons Share Control-Height Tokens                                            | active                                          | 2027-01-02 |
 
 ## Format
 
