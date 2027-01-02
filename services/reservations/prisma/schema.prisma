@@ -200,12 +200,31 @@ model Venue {
   /// Permission: Hosts may close the whole venue for tonight. Not whether it is closed.
   hostEmergencyClose        Boolean           @default(false) @map("host_emergency_close")
   guestTableChoice          Boolean           @default(false) @map("guest_table_choice")
+  /// Public demo sandbox (ADR-108). Session clones and the template are isolated from real venues.
+  isDemo                    Boolean           @default(false) @map("is_demo")
+  /// The seeded template that session clones copy. At most one row should carry this.
+  demoTemplate              Boolean           @default(false) @map("demo_template")
   createdAt                 DateTime          @default(now()) @map("created_at")
   updatedAt                 DateTime          @updatedAt @map("updated_at")
 
   @@unique([venueGroupId, slug])
   @@index([venueGroupId])
+  @@index([isDemo])
   @@map("venues")
+}
+
+/// One anonymous Hospitality demo visit (ADR-108). No RLS: lookup happens
+/// before a venue context exists, like venue_memberships.
+model DemoSession {
+  id        String   @id
+  venueId   String   @unique @map("venue_id")
+  userSub   String   @unique @map("user_sub")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  resetAt   DateTime @default(now()) @map("reset_at")
+
+  @@index([expiresAt])
+  @@map("demo_sessions")
 }
 
 enum MenuStatus {

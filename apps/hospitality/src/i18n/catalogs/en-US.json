@@ -6899,5 +6899,16 @@
       "table": "{{table}}: {{from}} → {{to}}",
       "unnamedTable": "Table"
     }
+  },
+  "demo": {
+    "try": "Try the demo",
+    "banner": {
+      "title": "You're in a demo. Changes stay in this visit and never touch a real venue.",
+      "reset": "Reset demo",
+      "book": "Guest booking page",
+      "signIn": "Sign up / Sign in"
+    },
+    "settingsNote": "Sign up to change this.",
+    "chat": "This demo uses a canned reply so the live assistant is not billed. Sign up to use the real assistant."
   }
 }

@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@mbe/auth/react";
 import { PaperNightHero } from "./paper-night/PaperNightHero.js";
+import { startDemoSession } from "../../lib/demo-session.js";
+import { currentHostConfig } from "../../lib/host-brand.js";
 import { PrepScene } from "./PrepScene.js";
 import { DoorsScene } from "./DoorsScene.js";
 import { RushScene } from "./RushScene.js";
@@ -73,6 +75,11 @@ export function ShowcaseLanding({ onSkyChange, preferredTheme }: ShowcaseLanding
       <PaperNightHero
         onSignIn={handleSignIn}
         onOpenVenue={() => void signIn({ returnTo: "/onboarding" })}
+        onTryDemo={() => {
+          void startDemoSession(import.meta.env.VITE_API_URL ?? "").then(() => {
+            window.location.assign(`${currentHostConfig().basename || ""}/`);
+          });
+        }}
         signingIn={signingIn}
       />
       <PrepScene />

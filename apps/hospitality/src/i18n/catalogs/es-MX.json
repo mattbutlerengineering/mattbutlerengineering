@@ -7023,5 +7023,16 @@
       "table": "{{table}}: {{from}} → {{to}}",
       "unnamedTable": "Mesa"
     }
+  },
+  "demo": {
+    "try": "Probar la demo",
+    "banner": {
+      "title": "Estás en una demo. Los cambios se quedan en esta visita y no tocan un local real.",
+      "reset": "Reiniciar demo",
+      "book": "Página de reserva",
+      "signIn": "Crear cuenta / Iniciar sesión"
+    },
+    "settingsNote": "Crea una cuenta para cambiar esto.",
+    "chat": "Esta demo usa una respuesta fija para no cobrar el asistente real. Crea una cuenta para usarlo."
   }
 }

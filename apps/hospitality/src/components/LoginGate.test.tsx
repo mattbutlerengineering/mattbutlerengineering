@@ -79,10 +79,11 @@ describe("LoginGate", () => {
     expect(screen.getByRole("button", { name: "Sign In" })).toBeInTheDocument();
   });
 
-  it("tells a guest who landed here where their booking is, without a second button", () => {
+  it("tells a guest who landed here where their booking is, and offers the demo", () => {
     render(<LoginGate />);
     expect(screen.getByText(/link in your confirmation email/i)).toBeInTheDocument();
-    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Sign In" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try the demo" })).toBeInTheDocument();
   });
 
   it("calls signIn when the Sign In button is pressed", () => {

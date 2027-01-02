@@ -21,6 +21,7 @@ const UPSERTED_VALUES = [
   "DEPLOY_AUTHOR",
   "MANAGE_TOKEN_SECRET",
   "UNSUBSCRIBE_TOKEN_SECRET",
+  "DEMO_SESSION_SECRET",
   "SENTRY_DSN_USERS_API",
   "SENTRY_DSN_RESERVATIONS_API",
   "SENTRY_DSN_AGENT_API",
@@ -40,7 +41,7 @@ describe("deploy-services.yml yq upserts read values with strenv()", () => {
   it("finds the yq upserts", () => {
     // 1 deploy-metadata loop + 2 reservations token secrets + 3 per-service DSNs
     // + 1 agent-api Langfuse keys + 1 agent-api Langfuse base URL
-    expect(calls.length).toBe(8);
+    expect(calls.length).toBe(10);
   });
 
   it("single-quotes every yq expression", () => {

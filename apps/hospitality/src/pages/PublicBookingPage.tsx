@@ -29,6 +29,7 @@ import { TryAgainPage } from "../components/error-page/TryAgainPage.js";
 import { VenueHero } from "../components/venue-site/VenueHero.js";
 import { addDays, getLocalDate } from "../components/venue-site/openNow.js";
 import { FloorPlanPeek } from "../components/floor-plan/FloorPlanPeek.js";
+import { startDemoSession } from "../lib/demo-session.js";
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? "";
 
@@ -55,7 +56,23 @@ export function PublicBookingPage() {
 
 function PublicBookingPageContent() {
   const { t } = useTranslation();
-  const { venueSlug } = useParams<{ venueSlug: string }>();
+  const { venueSlug: routeSlug } = useParams<{ venueSlug: string }>();
+  const [demoSlug, setDemoSlug] = useState<string | undefined>();
+  useEffect(() => {
+    if (routeSlug !== "demo") return;
+    let cancelled = false;
+    void startDemoSession(BASE_URL)
+      .then((session) => {
+        if (!cancelled) setDemoSlug(session.slug);
+      })
+      .catch(() => {
+        if (!cancelled) setDemoSlug("");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [routeSlug]);
+  const venueSlug = routeSlug === "demo" ? demoSlug : routeSlug;
   // The Regulars Club invite links here with `?member=<signed token>` (#9627);
   // time-based waitlist SMS offers link here with `?waitlistClaim=<token>` (#10480);
   // cancellation backfill alerts link here with `?claim=<token>` (#12877).
@@ -266,6 +283,13 @@ function PublicBookingPageContent() {
     );
   };
 
+  if (routeSlug === "demo" && !venueSlug) {
+    return (
+      <main className={styles.page}>
+        <Text>{t("publicBooking.tagline")}</Text>
+      </main>
+    );
+  }
   if (!venueSlug) return renderNotFound();
 
   // Only the first config request holds the page: a failed one goes back to loading when it

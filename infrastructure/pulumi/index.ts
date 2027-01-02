@@ -31,6 +31,7 @@ const cloudflareAccountId = config.require("cloudflareAccountId");
 
 const databaseUrl = config.requireSecret("databaseUrl");
 const manageTokenSecret = config.getSecret("manageTokenSecret");
+const demoSessionSecret = config.getSecret("demoSessionSecret");
 const unsubscribeTokenSecret = config.getSecret("unsubscribeTokenSecret");
 
 // ── Error reporting (Sentry) ───────────────────────────────────────
@@ -249,6 +250,7 @@ const apiApp = new digitalocean.App(
             extraEnv("MANAGE_BASE_URL", `https://${domain}`),
             extraEnv("PUBLIC_API_BASE_URL", `https://api.${domain}`),
             ...(manageTokenSecret ? [secretEnv("MANAGE_TOKEN_SECRET", manageTokenSecret)] : []),
+            ...(demoSessionSecret ? [secretEnv("DEMO_SESSION_SECRET", demoSessionSecret)] : []),
             ...(unsubscribeTokenSecret
               ? [secretEnv("UNSUBSCRIBE_TOKEN_SECRET", unsubscribeTokenSecret)]
               : []),
@@ -262,6 +264,7 @@ const apiApp = new digitalocean.App(
             ...(remediationWebhookSecret
               ? [secretEnv("REMEDIATION_WEBHOOK_SECRET", remediationWebhookSecret)]
               : []),
+            ...(demoSessionSecret ? [secretEnv("DEMO_SESSION_SECRET", demoSessionSecret)] : []),
           ],
         }),
       ],

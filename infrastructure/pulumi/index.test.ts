@@ -73,6 +73,7 @@ const configEntries: Record<string, string> = {
   e2eUserPassword: "test-password-123",
   e2eNonAdminUserPassword: "test-nonadmin-password-123",
   manageTokenSecret: "manage-secret-test-value",
+  demoSessionSecret: "demo-session-secret-test-value",
   unsubscribeTokenSecret: "unsubscribe-secret-test-value",
   sentryDsnUsersApi: "https://users@o1.ingest.us.sentry.io/1001",
   sentryDsnReservationsApi: "https://reservations@o1.ingest.us.sentry.io/1002",
@@ -413,6 +414,19 @@ describe("Configuration Validation", () => {
       );
       expect(otelEndpointEnv).toBeDefined();
       expect(otelEndpointEnv.value).toBe("https://otlp.example.com");
+    });
+
+    it("reservations-api has DEMO_SESSION_SECRET as SECRET when configured", () => {
+      const spec = getAppSpec();
+      const reservations = spec.services.find(
+        (s: { name: string }) => s.name === "reservations-api"
+      );
+      expect(reservations).toBeDefined();
+      const demoSecret = reservations.envs.find(
+        (e: { key: string }) => e.key === "DEMO_SESSION_SECRET"
+      );
+      expect(demoSecret).toBeDefined();
+      expect(demoSecret.type).toBe("SECRET");
     });
 
     it("reservations-api has MANAGE_TOKEN_SECRET as SECRET when configured", () => {

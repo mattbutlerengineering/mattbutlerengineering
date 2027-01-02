@@ -8,6 +8,7 @@ import type { ChatStreamFn } from "@mattbutlerengineering/rialto";
 import { chatActionDestination } from "../constants/chatActionDestination.js";
 import { tapProposals, useFloorPlanProposal } from "./useFloorPlanProposal.js";
 import { registerChatUndoToken, type ChatUndoEntry } from "./useChatUndo.js";
+import { isDemoSessionActive } from "../lib/demo-session.js";
 
 const CHAT_PATH = "/chat";
 
@@ -259,26 +260,31 @@ export function useRefreshingChatStream(): ChatStreamFn {
   const { pathname, search } = useLocation();
   const here = `${pathname}${search}`;
   const { publish } = useFloorPlanProposal();
+  const demo = isDemoSessionActive();
 
   // Rebuilt on navigation so "already there" is judged against the page the request started on.
   // The chat reads its transport through a ref, so a new function costs nothing.
-  return useMemo(
-    () =>
-      plainChatErrors(
-        tapProposals(
-          navigateAfterConfirm(
-            refreshAfterConfirm(
-              directConfirmStream(streamNDJSON, { onUndoToken: registerChatUndoToken }),
-              () => void queryClient.invalidateQueries()
-            ),
-            (to) => void navigate(to),
-            () => here
+  return useMemo(() => {
+    if (demo) {
+      const canned: ChatStreamFn = async function* () {
+        yield { type: "text", content: t("demo.chat") };
+      };
+      return canned;
+    }
+    return plainChatErrors(
+      tapProposals(
+        navigateAfterConfirm(
+          refreshAfterConfirm(
+            directConfirmStream(streamNDJSON, { onUndoToken: registerChatUndoToken }),
+            () => void queryClient.invalidateQueries()
           ),
-          publish
+          (to) => void navigate(to),
+          () => here
         ),
-        t,
-        i18n.language
+        publish
       ),
-    [queryClient, navigate, here, publish, t, i18n.language]
-  );
+      t,
+      i18n.language
+    );
+  }, [demo, queryClient, navigate, here, publish, t, i18n.language]);
 }

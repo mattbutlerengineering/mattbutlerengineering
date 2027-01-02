@@ -6,6 +6,7 @@ import { useVenue } from "../contexts/VenueContext.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { createQueryHook } from "./create-query-hook.js";
 import { createMutationHook } from "./create-mutation-hook.js";
+import { isDemoSessionActive } from "../lib/demo-session.js";
 
 export const CHAT_CONVERSATIONS_QUERY_KEY = "chatConversations" as const;
 
@@ -16,7 +17,7 @@ const useChatConversations = createQueryHook<
   key: CHAT_CONVERSATIONS_QUERY_KEY,
   fetcher: async (params, api) =>
     api.chatConversations.list(params!.venueId!, { limit: params?.limit ?? 30 }),
-  getEnabled: (params) => Boolean(params?.venueId),
+  getEnabled: (params) => Boolean(params?.venueId) && !isDemoSessionActive(),
 });
 
 const useDeleteChatConversation = createMutationHook<{ venueId: string; id: string }, void>({

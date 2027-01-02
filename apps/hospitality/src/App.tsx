@@ -21,6 +21,7 @@ import { SignOutPage } from "./pages/SignOutPage";
 import { clearChatConversations } from "./constants/chatStorageKey.js";
 import styles from "./App.module.css";
 import { lazyPage } from "./utils/lazy-page.js";
+import { isDemoSessionActive } from "./lib/demo-session.js";
 
 // The signed-out landing is a long, animated page that staff never see once
 // signed in, so it stays out of the main bundle.
@@ -28,6 +29,7 @@ const ShowcaseLanding = lazyPage(
   () => import("./components/showcase/ShowcaseLanding.js"),
   "ShowcaseLanding"
 );
+const DemoBanner = lazyPage(() => import("./components/DemoBanner.js"), "DemoBanner");
 
 type NavSky = "light" | "dark" | null;
 
@@ -135,6 +137,7 @@ function showsShowcaseLanding(
  */
 export function App() {
   const gate = useAuthGate();
+  const demoActive = isDemoSessionActive();
   const { pathname } = useLocation();
   const notFound = useIsNotFoundRoute();
   const [navSky, setNavSky] = useState<NavSky>(null);
@@ -181,7 +184,7 @@ export function App() {
 
   // The gate ORDER (which phase for which lifecycle facts + URL) is owned by
   // @mbe/auth's useAuthGate; this component only maps phase → screen.
-  if (gate.phase !== "ready") {
+  if (gate.phase !== "ready" && !demoActive) {
     if (showsShowcaseLanding(gate, pathname)) {
       return (
         <UnauthenticatedShell nav={nav} landing>
@@ -212,6 +215,11 @@ export function App() {
       </Suspense>
       {/* Setup has no side nav, so it keeps the bar. Everywhere else the side nav has it (ADR-101). */}
       {pathname.startsWith("/onboarding") && nav}
+      {demoActive && (
+        <Suspense fallback={null}>
+          <DemoBanner />
+        </Suspense>
+      )}
       <Suspense fallback={<LoadingPage />}>
         <Outlet />
       </Suspense>

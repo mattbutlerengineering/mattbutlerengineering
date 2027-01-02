@@ -15,6 +15,14 @@ export interface VenueEffectPolicy {
 export type VenueEffectPolicySource = (venueId: string) => Promise<VenueEffectPolicy>;
 
 const LIVE: VenueEffectPolicy = Object.freeze({ outbound: "live" });
+const SUPPRESSED: VenueEffectPolicy = Object.freeze({ outbound: "suppressed" });
 
 /** Production source: every venue's outbound effects are live. */
 export const allOutboundLive: VenueEffectPolicySource = async () => LIVE;
+
+/** Demo venues never send guest messages or reminder jobs (ADR-108). */
+export function demoAwareOutboundPolicy(
+  isDemoVenue: (venueId: string) => Promise<boolean>
+): VenueEffectPolicySource {
+  return async (venueId) => ((await isDemoVenue(venueId)) ? SUPPRESSED : LIVE);
+}

@@ -41,6 +41,7 @@ import { useCommandPalette } from "../hooks/use-command-palette.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { useTheme } from "../hooks/use-theme.js";
 import { useVenueReadiness } from "../hooks/useVenueReadiness.js";
+import { demoAccessToken } from "../lib/demo-session.js";
 import { useIsManager } from "../hooks/useIsManager.js";
 import { useEventRequestNewCount } from "../hooks/useEventRequests.js";
 import {
@@ -409,7 +410,7 @@ function DashboardLayoutInner() {
   }, [resolvedTheme, setTheme]);
 
   // Stable token getter — passes latest token without recreating on every render
-  const getAccessToken = useCallback(() => accessToken, [accessToken]);
+  const getAccessToken = useCallback(() => demoAccessToken() ?? accessToken, [accessToken]);
 
   const handleMobileClose = useCallback(() => {
     setIsMobileMenuOpen(false);

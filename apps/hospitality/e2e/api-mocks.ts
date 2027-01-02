@@ -866,6 +866,40 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
     });
   });
 
+  route("**/public/v1/demo/sessions", (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    return route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: {
+          token: "mbe_demo_e2e",
+          sessionId: "e2edemo",
+          venueId: venuesFixture.data[0].id,
+          slug: "demo-e2edemo",
+          expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+        },
+      }),
+    });
+  });
+  route("**/public/v1/demo/sessions/reset", (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: {
+          token: "mbe_demo_e2e",
+          sessionId: "e2edemo",
+          venueId: venuesFixture.data[0].id,
+          slug: "demo-e2edemo",
+          expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+        },
+      }),
+    });
+  });
+  route("**/public/v1/demo/events", (route) => route.fulfill({ status: 204, body: "" }));
+
   // Venues
   // Stateful create sequence (#4762): POST /api/v1/venues carries neither a
   // query string nor an id segment, so it is matched by neither the list

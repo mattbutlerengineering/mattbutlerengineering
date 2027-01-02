@@ -8,6 +8,11 @@ import { SEED_VENUES } from "../data/seed-venues.js";
 export const DEMO_VENUE_SLUG = "demo-bistro";
 /** Fixed id so the row can be written inside its own RLS context (`venues` is keyed on its own id). */
 export const DEMO_VENUE_ID = "demo-venue-bistro";
+
+/** Template id or a per-session clone (`demo-session-…`). */
+export function isDemoVenueId(venueId: string): boolean {
+  return venueId === DEMO_VENUE_ID || venueId.startsWith("demo-session-");
+}
 const DEMO_GROUP_SLUG = "demo-dining";
 
 const TEMPLATE = SEED_VENUES[0];
@@ -160,6 +165,8 @@ export async function ensureDemoVenue(prisma: PrismaClient): Promise<{ venueId: 
         currencyCode: "USD",
         operatingHours: plan.projection as unknown as Prisma.InputJsonValue,
         settings: DEMO_SETTINGS,
+        isDemo: true,
+        demoTemplate: true,
       },
     });
     // A venue seeded before #9998 has no phone; add only that key, so an operator's phone or other edits stay.
@@ -168,6 +175,12 @@ export async function ensureDemoVenue(prisma: PrismaClient): Promise<{ venueId: 
       await tx.venue.update({
         where: { id: DEMO_VENUE_ID },
         data: { settings: { ...current, phone: DEMO_PHONE } },
+      });
+    }
+    if (!venue.isDemo || !venue.demoTemplate) {
+      await tx.venue.update({
+        where: { id: DEMO_VENUE_ID },
+        data: { isDemo: true, demoTemplate: true },
       });
     }
     const rows = await tx.weeklySchedule.count({

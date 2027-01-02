@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "@mbe/auth/react";
 import { Button, DepartureBoard, Handshake, Stack, Text } from "@mattbutlerengineering/rialto";
 import { currentHostConfig } from "../lib/host-brand.js";
+import { startDemoSession } from "../lib/demo-session.js";
 import styles from "./LoginGate.module.css";
 
 /** Query param + value the marketing homepage's Hospitality project link appends (`?ref=marketing`). */
@@ -114,6 +115,17 @@ export function LoginGate({ signedOut = false }: LoginGateProps = {}) {
             loadingText={t("auth.login.busy")}
           >
             {t("auth.login.signIn")}
+          </Button>
+          <Button
+            variant="secondary"
+            size="lg"
+            onClick={() => {
+              void startDemoSession(import.meta.env.VITE_API_URL ?? "").then(() => {
+                window.location.assign(`${currentHostConfig().basename || ""}/`);
+              });
+            }}
+          >
+            {t("demo.try")}
           </Button>
 
           <Text variant="caption" color="tertiary">

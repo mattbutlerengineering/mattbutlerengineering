@@ -198,6 +198,7 @@ const PRODUCTION_BOOT_ENV: Readonly<Record<string, string>> = {
   AUTH_AUDIENCE: "route-contract",
   MANAGE_TOKEN_SECRET: "route-contract-reference-boot",
   UNSUBSCRIBE_TOKEN_SECRET: "route-contract-reference-boot",
+  DEMO_SESSION_SECRET: "route-contract-reference-boot",
 };
 
 /**

@@ -321,6 +321,8 @@ export const VenueSchema = z.object({
   freeCancellationHours: z.number().int().nullable().optional(),
   lateCancellationFeePercent: z.number().int().nullable().optional(),
   noShowFeePercent: z.number().int().nullable().optional(),
+  /** True for the public demo template and per-session clones. */
+  isDemo: z.boolean().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

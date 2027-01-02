@@ -13,6 +13,7 @@ import { createHoldDepositVoider } from "../services/hold-deposit.js";
 import { PAYMENT_HOLD_MINUTES } from "../services/hold-expiry.js";
 import type { Deposit } from "../generated/prisma/index.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
+import { isDemoVenueId } from "../services/demo-venue.js";
 import { checkoutDetails, readCheckoutGuest, sendInvalidGuestLink } from "./checkout-guest.js";
 
 interface CreatePublicPaymentIntentBody {
@@ -328,6 +329,15 @@ async function openIntent(
           "Failed to create payment intent with the payment provider."
         )
       );
+
+  if (isDemoVenueId(input.venueId)) {
+    return {
+      intentType: input.useSetupIntent ? "setup" : "payment",
+      intentId: `demo_sim_${input.keyBase}`,
+      clientSecret: `demo_sim_secret_${input.keyBase}`,
+      stripeCustomerId: undefined,
+    };
+  }
 
   let stripeCustomerId: string | undefined = input.existingCustomerId ?? undefined;
   let existingGuestId: string | undefined;

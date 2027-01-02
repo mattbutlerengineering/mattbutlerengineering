@@ -7023,5 +7023,16 @@
       "table": "{{table}} : {{from}} → {{to}}",
       "unnamedTable": "Table"
     }
+  },
+  "demo": {
+    "try": "Essayer la démo",
+    "banner": {
+      "title": "Vous êtes dans une démo. Les changements restent dans cette visite et ne touchent aucun vrai établissement.",
+      "reset": "Réinitialiser la démo",
+      "book": "Page de réservation",
+      "signIn": "Créer un compte / Se connecter"
+    },
+    "settingsNote": "Créez un compte pour modifier ceci.",
+    "chat": "Cette démo utilise une réponse fixe pour ne pas facturer l'assistant réel. Créez un compte pour l'utiliser."
   }
 }
