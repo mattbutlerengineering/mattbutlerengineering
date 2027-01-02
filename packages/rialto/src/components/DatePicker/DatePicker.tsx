@@ -169,6 +169,8 @@ export interface DatePickerProps {
   /** When true and not required, shows "(optional)" after the label. */
   showOptional?: boolean;
   className?: string;
+  /** Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-107). */
+  size?: "sm" | "md" | "lg";
 }
 
 export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(function DatePicker(
@@ -193,6 +195,7 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(function D
     className,
     hint,
     error,
+    size,
   },
   ref
 ) {
@@ -285,6 +288,7 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(function D
     <Input
       ref={triggerRef}
       id={id}
+      size={size}
       label={label}
       value={typed.text}
       placeholder={placeholder}

@@ -9,20 +9,26 @@
  */
 .iconButton {
   padding: 0;
-  inline-size: 36px;
-  block-size: 36px;
+  inline-size: var(--rialto-control-md-height);
+  block-size: var(--rialto-control-md-height);
+  min-inline-size: var(--rialto-control-md-height);
+  min-block-size: var(--rialto-control-md-height);
   flex-shrink: 0;
 }
 
 /* ── Sizes (md is the .iconButton default above) ─────────────── */
 .sm {
-  inline-size: 28px;
-  block-size: 28px;
+  inline-size: var(--rialto-control-sm-height);
+  block-size: var(--rialto-control-sm-height);
+  min-inline-size: var(--rialto-control-sm-height);
+  min-block-size: var(--rialto-control-sm-height);
 }
 
 .lg {
-  inline-size: 44px;
-  block-size: 44px;
+  inline-size: var(--rialto-control-lg-height);
+  block-size: var(--rialto-control-lg-height);
+  min-inline-size: var(--rialto-control-lg-height);
+  min-block-size: var(--rialto-control-lg-height);
 }
 
 /* Press-depth and focus-ring transitions are inherited from Button, whose

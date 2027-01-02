@@ -1,8 +1,13 @@
 .form {
   display: grid;
   grid-template-columns: 1fr 1fr auto;
-  align-items: end;
+  align-items: start;
   gap: var(--rialto-space-sm);
+}
+
+/* The invite button sits beside labelled fields, so drop it to the control row. */
+.form > button {
+  margin-block-start: var(--rialto-space-lg);
 }
 
 .windowForm {

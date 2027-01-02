@@ -41,7 +41,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
   const classes = cn(styles.iconButton, variantClass(styles, size, "md"), className);
 
   const button = (
-    <Button ref={ref} variant={variant} type={type} className={classes} {...props}>
+    <Button ref={ref} variant={variant} size={size} type={type} className={classes} {...props}>
       <span className={styles.icon} aria-hidden="true">
         {icon}
       </span>

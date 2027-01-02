@@ -2,6 +2,7 @@
 id: ADR-054
 title: Controls in a Row Use One Size Token and Meet a Touch Floor
 status: active
+amended_by: ADR-107
 date: 2026-12-12
 ---
 
@@ -21,7 +22,7 @@ The Owner reported uneven element sizes in rows and weak responsive behavior. A 
 
 ## Decision
 
-1. **Mouse density is unchanged.** Rialto `Button` and `Input` set no desktop `min-block-size`. A first attempt read the 40px size tokens as a desktop floor; it grew every default Button from 34px and every Input from 39px, which pushed the availability pages past their height budgets (Hospitality E2E, #11937). The size tokens stay the target for new controls that sit in a row with them, but a literal control height in app CSS is a review finding.
+1. **Mouse density is unchanged.** Rialto `Button` and `Input` set no desktop `min-block-size`. A first attempt read the 40px size tokens as a desktop floor; it grew every default Button from 34px and every Input from 39px, which pushed the availability pages past their height budgets (Hospitality E2E, #11937). The size tokens stay the target for new controls that sit in a row with them, but a literal control height in app CSS is a review finding. **Amended by [ADR-107](ADR-107-form-controls-and-buttons-share-control-height-tokens.md):** desktop controls now take `block-size` from `--rialto-control-{sm,md,lg}-height`.
 2. **Touch floor.** Under `@media (pointer: coarse)`, `Button` and `Input` of every size are at least 44px tall (WCAG 2.5.8). Mouse density is unchanged.
 3. **One row, one size.** Controls on one visual row use the same size token. A row mixing sizes needs a comment saying why.
 4. **Text floor.** Rendered UI text is at least 12px, except keycap hints (`Kbd`). `--rialto-text-xs` is the floor; do not set a smaller size.

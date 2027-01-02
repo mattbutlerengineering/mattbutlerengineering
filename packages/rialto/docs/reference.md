@@ -24,6 +24,12 @@ This component library embodies a design language of material honesty, precision
 - Semantic: `--rialto-error`, `--rialto-warning`, `--rialto-success` + their `*-muted` variants
 - Warning is warm amber (#b8862a light / #d4a030 dark) — distinct from gold accent
 
+### Control heights
+
+- `--rialto-control-sm-height` 32px, `--rialto-control-md-height` 40px, `--rialto-control-lg-height` 48px ([ADR-107](../../../docs/adr/ADR-107-form-controls-and-buttons-share-control-height-tokens.md))
+- Touch floor: `--rialto-control-touch-min` 44px
+- `--rialto-button-{md,lg}-height` and `--rialto-input-sm-height` alias the same scale
+
 ### Spacing
 
 - Component internal padding: typically `--rialto-space-sm` to `--rialto-space-md`

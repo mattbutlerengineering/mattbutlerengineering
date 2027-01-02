@@ -2080,6 +2080,8 @@ jobs:
           fi
       - name: Run Storybook browser tests
         run: node scripts/storybook-test-gate.mjs
+      - name: Control height matrix (ADR-107)
+        run: pnpm --dir packages/rialto test:control-heights
 
   ci-gate:
     name: CI Gate

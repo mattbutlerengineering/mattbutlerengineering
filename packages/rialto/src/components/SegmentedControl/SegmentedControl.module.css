@@ -12,6 +12,9 @@
 
   position: relative;
   display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-block-size: var(--rialto-control-md-height);
   padding: var(--rialto-space-2xs);
   border-radius: var(--rialto-radius-round);
   gap: calc(var(--rialto-space-2xs) / 2);
@@ -110,6 +113,10 @@
 }
 
 /* ── Size: sm ───────────────────────────────── */
+
+.sm .track {
+  min-block-size: var(--rialto-control-sm-height);
+}
 
 .sm .segment {
   padding: var(--rialto-space-2xs) var(--rialto-space-sm);

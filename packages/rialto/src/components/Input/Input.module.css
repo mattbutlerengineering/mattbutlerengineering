@@ -16,12 +16,19 @@
   composes: focusRing from "../../styles/surfaces.module.css";
 
   width: 100%;
-  padding: var(--rialto-space-xs) var(--rialto-space-sm);
+  box-sizing: border-box;
+  --rialto-control-height: var(--rialto-control-md-height);
+  block-size: var(--rialto-control-height);
+  min-block-size: var(--rialto-control-height);
+  padding-block: 0;
+  padding-inline: var(--rialto-space-sm);
   border-radius: var(--rialto-radius-default);
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-base);
   font-weight: var(--rialto-weight-regular);
+  line-height: var(--rialto-leading-tight);
   color: var(--rialto-text-primary);
+  appearance: none;
   transition:
     border-color var(--rialto-duration-standard) var(--rialto-ease-precision),
     box-shadow var(--rialto-duration-standard) var(--rialto-ease-precision);
@@ -153,9 +160,51 @@
   }
 }
 
-/* Touch devices: 44px target floor, level with Button (ADR-054). */
+.sm {
+  --rialto-control-height: var(--rialto-control-sm-height);
+  font-size: var(--rialto-text-sm);
+}
+
+.lg {
+  --rialto-control-height: var(--rialto-control-lg-height);
+  font-size: var(--rialto-text-md);
+}
+
+/* Native date/time/search widgets ignore padding and grow past the token. */
+.input[type="date"],
+.input[type="time"],
+.input[type="datetime-local"],
+.input[type="month"],
+.input[type="week"],
+.input[type="search"] {
+  appearance: none;
+  min-block-size: var(--rialto-control-height);
+  block-size: var(--rialto-control-height);
+}
+
+.input::-webkit-datetime-edit,
+.input::-webkit-datetime-edit-fields-wrapper,
+.input::-webkit-date-and-time-value {
+  padding: 0;
+  line-height: var(--rialto-leading-tight);
+}
+
+.input::-webkit-calendar-picker-indicator,
+.input::-webkit-clear-button {
+  margin: 0;
+  padding: 0;
+}
+
+.input::-webkit-search-decoration,
+.input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+/* Touch devices: 44px target floor, level with Button (ADR-054, ADR-107). */
 @media (pointer: coarse) {
-  .input {
-    min-block-size: 44px;
+  .input,
+  .sm,
+  .lg {
+    min-block-size: var(--rialto-control-touch-min);
   }
 }

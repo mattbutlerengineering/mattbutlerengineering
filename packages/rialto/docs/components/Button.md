@@ -25,7 +25,7 @@ Default, hover, focus, pressed (tap scale, skipped under reduced motion), disabl
 
 ## Consistency
 
-Sizes `sm`, `md`, `lg`; variants `primary`, `secondary`, `ghost`. There is no destructive variant: a destructive action opens a [ConfirmDialog](ConfirmDialog.md) with `variant="destructive"` and the Button that opens it stays `secondary`. Do not wrap a Button in another clickable element.
+Sizes `sm`, `md`, `lg` match field heights 32 / 40 / 48 (ADR-107); variants `primary`, `secondary`, `ghost`. There is no destructive variant: a destructive action opens a [ConfirmDialog](ConfirmDialog.md) with `variant="destructive"` and the Button that opens it stays `secondary`. Do not wrap a Button in another clickable element.
 
 ## Do and don't
 

@@ -25,16 +25,22 @@
   /* Secondary Button */
   --rialto-button-secondary-bg: var(--rialto-surface-elevated);
 
-  /* Button Sizes */
-  --rialto-button-md-height: 40px;
-  --rialto-button-lg-height: 48px;
+  /* Shared control heights (ADR-107). Same size, same rendered box. */
+  --rialto-control-sm-height: 32px;
+  --rialto-control-md-height: 40px;
+  --rialto-control-lg-height: 48px;
+  --rialto-control-touch-min: 44px;
+
+  /* Button Sizes — aliases of the shared scale */
+  --rialto-button-md-height: var(--rialto-control-md-height);
+  --rialto-button-lg-height: var(--rialto-control-lg-height);
 
   /* Input Field */
   --rialto-input-bg: var(--rialto-surface-recessed);
   --rialto-input-text: var(--rialto-text-primary);
 
-  /* Input Sizes */
-  --rialto-input-sm-height: 32px;
+  /* Input Sizes — aliases of the shared scale */
+  --rialto-input-sm-height: var(--rialto-control-sm-height);
 
   /* Elevated (default) */
   --rialto-card-elevated-bg: var(--rialto-surface-elevated);

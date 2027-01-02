@@ -39,42 +39,43 @@ Input (div.wrapper)
 
 ## Design Tokens Used
 
-| Token                     | Purpose                                           |
-| ------------------------- | ------------------------------------------------- |
-| `--rialto-space-2xs`      | Wrapper gap                                       |
-| `--rialto-space-xs`       | Input vertical padding                            |
-| `--rialto-space-sm`       | Input horizontal padding                          |
-| `--rialto-radius-default` | Input border radius                               |
-| `--rialto-font-sans`      | Input font family                                 |
-| `--rialto-text-base`      | Input font size                                   |
-| `--rialto-text-sm`        | Label font size                                   |
-| `--rialto-text-xs`        | Hint font size                                    |
-| `--rialto-weight-medium`  | Label font weight                                 |
-| `--rialto-weight-regular` | Input font weight                                 |
-| `--rialto-tracking-wide`  | Label letter-spacing                              |
-| `--rialto-text-primary`   | Input text color                                  |
-| `--rialto-text-secondary` | Label text color                                  |
-| `--rialto-text-tertiary`  | Placeholder and hint color                        |
-| `--rialto-border-strong`  | Hover border color                                |
-| `--rialto-accent`         | Focus border color                                |
-| `--rialto-error`          | Error border, error hint color, required asterisk |
-| `--rialto-ease-precision` | Transition easing                                 |
+| Token                        | Purpose                                           |
+| ---------------------------- | ------------------------------------------------- |
+| `--rialto-space-2xs`         | Wrapper gap                                       |
+| `--rialto-control-md-height` | Default control height (40px, ADR-107)            |
+| `--rialto-space-sm`          | Input horizontal padding                          |
+| `--rialto-radius-default`    | Input border radius                               |
+| `--rialto-font-sans`         | Input font family                                 |
+| `--rialto-text-base`         | Input font size                                   |
+| `--rialto-text-sm`           | Label font size                                   |
+| `--rialto-text-xs`           | Hint font size                                    |
+| `--rialto-weight-medium`     | Label font weight                                 |
+| `--rialto-weight-regular`    | Input font weight                                 |
+| `--rialto-tracking-wide`     | Label letter-spacing                              |
+| `--rialto-text-primary`      | Input text color                                  |
+| `--rialto-text-secondary`    | Label text color                                  |
+| `--rialto-text-tertiary`     | Placeholder and hint color                        |
+| `--rialto-border-strong`     | Hover border color                                |
+| `--rialto-accent`            | Focus border color                                |
+| `--rialto-error`             | Error border, error hint color, required asterisk |
+| `--rialto-ease-precision`    | Transition easing                                 |
 
 ## Props
 
 > See `registry.json` for authoritative prop types.
 
-| Prop             | Type        | Default     | Required | Description                                                     |
-| ---------------- | ----------- | ----------- | -------- | --------------------------------------------------------------- |
-| `label`          | `string`    | `undefined` | No       | Field label rendered as `<label>`                               |
-| `hint`           | `string`    | `undefined` | No       | Helper text below the input; red when `error` is true           |
-| `error`          | `boolean`   | `undefined` | No       | Applies error styling and sets `aria-invalid`                   |
-| `disabled`       | `boolean`   | `undefined` | No       | Disables the field and makes it readOnly                        |
-| `disabledReason` | `string`    | `undefined` | No       | Tooltip text explaining why disabled; requires `disabled`       |
-| `startIcon`      | `ReactNode` | `undefined` | No       | Icon at inline-start of the input (e.g. `<Search size={16} />`) |
-| `endIcon`        | `ReactNode` | `undefined` | No       | Icon at inline-end of the input                                 |
-| `showOptional`   | `boolean`   | `undefined` | No       | Shows "(optional)" after label when field is not required       |
-| `required`       | `boolean`   | `undefined` | No       | Shows `*` after label and sets native required attribute        |
+| Prop             | Type                   | Default     | Required | Description                                                     |
+| ---------------- | ---------------------- | ----------- | -------- | --------------------------------------------------------------- |
+| `label`          | `string`               | `undefined` | No       | Field label rendered as `<label>`                               |
+| `hint`           | `string`               | `undefined` | No       | Helper text below the input; red when `error` is true           |
+| `error`          | `boolean`              | `undefined` | No       | Applies error styling and sets `aria-invalid`                   |
+| `disabled`       | `boolean`              | `undefined` | No       | Disables the field and makes it readOnly                        |
+| `disabledReason` | `string`               | `undefined` | No       | Tooltip text explaining why disabled; requires `disabled`       |
+| `startIcon`      | `ReactNode`            | `undefined` | No       | Icon at inline-start of the input (e.g. `<Search size={16} />`) |
+| `endIcon`        | `ReactNode`            | `undefined` | No       | Icon at inline-end of the input                                 |
+| `showOptional`   | `boolean`              | `undefined` | No       | Shows "(optional)" after label when field is not required       |
+| `size`           | `"sm" \| "md" \| "lg"` | `"md"`      | No       | Control height: 32 / 40 / 48px (ADR-107)                        |
+| `required`       | `boolean`              | `undefined` | No       | Shows `*` after label and sets native required attribute        |
 
 All other standard `InputHTMLAttributes` are forwarded (e.g. `placeholder`, `type`, `value`, `onChange`, `autoComplete`).
 

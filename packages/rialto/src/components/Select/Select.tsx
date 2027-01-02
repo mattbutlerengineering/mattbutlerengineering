@@ -91,6 +91,8 @@ export interface SelectProps {
   "aria-label"?: string;
   /** References the id of an external element that labels the trigger. */
   "aria-labelledby"?: string;
+  /** Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-107). */
+  size?: "sm" | "md" | "lg";
 }
 
 /** Gap between trigger and list, px. */
@@ -120,6 +122,7 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
       className,
       "aria-label": ariaLabel,
       "aria-labelledby": ariaLabelledBy,
+      size = "md",
     },
     ref
   ) => {
@@ -309,7 +312,7 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
             id={triggerId}
             onKeyDown={disabled ? undefined : handleKeyDown}
             data-rialto-group-control="select"
-            className={styles.trigger}
+            className={cn(styles.trigger, size !== "md" && styles[size])}
             type="button"
             role="combobox"
             aria-label={ariaLabel}

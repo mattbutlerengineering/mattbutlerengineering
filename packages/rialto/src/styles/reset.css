@@ -83,3 +83,11 @@ p a {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--rialto-surface-deep);
 }
+
+/* Native selects keep the shared md control height (ADR-107). */
+select {
+  appearance: none;
+  box-sizing: border-box;
+  block-size: var(--rialto-control-md-height);
+  min-block-size: var(--rialto-control-md-height);
+}
