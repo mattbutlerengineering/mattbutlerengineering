@@ -53,7 +53,7 @@ export const AnimatedNumber = forwardRef<HTMLSpanElement, AnimatedNumberProps>(
             const rightAlignedKey = chars.length - index;
             return (
               <span key={`d-${rightAlignedKey}`} className={styles.slot}>
-                <AnimatePresence mode="popLayout" initial={false}>
+                <AnimatePresence initial={false}>
                   <motion.span
                     key={char}
                     className={styles.glyph}
