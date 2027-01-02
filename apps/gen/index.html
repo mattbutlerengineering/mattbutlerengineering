@@ -66,8 +66,14 @@
     <title>Gen | Matt Butler Engineering</title>
   </head>
   <body>
+    <script>
+      // Zod 4 probes new Function("") unless jitless is set before any module
+      // loads. The edge CSP has no 'unsafe-eval', so the probe is a violation
+      // even when the throw is caught (#15758, same prelude as hospitality).
+      globalThis.__zod_globalConfig = { jitless: true };
+    </script>
     <noscript>
-      <div style="padding: 2rem; text-align: center; font-family: system-ui, sans-serif">
+      <div class="noscript-fallback">
         <h1>JavaScript Required</h1>
         <p>
           This application requires JavaScript to run. Please enable JavaScript in your browser

@@ -102,21 +102,25 @@ const STYLES = `
  * @param {number} statusCode
  * @param {string} requestId Shown so a visitor can quote it.
  * @param {string | null} [acceptLanguage] The request's Accept-Language header.
+ * @param {string} [nonce] Per-request CSP nonce for the inline style element.
+ *   The branded error page is not rewritten by HTMLRewriter, so the nonce is
+ *   written here (#15758).
  * @returns {string} A complete HTML document.
  */
-function renderErrorPage(statusCode, requestId, acceptLanguage) {
+function renderErrorPage(statusCode, requestId, acceptLanguage, nonce = "") {
   const locale = localeFor(acceptLanguage);
   const copy = COPY[locale];
   const kind = statusCode === 504 ? copy.slow : copy.broken;
   const title = escapeHtml(kind.title);
   const message = escapeHtml(kind.message);
+  const nonceAttr = nonce ? ` nonce="${escapeHtml(nonce)}"` : "";
   return `<!DOCTYPE html>
 <html lang="${locale}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${title} - Matt Butler Engineering</title>
-  <style>${STYLES}</style>
+  <style${nonceAttr}>${STYLES}</style>
 </head>
 <body>
   <main>

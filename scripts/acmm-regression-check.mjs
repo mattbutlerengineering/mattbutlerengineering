@@ -215,8 +215,8 @@ ${criteriaList}
 
 ### Next steps
 
-Restore the failing criteria above to recover the previous maturity level, or
-update \`.claude/acmm/state.json\` if the drop is intentional. This issue was
+Restore the failing criteria above to recover the previous maturity level. If
+the drop is intentional, close this issue. This issue was
 opened automatically by \`.github/workflows/acmm-regression.yml\`.`;
 
   return { title, body, labels: ["acmm", "ready"] };

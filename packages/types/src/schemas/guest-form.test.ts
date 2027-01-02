@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { AddGuestFormSchema, hasGuestContact } from "./guest-form.js";
+import {
+  AddGuestFormSchema,
+  hasGuestContact,
+  GUEST_CONTACT_REQUIRED_MESSAGE,
+} from "./guest-form.js";
 import { FindOrCreateGuestBodySchema } from "./reservation-requests.js";
 
 describe("AddGuestFormSchema", () => {
@@ -40,6 +44,18 @@ describe("AddGuestFormSchema", () => {
     expect(
       AddGuestFormSchema.safeParse({ name: "Ana", email: "", phone: "-------1", notes: "" }).success
     ).toBe(false);
+  });
+});
+
+describe("AddGuestFormSchema contact-required issue", () => {
+  it("has no field path, so useFormState routes it to the dialog's banner, not just the email hint", () => {
+    const result = AddGuestFormSchema.safeParse({ name: "Ana", email: "", phone: "", notes: "" });
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    const contactIssue = result.error.issues.find(
+      (issue) => issue.message === GUEST_CONTACT_REQUIRED_MESSAGE
+    );
+    expect(contactIssue?.path).toEqual([]);
   });
 });
 

@@ -300,6 +300,11 @@ export const REPO_AUDIT_CHECKS = [
     args: ["scripts/check-security-headers.mjs"],
   },
   {
+    name: "check-inline-style-csp",
+    command: "node",
+    args: ["scripts/check-inline-style-csp.mjs"],
+  },
+  {
     name: "check-workflow-permissions",
     command: "node",
     args: ["scripts/check-workflow-permissions.mjs"],

@@ -51,6 +51,12 @@ on:
       - "!packages/rialto/src/**/*.test.ts"
       - "!packages/rialto/src/**/*.test.tsx"
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Apps to deploy"
+        type: choice
+        options: [all, marketing]
+        default: all
 
 concurrency:
   group: deploy-static-${{ github.ref }}
@@ -176,13 +182,16 @@ jobs:
       - name: Set outputs
         id: result
         env:
+          ONLY: ${{ inputs.only }}
           FILTER_MARKETING: ${{ steps.filter.outputs.marketing }}
           FILTER_HOSPITALITY: ${{ steps.filter.outputs.hospitality }}
           FILTER_RIALTO_WEB: ${{ steps.filter.outputs.rialto-web }}
           FILTER_NAV: ${{ steps.filter.outputs.nav }}
           FILTER_SHELL: ${{ steps.filter.outputs.shell }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "$ONLY" = "marketing" ]; then
+            echo "marketing=true" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             {
               echo "marketing=true"
               echo "hospitality=true"
@@ -289,6 +298,12 @@ jobs:
       # The repo stats collected above are hashed, so fresh stats rebuild (#13843).
       # `VITE_*` stays on the build step; `SENTRY_*` moves to the post-build
       # upload step so dist/ is byte-identical regardless of auth tokens.
+      # The daily ACMM snapshots live on metrics-data, not main (#15791).
+      - name: Restore ACMM data
+        run: |
+          node scripts/metrics-data.mjs pull
+          node scripts/acmm-data.mjs restore
+
       - name: Build marketing
         run: pnpm build --filter @mbe/marketing
         env:

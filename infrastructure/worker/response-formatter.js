@@ -75,7 +75,9 @@ function generateNonce() {
 }
 
 /**
- * HTMLRewriter element handler that adds a nonce attribute to <script> tags.
+ * HTMLRewriter element handler that adds a nonce attribute to <script> and
+ * <style> tags. Style attributes cannot carry a nonce; those are refactored
+ * to classes or CSSOM (#15758).
  */
 class NonceInjector {
   constructor(nonce) {
@@ -118,13 +120,16 @@ function addHeaders(response, pathname, nonce, kvPolicy, extraConnectSrc) {
     // a 304 would pair a fresh CSP header with the cached body's old nonce.
     headers.delete("ETag");
     headers.delete("Last-Modified");
-    return new HTMLRewriter().on("script", new NonceInjector(nonce)).transform(
-      new Response(response.body, {
-        status: response.status,
-        statusText: response.statusText,
-        headers,
-      })
-    );
+    return new HTMLRewriter()
+      .on("script", new NonceInjector(nonce))
+      .on("style", new NonceInjector(nonce))
+      .transform(
+        new Response(response.body, {
+          status: response.status,
+          statusText: response.statusText,
+          headers,
+        })
+      );
   }
 
   return new Response(response.body, {
@@ -138,7 +143,7 @@ function addHeaders(response, pathname, nonce, kvPolicy, extraConnectSrc) {
  * Return a branded error page for service failures.
  */
 function brandedErrorPage(statusCode, message, requestId, nonce = "", kvPolicy, acceptLanguage) {
-  const html = renderErrorPage(statusCode, requestId, acceptLanguage);
+  const html = renderErrorPage(statusCode, requestId, acceptLanguage, nonce);
 
   const securityHeaders = nonce ? buildSecurityHeaders(nonce, kvPolicy) : {};
   return new Response(html, {
