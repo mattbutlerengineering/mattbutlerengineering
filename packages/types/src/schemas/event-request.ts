@@ -85,13 +85,16 @@ export const EVENT_REQUEST_BUDGET_BANDS = [
   "over_5k",
 ] as const;
 
+export const EVENT_REQUEST_GUEST_NAME_MAX_LENGTH = 200;
+export const EVENT_REQUEST_OCCASION_MAX_LENGTH = 100;
+
 /**
  * Body of the public "request an event" form, for a party larger than the venue
  * maximum (The Big Table, #11562). The venue comes from the URL slug, never the body.
  */
 export const EventRequestBodySchema = z
   .object({
-    guestName: z.string().max(200).regex(/\S/),
+    guestName: z.string().max(EVENT_REQUEST_GUEST_NAME_MAX_LENGTH).regex(/\S/),
     guestEmail: z.email().max(320),
     guestPhone: z
       .string()
@@ -104,7 +107,7 @@ export const EventRequestBodySchema = z
     requestedDate: z.iso.date(),
     startTime: EventTimeSchema.optional(),
     endTime: EventTimeSchema.optional(),
-    occasion: z.string().max(100).optional(),
+    occasion: z.string().max(EVENT_REQUEST_OCCASION_MAX_LENGTH).optional(),
     budgetBand: z.enum(EVENT_REQUEST_BUDGET_BANDS).optional(),
     notes: z.string().max(2000).optional(),
     /** The booking widget's locale tag; stored as the language of the guest's later notices. Unsupported tags read as en-US. */

@@ -3,6 +3,7 @@ import type * as RialtoModule from "@mattbutlerengineering/rialto";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
+import { EventRequestBodySchema } from "@mbe/types/schemas";
 import { EventRequestForm } from "./EventRequestForm.js";
 import enUS from "../../i18n/catalogs/en-US.json";
 import { localeRuntime } from "../../i18n/runtime.js";
@@ -145,6 +146,19 @@ describe("EventRequestForm", () => {
       expect(requestEvent).not.toHaveBeenCalled();
     }
   );
+
+  // Over these the server refuses the request, and the guest is not told why.
+  it.each([
+    ["guestName", enUS.bookingWidget.eventRequest.name],
+    ["occasion", enUS.bookingWidget.eventRequest.occasion],
+  ] as const)("stops %s at the longest value the server accepts", (field, label) => {
+    renderForm();
+    const cap = screen.getByLabelText(label).getAttribute("maxlength");
+    const schema = EventRequestBodySchema.shape[field];
+
+    expect(schema.safeParse("a".repeat(Number(cap))).success).toBe(true);
+    expect(schema.safeParse("a".repeat(Number(cap) + 1)).success).toBe(false);
+  });
 
   it("shows server phone and notes errors inline on a 422", async () => {
     requestEvent.mockRejectedValue(

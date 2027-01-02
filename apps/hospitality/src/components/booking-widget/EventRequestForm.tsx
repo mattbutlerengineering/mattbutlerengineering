@@ -9,7 +9,13 @@ import {
   Text,
   TextArea,
 } from "@mattbutlerengineering/rialto";
-import { EVENT_REQUEST_BUDGET_BANDS, eventEndMinute, isValidGuestPhone } from "@mbe/types/schemas";
+import {
+  EVENT_REQUEST_BUDGET_BANDS,
+  EVENT_REQUEST_GUEST_NAME_MAX_LENGTH,
+  EVENT_REQUEST_OCCASION_MAX_LENGTH,
+  eventEndMinute,
+  isValidGuestPhone,
+} from "@mbe/types/schemas";
 import type { EventRequestBody } from "@mbe/types/schemas";
 import { describeGuestApiError } from "../../lib/describe-api-error.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
@@ -282,6 +288,7 @@ export function EventRequestForm({
               value={name}
               onChange={(e) => setName(e.target.value)}
               autoComplete="name"
+              maxLength={EVENT_REQUEST_GUEST_NAME_MAX_LENGTH}
             />
             <Input
               ref={emailRef}
@@ -353,6 +360,7 @@ export function EventRequestForm({
               placeholder={t("bookingWidget.eventRequest.occasionPlaceholder")}
               value={occasion}
               onChange={(e) => setOccasion(e.target.value)}
+              maxLength={EVENT_REQUEST_OCCASION_MAX_LENGTH}
             />
             <Select
               label={t("bookingWidget.eventRequest.budget")}
