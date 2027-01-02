@@ -330,7 +330,7 @@ describe("AvailabilityHubPage", () => {
     expect(within(row(2)).getByRole("link", { name: "Edit Seasonal hours" })).toBeVisible();
     expect(within(row(2)).getByRole("table", { name: "Seasonal hours by date" })).toBeVisible();
     expect(within(row(2)).getByRole("columnheader", { name: "Dates" })).toBeVisible();
-    expect(within(row(2)).getByRole("columnheader", { name: "Schedule" })).toBeVisible();
+    expect(within(row(2)).getByRole("columnheader", { name: "Seasonal hours" })).toBeVisible();
     expect(within(row(2)).getByText("from Jun 1")).toBeVisible();
     expect(within(row(2)).getByText("Summer hours")).toBeVisible();
   });
