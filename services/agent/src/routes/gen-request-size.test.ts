@@ -45,28 +45,30 @@ async function stepOneSize(page: ChatPage | undefined, focus?: ChatFocus): Promi
 // optional cancel reason, month+day in plain words, language matching, no invented slots,
 // ask_choice before lookup/offer_form on missing/ambiguous details, and untrusted quoted
 // guest names). Ceilings bumped to measured + ~200 chars (rounded to 50).
+// 2027-01-02: +700 on every page for EmptyState's `illustration` enum (ADR-109), which the
+// catalog prompt carries once per chat (measured +693 on each page).
 const CEILINGS: Record<ChatPage | "none", number> = {
-  none: 35_150,
-  host: 38_250,
-  timeline: 36_800,
-  dashboard: 48_200,
-  reservations: 36_750,
-  guests: 39_150,
-  waitlist: 38_200,
-  briefing: 35_250,
-  night: 41_300,
-  "floor-plans": 37_350,
-  availability: 52_250,
-  menus: 40_050,
-  "booking-widget": 35_250,
-  settings: 38_250,
+  none: 35_850,
+  host: 38_950,
+  timeline: 37_500,
+  dashboard: 48_900,
+  reservations: 37_450,
+  guests: 39_850,
+  waitlist: 38_950,
+  briefing: 35_950,
+  night: 42_000,
+  "floor-plans": 38_050,
+  availability: 53_000,
+  menus: 40_750,
+  "booking-widget": 35_950,
+  settings: 38_950,
 };
 
 // Floor plan open in the editor: measured 38_146 (2026-12-25, #13962).
-const EDITOR_OPEN_CEILING = 38_350;
+const EDITOR_OPEN_CEILING = 39_100;
 
 // Cached static prefix alone: measured 18_273 (2026-12-25, #13962).
-const STATIC_PREFIX_CEILING = 18_500;
+const STATIC_PREFIX_CEILING = 19_150;
 
 describe("chat request size", () => {
   it.each(["none", ...CHAT_PAGE_NAMES] as const)(
