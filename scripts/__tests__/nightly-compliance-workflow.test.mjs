@@ -131,6 +131,15 @@ describe("nightly-compliance.yml Lint, typecheck, test step", () => {
   // concurrency failed (`@mbe/rialto-web#test`, page-registry.test.ts timing
   // out at 15000ms), `--concurrency=2` passed all 50 tasks. That is one run
   // per setting, not 50 runs — the CI-side A/B in #4558 is still unrun.
+  it("ignores the turbo cache for the test task so every test executes (#15730)", () => {
+    const testInvocation = stripComments(step)
+      .split("\n")
+      .find((l) => /^\s*test\)/.test(l));
+
+    expect(testInvocation, "no `test)` case branch").toBeTruthy();
+    expect(testInvocation).toMatch(/--force\b/);
+  });
+
   it("runs the test task at the same concurrency cap ci.yml's Test job uses", () => {
     const body = stripComments(step);
     const testInvocation = body.split("\n").find((l) => /^\s*test\)/.test(l));
