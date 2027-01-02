@@ -8,7 +8,6 @@ import { useMotionPreset } from "@mattbutlerengineering/rialto/providers";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useDescribeChatTool } from "../../constants/chatToolLabel.js";
 import { useChatFeedback } from "../../hooks/useChatFeedback.js";
-import { ChipBeside } from "../../resource-identity/ChipBeside.js";
 import { ResourceChip } from "../../resource-identity/ResourceChip.js";
 import { applyFormPatch } from "./apply-form-patch.js";
 import type { FormChatAdapter, FormId } from "./form-chat-adapter.js";
@@ -218,11 +217,6 @@ export function FormChatPanel({
       data-testid="form-chat-region"
       onKeyDown={handleKeyDown}
     >
-      <Text variant="label">
-        <ChipBeside resource="chat" size={20}>
-          {t("formChat.heading")}
-        </ChipBeside>
-      </Text>
       <div className={styles.panel}>
         <ChatPanel
           standalone
@@ -237,7 +231,7 @@ export function FormChatPanel({
           describeTool={describeTool}
           onFeedback={sendFeedback}
           headerIcon={<ResourceChip resource="chat" size={20} />}
-          headerTitle={t("chat.title")}
+          headerTitle={t("formChat.heading")}
           voiceInput
         />
       </div>

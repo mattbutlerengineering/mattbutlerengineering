@@ -69,8 +69,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     requestContext,
     suggestions,
     resourceIcon,
-    headerIcon,
-    headerTitle,
+    showHeader,
     welcome,
     storageKey,
     remote: storedCopy,
@@ -89,8 +88,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     requestContext?: Record<string, unknown>;
     suggestions?: readonly (string | { label: string; description?: string; prompt?: string })[];
     resourceIcon?: (action: { toolName: string }) => React.ReactNode;
-    headerIcon?: React.ReactNode;
-    headerTitle?: string;
+    showHeader?: boolean;
     welcome?: { title?: string; description?: string };
     storageKey?: string;
     remote?: unknown;
@@ -110,7 +108,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       data-has-registry={String(Boolean(registry))}
       data-request-context={JSON.stringify(requestContext)}
       data-suggestions={JSON.stringify(suggestions)}
-      data-header-title={headerTitle ?? ""}
+      data-show-header={String(showHeader ?? true)}
       data-welcome={welcome ? JSON.stringify(welcome) : ""}
       data-storage-key={storageKey}
       data-has-remote={String(storedCopy === remote)}
@@ -125,7 +123,6 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       data-has-navigate={String(typeof onNavigate === "function")}
       data-tool-label={describeTool?.("list_today_reservations")}
     >
-      <div data-testid="chat-header-icon">{headerIcon}</div>
       Chat Panel
       {resourceIcon?.({ toolName: "create_reservation" })}
     </div>
@@ -310,7 +307,7 @@ describe("ChatPage", () => {
     expect(screen.getByTestId("chat-panel")).toHaveAttribute("data-has-undo", "true");
   });
 
-  it("passes the matching chat sticker, title, and hospitality welcome copy (#13630)", () => {
+  it("leaves the title to the page header (#15745) and passes the hospitality welcome copy", () => {
     render(
       <MemoryRouter>
         <ChatPage />
@@ -318,10 +315,7 @@ describe("ChatPage", () => {
     );
 
     const panel = screen.getByTestId("chat-panel");
-    expect(panel).toHaveAttribute("data-header-title", "Chat");
-    expect(
-      screen.getByTestId("chat-header-icon").querySelector('svg[data-resource="chat"]')
-    ).not.toBeNull();
+    expect(panel).toHaveAttribute("data-show-header", "false");
     const welcome = JSON.parse(panel.getAttribute("data-welcome") || "{}") as {
       title?: string;
       description?: string;

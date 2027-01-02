@@ -303,7 +303,8 @@ describe("FormChatPanel", () => {
     fireEvent.click(toggleBtn);
     const region = screen.getByTestId("form-chat-region");
     const icons = region.querySelectorAll('svg[data-resource="chat"]');
-    expect(icons.length).toBeGreaterThanOrEqual(2);
+    // One title, so one sticker (#15810).
+    expect(icons).toHaveLength(1);
     for (const icon of icons) {
       expect(icon.getAttribute("aria-hidden")).toBe("true");
     }

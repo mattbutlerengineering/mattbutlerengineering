@@ -73,10 +73,9 @@ test.describe("Chat scripted stream", () => {
       page.getByText(/reservations, tables, the floor, hours, or guests/i)
     ).toBeVisible();
     await expect(page.getByRole("group", { name: "Ways to start" })).toBeVisible();
-    // PageHeader + ChatPanel header both render the matching ADR-071 chat sticker
-    // (the chat page has no panel toggle).
+    // Only PageHeader titles the page, so its ADR-071 chat sticker is the only one (#15745).
     await expect(
       page.getByRole("main").getByTestId("resource-sticker-chat").filter({ visible: true })
-    ).toHaveCount(2);
+    ).toHaveCount(1);
   });
 });

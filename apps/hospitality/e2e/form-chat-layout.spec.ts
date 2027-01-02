@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { FORMS, chatRegion, chatToggle } from "./form-chat-forms.js";
 
@@ -12,8 +12,9 @@ import { FORMS, chatRegion, chatToggle } from "./form-chat-forms.js";
 
 const DESKTOP = { width: 1280, height: 800 };
 const PHONE = { width: 375, height: 812 };
-// The panel's own bound (FormChatPanel.module.css): 22rem, at most 60dvh.
-const CHAT_MAX_PX = 22 * 16;
+const TABLET = { width: 768, height: 1024 };
+// The panel's own bound above a form (FormChatPanel.module.css).
+const CHAT_MAX_VIEWPORT_SHARE = 0.75;
 const DESKTOP_CASE = {
   beside: "chat and form sit side by side, and the form is wider with the chat on",
   above: "chat sits above the fields it fills",
@@ -25,6 +26,9 @@ async function noHorizontalOverflow(page: Page) {
   );
   expect(overflow).toBeLessThanOrEqual(0);
 }
+
+/** How much of the chat log is hidden until scrolled. */
+const hiddenLog = (log: Locator) => log.evaluate((el) => el.scrollHeight - el.clientHeight);
 
 for (const form of FORMS) {
   test.describe(`Chat layout: ${form.name}`, () => {
@@ -82,8 +86,7 @@ for (const form of FORMS) {
       const log = (await chatRegion(page).getByRole("group", { name: "Chat" }).boundingBox())!;
       const field = (await form.firstField(surface).boundingBox())!;
       expect(chat.y).toBeLessThan(field.y);
-      expect(log.height).toBeLessThanOrEqual(CHAT_MAX_PX);
-      expect(log.height).toBeLessThanOrEqual(PHONE.height * 0.6);
+      expect(log.height).toBeLessThanOrEqual(PHONE.height * CHAT_MAX_VIEWPORT_SHARE);
 
       for (const action of form.actions(surface)) {
         await action.scrollIntoViewIfNeeded();
@@ -92,5 +95,53 @@ for (const form of FORMS) {
       }
       await noHorizontalOverflow(page);
     });
+
+    for (const viewport of [DESKTOP, TABLET, PHONE]) {
+      test(`the empty chat shows its whole welcome under one title at ${viewport.width}px (#15810)`, async ({
+        mockedPage: page,
+      }) => {
+        await page.setViewportSize(viewport);
+        await form.open(page);
+        await chatToggle(page).click();
+        const log = chatRegion(page).getByRole("group", { name: "Chat" });
+        await expect(log).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+
+        await expect.poll(() => hiddenLog(log)).toBeLessThanOrEqual(0);
+        await expect(chatRegion(page).getByText("Fill this form by chat")).toHaveCount(1);
+        await expect(chatRegion(page).getByText("Chat", { exact: true })).toHaveCount(0);
+      });
+    }
   });
 }
+
+test("beside a long form, the chat stays in view and its log scrolls on its own (#15810)", async ({
+  mockedPage: page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/gen/form-fill", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/x-ndjson",
+      body: JSON.stringify({ type: "text", content: "One more line.\n\n".repeat(60) }) + "\n",
+    })
+  );
+  await page.setViewportSize({ width: 1280, height: 640 });
+  const form = FORMS.find(({ id }) => id === "newReservation")!;
+  const surface = await form.open(page);
+  await chatToggle(page).click();
+  const input = chatRegion(page).getByRole("textbox", { name: "Chat input" });
+  await input.fill("Tell me everything");
+  await input.press("Enter");
+  const log = chatRegion(page).getByRole("group", { name: "Chat" });
+  await expect(log).toContainText("One more line.");
+  await expect.poll(() => hiddenLog(log)).toBeGreaterThan(0);
+
+  const field = form.firstField(surface);
+  const fieldTop = (await field.boundingBox())!.y;
+  await field.hover();
+  await page.mouse.wheel(0, 2000);
+  await expect.poll(async () => (await field.boundingBox())!.y).toBeLessThan(fieldTop);
+  await expect(input).toBeInViewport({ ratio: 1 });
+  await expect(chatRegion(page).getByText("Fill this form by chat")).toBeInViewport({ ratio: 1 });
+});

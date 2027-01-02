@@ -100,6 +100,7 @@ export const generatedSchemas = {
     contextLabel: z.string().optional(),
     voiceInput: z.boolean().optional(),
     incognito: z.boolean().optional(),
+    showHeader: z.boolean().optional(),
     headerIcon: z.string().optional(),
     headerTitle: z.string().optional(),
     headerActions: z.string().optional(),

@@ -709,6 +709,11 @@
   padding-inline: var(--rialto-space-md);
 }
 
+/* The header's status, when the page titles the chat instead. */
+.toolbarStatus {
+  margin-inline-end: auto;
+}
+
 /* Why a control is disabled, in text beside it (ADR-044). */
 .savingNote {
   font-size: var(--rialto-text-xs);

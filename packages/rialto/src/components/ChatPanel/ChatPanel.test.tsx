@@ -839,6 +839,21 @@ describe("ChatPanel", () => {
       expect(screen.getByText("Needs approval")).toBeInTheDocument();
     });
 
+    it("showHeader={false} drops the title but keeps the status and actions (#15745)", () => {
+      render(
+        <ChatPanel
+          {...defaultProps}
+          standalone
+          showHeader={false}
+          headerTitle="Assistant"
+          headerActions={<button type="button">Share</button>}
+        />
+      );
+      expect(screen.queryByText("Assistant")).toBeNull();
+      expect(screen.getByText("Ready")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
+    });
+
     it("renders welcome empty state above PromptStarters when empty, and hides once messages exist", () => {
       const { rerender } = render(
         <ChatPanel

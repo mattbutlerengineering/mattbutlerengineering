@@ -336,6 +336,11 @@ export interface ChatPanelProps {
   onIncognitoChange?: (incognito: boolean) => void;
   /** Called when staff click Manage on a "Memory updated" pill (#12055). */
   onManageMemory?: () => void;
+  /**
+   * Whether a `standalone` panel shows its own header. Turn off on a page that already titles the
+   * chat: the status moves to the start of the toolbar. Ignored by the drawer. Default true.
+   */
+  showHeader?: boolean;
   /** Optional icon or mark rendered in the header inline-start of the title. Defaults to `AgentMark`. */
   headerIcon?: ReactNode;
   /** Optional header title. Defaults to the localized chat title (`messages.chat`). */
@@ -407,6 +412,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     incognito = false,
     onIncognitoChange,
     onManageMemory,
+    showHeader = true,
     headerIcon,
     headerTitle,
     welcome,
@@ -767,10 +773,14 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   const hasMessagesToClear = !incognito && Boolean(storageKey) && messages.length > 0;
   const showChatTools = !showHistory && (hasMessagesToClear || Boolean(onIncognitoChange));
 
+  const statusInToolbar = Boolean(standalone) && !showHeader;
+
   const content = (
     <div className={styles.body}>
-      {(history || agentScope || showChatTools) && (
+      {(statusInToolbar || history || agentScope || showChatTools) && (
         <div className={styles.toolbar}>
+          {statusInToolbar && <div className={styles.toolbarStatus}>{resolvedHeaderStatus}</div>}
+          {statusInToolbar && headerActions}
           {agentScope && (
             <Popover
               open={scopeOpen}
@@ -1463,17 +1473,19 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   if (standalone) {
     return (
       <div ref={ref} className={styles.standalone}>
-        <div
-          className={cn(styles.standaloneHeader, isStreaming && styles.standaloneHeaderActive)}
-          data-active={isStreaming ? "true" : undefined}
-        >
-          <span className={styles.standaloneHeaderIcon}>{resolvedHeaderIcon}</span>
-          <div className={styles.standaloneHeaderContent}>
-            <span className={styles.standaloneTitle}>{resolvedTitle}</span>
-            <div className={styles.standaloneStatus}>{resolvedHeaderStatus}</div>
+        {showHeader && (
+          <div
+            className={cn(styles.standaloneHeader, isStreaming && styles.standaloneHeaderActive)}
+            data-active={isStreaming ? "true" : undefined}
+          >
+            <span className={styles.standaloneHeaderIcon}>{resolvedHeaderIcon}</span>
+            <div className={styles.standaloneHeaderContent}>
+              <span className={styles.standaloneTitle}>{resolvedTitle}</span>
+              <div className={styles.standaloneStatus}>{resolvedHeaderStatus}</div>
+            </div>
+            {headerActions}
           </div>
-          {headerActions}
-        </div>
+        )}
         {content}
       </div>
     );
