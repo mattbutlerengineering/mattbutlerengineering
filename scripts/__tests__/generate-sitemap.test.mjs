@@ -148,23 +148,30 @@ describe("committed sitemap", () => {
     expect(listedPaths).toContain("/work/chat-fills-forms");
     expect(listedPaths).toContain("/rialto/privacy");
     const lastmodByPath = Object.fromEntries(listed.map((entry) => [entry.path, entry.lastmod]));
-    const gitDay = (file) =>
-      execFileSync("git", ["log", "-1", "--format=%cs", "--", file], {
+    const shallow =
+      execFileSync("git", ["rev-parse", "--is-shallow-repository"], {
         cwd: ROOT,
         encoding: "utf8",
-      }).trim();
-    expect(lastmodByPath["/status"]).toBe(gitDay("apps/marketing/src/pages/StatusPage.tsx"));
-    expect(lastmodByPath["/work/chat-fills-forms"]).toBe(
-      [
-        gitDay("apps/marketing/src/pages/WorkChatFillsFormsPage.tsx"),
-        gitDay("apps/marketing/src/data/case-studies/chat-fills-forms.ts"),
-      ]
-        .sort()
-        .at(-1)
-    );
-    expect(lastmodByPath["/rialto/privacy"]).toBe(
-      gitDay("apps/rialto-web/src/pages/PrivacyPage.tsx")
-    );
+      }).trim() === "true";
+    if (!shallow) {
+      const gitDay = (file) =>
+        execFileSync("git", ["log", "-1", "--format=%cs", "--", file], {
+          cwd: ROOT,
+          encoding: "utf8",
+        }).trim();
+      expect(lastmodByPath["/status"]).toBe(gitDay("apps/marketing/src/pages/StatusPage.tsx"));
+      expect(lastmodByPath["/work/chat-fills-forms"]).toBe(
+        [
+          gitDay("apps/marketing/src/pages/WorkChatFillsFormsPage.tsx"),
+          gitDay("apps/marketing/src/data/case-studies/chat-fills-forms.ts"),
+        ]
+          .sort()
+          .at(-1)
+      );
+      expect(lastmodByPath["/rialto/privacy"]).toBe(
+        gitDay("apps/rialto-web/src/pages/PrivacyPage.tsx")
+      );
+    }
     expect(listedPaths).not.toContain("/weekly");
     expect(listedPaths).not.toContain("/rialto/visual-test");
     expect(listedPaths).not.toContain("/rialto/demos/login");

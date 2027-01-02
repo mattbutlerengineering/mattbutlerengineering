@@ -15,6 +15,8 @@
  * lastmod is the calendar day of the last commit that touched the page's
  * content files. Uncommitted edits use today's UTC date so a same-day commit
  * matches CI. Shipped stories use lastMergedAt from the snapshot.
+ * CI's Test job checks out a shallow clone, so lastmod there is read back
+ * from the committed sitemap instead of truncated git history.
  *
  * Usage: node scripts/generate-sitemap.mjs [generate|check]
  */
@@ -136,12 +138,25 @@ function git(args) {
   });
 }
 
+let shallowClone;
+function isShallowClone() {
+  shallowClone ??= git(["rev-parse", "--is-shallow-repository"]).stdout.trim() === "true";
+  return shallowClone;
+}
+
+function committedLastmods() {
+  const xml = readFileSync(resolve(ROOT, SITEMAP_PATH), "utf8");
+  return new Map(
+    [...xml.matchAll(/<loc>([^<]+)<\/loc>\s*<lastmod>([^<]+)<\/lastmod>/g)].map((match) => [
+      new URL(match[1]).pathname,
+      match[2],
+    ])
+  );
+}
+
 let gitDatesCache;
 function gitDates() {
   if (gitDatesCache) return gitDatesCache;
-  if (git(["rev-parse", "--is-shallow-repository"]).stdout.trim() === "true") {
-    throw new Error("generate-sitemap needs full git history for lastmod");
-  }
   // --name-only --no-renames reads trees only, so a blobless CI clone stays blob-free.
   const result = git([
     "log",
@@ -173,7 +188,8 @@ function filesAreDirty(files) {
   return Boolean(result.stdout.trim());
 }
 
-function lastmodForFiles(files) {
+function lastmodForFiles(files, path, committed) {
+  if (isShallowClone()) return committed.get(path) ?? utcToday();
   const unique = [...new Set(files)];
   if (unique.length === 0) return utcToday();
   if (filesAreDirty(unique)) return utcToday();
@@ -196,6 +212,7 @@ function storyLastmodBySlug(snapshot) {
 export function buildSitemap(io) {
   const snapshot = readSnapshot();
   const storyLastmod = storyLastmodBySlug(snapshot);
+  const committed = committedLastmods();
   const entries = collectEntries(
     extractApp("marketing", io),
     extractApp("rialto-web", io),
@@ -203,7 +220,9 @@ export function buildSitemap(io) {
     publishedDesignSlugs(createDesignIo(ROOT))
   ).map((entry) => {
     const story = /^\/shipped\/(.+)$/.exec(entry.path);
-    const lastmod = story ? storyLastmod.get(story[1]) : lastmodForFiles(entry.sourceFiles);
+    const lastmod = story
+      ? storyLastmod.get(story[1])
+      : lastmodForFiles(entry.sourceFiles, entry.path, committed);
     return { path: entry.path, priority: entry.priority, lastmod };
   });
   return renderSitemap(entries);
