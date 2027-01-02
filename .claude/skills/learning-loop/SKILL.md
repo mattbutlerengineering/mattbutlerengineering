@@ -16,8 +16,12 @@ Closed-loop improvement system: collect sensor data → detect regressions → c
 Run the unified sensor report to gather metrics from all available sensors:
 
 ```bash
+node scripts/acmm-data.mjs restore
 node scripts/sensor-report.mjs
 ```
+
+`restore` overwrites the ACMM state and public snapshots with today's copies
+from `metrics-data` (#15791). Never commit those files.
 
 Read the output. The script queries every sensor registered in `scripts/sensors-registry.mjs` (the list-of-record — check there for the current count and coverage) and persists the report to `.metrics-data/sensor-report.json`. It also detects regressions by comparing against the previous report.
 

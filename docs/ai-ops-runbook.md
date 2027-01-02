@@ -117,14 +117,14 @@ When investigating an autonomous failure, check these in order:
 
 Don't wait for users to report issues. These signals surface problems early:
 
-| Signal                             | Where to check                              | What it means                                  |
-| ---------------------------------- | ------------------------------------------- | ---------------------------------------------- |
-| `agent-failed` label count rising  | `gh issue list --label agent-failed`        | Agent capability gap or recurring bad input    |
-| ACMM level regression              | `.claude/acmm/state.json` → `history` array | A file was deleted or a workflow broke         |
-| CI flake rate > 1%                 | ACMM report `Signal quality` section        | Test isolation problem or infrastructure flake |
-| Agent PR rejection rate > 20%      | `metrics/pr-acceptance.json`                | Agent instructions need tuning                 |
-| Langfuse error rate spike          | Langfuse Cloud dashboard → Traces           | API quota, model error, or prompt regression   |
-| RemoteTrigger consecutive failures | https://claude.ai/code/routines             | Auth token expired or repo state invalid       |
+| Signal                             | Where to check                                  | What it means                                  |
+| ---------------------------------- | ----------------------------------------------- | ---------------------------------------------- |
+| `agent-failed` label count rising  | `gh issue list --label agent-failed`            | Agent capability gap or recurring bad input    |
+| ACMM level regression              | `acmm/state.json` on `metrics-data` → `history` | A file was deleted or a workflow broke         |
+| CI flake rate > 1%                 | ACMM report `Signal quality` section            | Test isolation problem or infrastructure flake |
+| Agent PR rejection rate > 20%      | `metrics/pr-acceptance.json`                    | Agent instructions need tuning                 |
+| Langfuse error rate spike          | Langfuse Cloud dashboard → Traces               | API quota, model error, or prompt regression   |
+| RemoteTrigger consecutive failures | https://claude.ai/code/routines                 | Auth token expired or repo state invalid       |
 
 ## Post-incident review process
 

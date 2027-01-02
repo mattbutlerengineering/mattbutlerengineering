@@ -7,6 +7,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { durableManifest } from "../metrics-store.mjs";
 import { ACMM_FILES, restoreAcmmData, saveAcmmData, workLogDue } from "../acmm-data.mjs";
 
 const STATE = ".claude/acmm/state.json";
@@ -120,5 +121,12 @@ describe("workLogDue", () => {
 
   it("is due when the committed log has no collection date", () => {
     expect(workLogDue("# Log\n", now)).toBe(true);
+  });
+});
+
+describe("no routine PRs a file that metrics-data owns", () => {
+  it("keeps the ACMM files out of the durable manifest", () => {
+    const owned = ACMM_FILES.map((f) => f.path);
+    expect(durableManifest().filter((path) => owned.includes(path))).toEqual([]);
   });
 });
