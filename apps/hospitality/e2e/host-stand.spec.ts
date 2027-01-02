@@ -566,9 +566,14 @@ test.describe("Host Stand: layout, accessibility and motion", () => {
     test(`6. ${name} ${viewport.width}x${viewport.height}: no sideways scroll and no axe violations`, async ({
       devices,
     }) => {
-      const both = await devices({ viewport });
+      // Reduced motion lands the seating toast in one frame. Axe during the
+      // 150ms fade reads the title as low-contrast gray on the light toast.
+      const both = await devices({ viewport, reducedMotion: "reduce" });
       await broadcastPresence(both, [MAYA]);
       await expectRingOn(both.a.page, TABLE_3, "Maya");
+      await expect(
+        both.a.page.getByRole("region", { name: "Notifications" }).getByText("Maya is seating 3")
+      ).toBeVisible();
 
       const overflow = await both.a.page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth
