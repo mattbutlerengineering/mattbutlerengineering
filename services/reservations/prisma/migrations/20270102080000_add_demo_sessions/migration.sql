@@ -24,3 +24,27 @@ CREATE UNIQUE INDEX "demo_sessions_user_sub_key" ON "demo_sessions"("user_sub");
 CREATE INDEX "demo_sessions_expires_at_idx" ON "demo_sessions"("expires_at");
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "demo_sessions" TO app_reservations;
+
+-- A demo reset or expiry must empty the clone, but app_reservations has no DELETE on these three
+-- tables, and should not get it for real venues. This runs as the table owner, and only for the demo
+-- session clone that is also the current venue context (FORCE RLS still applies to the owner).
+CREATE FUNCTION app_wipe_demo_retained_rows(p_venue_id text)
+  RETURNS void
+  LANGUAGE plpgsql
+  SECURITY DEFINER
+  SET search_path = pg_catalog, public, pg_temp
+  AS $fn$
+BEGIN
+  IF p_venue_id NOT LIKE 'demo-session-%'
+     OR p_venue_id IS DISTINCT FROM current_setting('app.venue_id', true) THEN
+    RAISE EXCEPTION 'app_wipe_demo_retained_rows: not the current demo session venue';
+  END IF;
+
+  DELETE FROM public."closure_outcomes" WHERE venue_id = p_venue_id;
+  DELETE FROM public."time_waitlist_entries" WHERE venue_id = p_venue_id;
+  DELETE FROM public."slot_alerts" WHERE venue_id = p_venue_id;
+END;
+$fn$;
+
+REVOKE EXECUTE ON FUNCTION app_wipe_demo_retained_rows(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app_wipe_demo_retained_rows(text) TO app_reservations;

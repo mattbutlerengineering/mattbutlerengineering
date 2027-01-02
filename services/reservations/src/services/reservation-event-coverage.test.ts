@@ -27,6 +27,11 @@ interface AllowlistEntry {
 
 const ALLOWLIST: AllowlistEntry[] = [
   {
+    file: "services/demo-venue-clone.ts",
+    site: "tx.reservation.deleteMany",
+    reason: "wipes a demo clone, whose events go with it by cascade",
+  },
+  {
     file: "services/post-visit-notifier.ts",
     site: "prisma.reservation.update",
     reason: "`emailStatus` bookkeeping update, not a reservation state change",

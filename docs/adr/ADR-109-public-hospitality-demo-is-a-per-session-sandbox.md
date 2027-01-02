@@ -17,7 +17,7 @@ Every staff Hospitality route sits behind Auth0, so a visitor cannot try the pro
 2. **Signed demo bearer.** `POST /public/v1/demo/sessions` mints an HMAC token (`mbe_demo_…`) bound to one session id and one clone venue id. Reservations accepts that bearer in place of an Auth0 JWT. The identity is never an admin.
 3. **Server-side isolation.** Membership for a demo identity exists only on its clone. Venue create, team invites, access-token minting, and any venue that is not the session clone are refused even if a membership row were wrong. Real Auth0 users never receive membership on a session clone.
 4. **Reset and expiry.** Reset wipes the clone and recopies the template. Sessions expire after 24 hours; an in-process sweeper deletes expired clones.
-5. **No outbound effects.** `isDemo` venues use `outbound: "suppressed"`, simulated deposits, and waitlist/time-upgrade sends that no-op. Demo chat never calls a model: the Hospitality client returns a canned reply, and the agent service rejects the demo bearer as an invalid Auth0 JWT.
+5. **No outbound effects.** `isDemo` venues use `outbound: "suppressed"`, simulated deposits, and waitlist/time-upgrade sends that no-op. Any other send is dropped at the notification ports (`suppressDemoSends`), which read the venue context. Demo chat never calls a model: the Hospitality client returns a canned reply, and the agent service rejects the demo bearer as an invalid Auth0 JWT.
 6. **Public booking.** `/hospitality/book/demo` books the visitor's clone. `/hospitality/book/demo-bistro` stays the long-lived public template page, with outbound effects suppressed.
 
 ## Consequences

@@ -59,11 +59,10 @@ export const UNBUDGETED_CHUNK_ALLOWLIST = [
   "dist/assets/onboarding-steps-*.js",
   "dist/assets/room-templates-*.js",
   "dist/assets/useSSESync-*.js",
-  // Localization: full catalogs per locale plus the i18next/react-i18next
-  // runtime; sized by translated copy, not by accidental bundling.
+  // Localization: full catalogs per locale; sized by translated copy, not by
+  // accidental bundling.
   "dist/assets/es-MX-*.js",
   "dist/assets/fr-CA-*.js",
-  "dist/assets/useTranslation-*.js",
   // Library code Rollup names after its source dir, not a manualChunks group:
   "dist/assets/browser-*.js",
   "dist/assets/dist-*.js", // workspace package dist passthrough

@@ -24,6 +24,11 @@ interface AllowedWriter {
 
 const ALLOWLIST: readonly AllowedWriter[] = [
   {
+    file: "services/demo-venue-clone.ts",
+    sites: 1,
+    reason: "seeds fixed, non-overlapping bookings into a new or just-wiped demo clone",
+  },
+  {
     file: "services/confirm-hold.ts",
     sites: 1,
     reason: "hold confirmation, inside bookSlot's write",

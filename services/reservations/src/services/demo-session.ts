@@ -85,13 +85,3 @@ export async function sweepExpiredDemoSessions(
   }
   return expired.length;
 }
-
-export async function liveDemoSession(
-  prisma: PrismaClient,
-  sessionId: string,
-  venueId: string,
-  now: Date = new Date()
-): Promise<boolean> {
-  const session = await prisma.demoSession.findUnique({ where: { id: sessionId } });
-  return Boolean(session && session.venueId === venueId && session.expiresAt > now);
-}

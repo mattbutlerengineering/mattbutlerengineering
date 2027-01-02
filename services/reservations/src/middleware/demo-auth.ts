@@ -7,25 +7,20 @@ import {
   createProblemDetails,
   venueTeamEndpoints,
 } from "@mbe/types";
-import {
-  demoUserSub,
-  isDemoToken,
-  isDemoUserSub,
-  readDemoSessionToken,
-} from "../services/demo-session-token.js";
+import { demoUserSub, isDemoToken, readDemoSessionToken } from "../services/demo-session-token.js";
 
-export const DEMO_CLAIM = "mbeDemo";
-export const DEMO_VENUE_CLAIM = "mbeDemoVenueId";
-export const DEMO_SESSION_CLAIM = "mbeDemoSessionId";
+const DEMO_CLAIM = "mbeDemo";
+const DEMO_VENUE_CLAIM = "mbeDemoVenueId";
+const DEMO_SESSION_CLAIM = "mbeDemoSessionId";
 
 const FORBIDDEN_PREFIXES = [ACCESS_TOKENS_PREFIX, VENUE_GROUPS_PREFIX] as const;
 const VENUE_CREATE_PATH = AVAILABILITY_CONFIG_PREFIX;
 const TEAM_PATH_PREFIX = venueTeamEndpoints.get.path.replace("/:id/team", "");
 
-export const isDemoRequest = (request: FastifyRequest): boolean =>
+const isDemoRequest = (request: FastifyRequest): boolean =>
   request.user?.raw?.[DEMO_CLAIM] === true;
 
-export function demoVenueIdOf(request: FastifyRequest): string | null {
+function demoVenueIdOf(request: FastifyRequest): string | null {
   const value = request.user?.raw?.[DEMO_VENUE_CLAIM];
   return typeof value === "string" ? value : null;
 }
@@ -90,5 +85,3 @@ export function registerDemoSessionGuard(fastify: FastifyInstance): void {
     }
   });
 }
-
-export { isDemoUserSub };

@@ -3,7 +3,7 @@ import { getDemoSessionConfig } from "../config/demo-session.js";
 import { secureCompareHex } from "../lib/secure-compare.js";
 
 export const DEMO_TOKEN_PREFIX = "mbe_demo_";
-export const DEMO_SUB_PREFIX = "demo:";
+const DEMO_SUB_PREFIX = "demo:";
 export const DEMO_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 
 const TOKEN_SECRET = getDemoSessionConfig({

@@ -1212,6 +1212,35 @@
     "requestSha256": "8c3796cb742b94ea106dc194076e1fea880f5346612f98d57f6a8d509f72f088",
     "responseSha256": "3650912fc2bd4bd7c72d8b42485b9c45f841c96114173376a53c87d9e100b6ba"
   },
+  "publicDemoEndpoints.start": {
+    "method": "POST",
+    "url": "/public/v1/demo/sessions",
+    "request": {},
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "responseSha256": "1cac98987353d4c279c8fcee28cbd74356b0a03692bb79244a422edbd958c63e"
+  },
+  "publicDemoEndpoints.reset": {
+    "method": "POST",
+    "url": "/public/v1/demo/sessions/reset",
+    "request": {},
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "responseSha256": "5e034f6b7fbc4feb00eae40f7e2cce0342a8a4f607508e397bd593e273c11cee"
+  },
+  "publicDemoEndpoints.event": {
+    "method": "POST",
+    "url": "/public/v1/demo/events",
+    "request": {
+      "body": ["action"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "b5052fc3e5620e49a7a6ad172c7b14f97c100db19213d0b881b057ccaf70ba62",
+    "responseSha256": "ddb2f64e7dc4ab5c188cc5f2878831776e48f45c67e8ed9b56952e03e8b4da6b"
+  },
   "recoveryCaseEndpoints.list": {
     "method": "GET",
     "url": "/api/v1/recovery-cases",

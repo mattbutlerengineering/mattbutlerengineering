@@ -44,6 +44,14 @@
     "gaps": ["schema"]
   },
   {
+    "key": "POST /public/v1/demo/sessions",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /public/v1/demo/sessions/reset",
+    "gaps": ["schema"]
+  },
+  {
     "key": "POST /api/v1/deposits/:id/capture",
     "gaps": ["schema"]
   },

@@ -1,6 +1,6 @@
 /**
  * Anonymous Hospitality demo sessions (ADR-109). Unauthenticated: starting a
- * session mints a sandbox bearer; reset and analytics require that bearer.
+ * session mints a sandbox bearer, which reset requires. Analytics takes none.
  */
 import { z } from "zod";
 import { defineEndpoint, problem } from "./define.js";

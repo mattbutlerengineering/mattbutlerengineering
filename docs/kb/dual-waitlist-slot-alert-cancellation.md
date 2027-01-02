@@ -1,7 +1,7 @@
 ---
 summary: Cancel runs SlotAlert (15m pre-hold) before TimeWaitlist (30m pipeline recheck, no hold), then time upgrades.
 sources: services/reservations/src/services/reservation-cancellation.ts, services/reservations/src/transitions/index.ts, services/reservations/src/app.ts, services/reservations/src/services/slot-alert-backfill.ts, services/reservations/src/services/time-waitlist.ts, services/reservations/src/services/time-waitlist-eligibility.ts, services/reservations/src/services/availability-notices.ts, docs/adr/ADR-042-a-time-based-waitlist-opens-only-when-the-venue-is-full.md
-verified: d7a448e064553e318ab60b1245c22dc491c9587e
+verified: 2ccc02de3e98ee146aae81d448ede5a8a84d1eac
 related:
 ---
 
@@ -19,4 +19,5 @@ Two separate future-date waitlist mechanisms coexist and fire in unified opener 
 - Because `SlotAlert` pre-holds first, a freed table claimed by a matching `SlotAlert` consumes capacity before `TimeWaitlist`'s pipeline recheck runs.
 - A claimed offer whose guest never books is passed on by the `HOLD_EXPIRY` job (`claimed-hold-watch.ts`, #14291): both claim paths schedule it for the hold's end, it reads the hold with `holdService.getById` (which runs the hold-expiry order above), and it reschedules when payment extended the hold. The two offer-expiry jobs skip claimed offers. A guest who swaps the claimed time for another deletes that hold, so `holdService.create` passes its slot on itself.
 - `app.ts` also wires the Big Table email, post-visit and departed-party (#14683) jobs and registers the routes; that wiring plays no part in the order above.
+- A demo venue (ADR-109) runs the same order but sends nothing: `app.ts` wraps the notification port and the slot-alert SMS adapter in `suppressDemoSends`.
 - Both offers are written in the language stored on the entry (`locale`, from the public form; `en-US` otherwise, #14763). A repeated table-alert request returns the waiting alert as it was, language included.

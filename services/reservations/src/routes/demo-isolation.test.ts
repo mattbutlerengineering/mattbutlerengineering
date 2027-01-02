@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../app.js";
+import type { NotificationDispatcher } from "../notifications/index.js";
 import { mintDemoSessionToken } from "../services/demo-session-token.js";
+import { runWithVenueContext } from "../services/venue-context-store.js";
 
 vi.mock("../services/database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
@@ -36,16 +38,30 @@ vi.mock("jose", () => ({
 
 describe("demo session authorization", () => {
   let app: FastifyInstance;
+  const sendClosureEmail = vi.fn();
 
   beforeAll(async () => {
     process.env.AUTH_AUTHORITY = "https://auth.test.invalid/";
     process.env.AUTH_AUDIENCE = "https://api.test.invalid";
-    app = await buildApp({ logger: false });
+    app = await buildApp({
+      logger: false,
+      notificationPort: { sendClosureEmail } as unknown as NotificationDispatcher,
+    });
     await app.ready();
   });
 
   afterAll(async () => {
     await app.close();
+  });
+
+  it("sends no closure, invite or slot-alert email for a demo venue", async () => {
+    const mail = { to: "someone@example.com", subject: "s", html: "<p>h</p>" };
+
+    await runWithVenueContext("demo-session-sess_iso", () =>
+      app.notificationPort.sendClosureEmail(mail)
+    );
+
+    expect(sendClosureEmail).not.toHaveBeenCalled();
   });
 
   it("refuses a demo token that names a real venue", async () => {

@@ -1711,6 +1711,20 @@ const demoSessionFixtures: Record<string, RouteFixture> = {
         url: "/public/v1/demo/sessions/reset",
       });
       expect(denied.statusCode, "reset without a demo bearer is refused").toBe(401);
+      const started = await ctx.app.inject({ method: "POST", url: "/public/v1/demo/sessions" });
+      expectOk(
+        await ctx.app.inject({
+          method: "POST",
+          url: "/public/v1/demo/sessions/reset",
+          headers: { authorization: `Bearer ${started.json().data.token}` },
+        }),
+        "a visitor can reset their own demo: the app role may delete everything a clone holds"
+      );
+      // Expiry deletes the clones through the same wipe.
+      const { prisma } = await import("../services/database.js");
+      const { sweepExpiredDemoSessions } = await import("../services/demo-session.js");
+      const inTwoDays = new Date(Date.now() + 48 * 60 * 60 * 1000);
+      expect(await sweepExpiredDemoSessions(prisma, inTwoDays)).toBeGreaterThan(0);
     },
   },
   "POST /public/v1/demo/events": {

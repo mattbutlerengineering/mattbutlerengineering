@@ -4,6 +4,7 @@ import { inVenueTransaction } from "./in-venue-transaction.js";
 import { planVenueMigration } from "./availability-migration.js";
 import { writeInitialV2Config } from "./availability-config-rows-v2.js";
 import { DEMO_VENUE_ID, ensureDemoVenue } from "./demo-venue.js";
+import { recordReservationEvent, toEventState } from "./reservation-events.js";
 import { demoUserSub } from "./demo-session-token.js";
 
 const DEMO_GUESTS = [
@@ -29,15 +30,15 @@ function dateOnly(day: Date): Date {
   return new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()));
 }
 
+// reservation_events and table_events are append-only for the app role, so they
+// are left to the cascade from reservations and tables.
 async function wipeVenueContents(tx: Prisma.TransactionClient, venueId: string): Promise<void> {
   await tx.deposit.deleteMany({ where: { reservation: { venueId } } });
-  await tx.reservationEvent.deleteMany({ where: { venueId } });
-  await tx.tableEvent.deleteMany({ where: { venueId } });
+  // Closure outcomes, time waitlist entries and slot alerts: the app role cannot delete them.
+  await tx.$executeRaw`SELECT app_wipe_demo_retained_rows(${venueId})`;
   await tx.reservation.deleteMany({ where: { venueId } });
   await tx.reservationHold.deleteMany({ where: { venueId } });
   await tx.waitlistEntry.deleteMany({ where: { venueId } });
-  await tx.timeWaitlistEntry.deleteMany({ where: { venueId } });
-  await tx.slotAlert.deleteMany({ where: { venueId } });
   await tx.guest.deleteMany({ where: { venueId } });
   await tx.table.deleteMany({ where: { venueId } });
   await tx.floorPlanSection.deleteMany({ where: { venueId } });
@@ -51,7 +52,6 @@ async function wipeVenueContents(tx: Prisma.TransactionClient, venueId: string):
   await tx.weeklyScheduleService.deleteMany({ where: { venueId } });
   await tx.weeklySchedule.deleteMany({ where: { venueId } });
   await tx.venueService.deleteMany({ where: { venueId } });
-  await tx.closureOutcome.deleteMany({ where: { venueId } });
 }
 
 async function copyStructure(
@@ -207,15 +207,12 @@ async function seedTonight(prisma: PrismaClient, venueId: string, now: Date): Pr
           source: "staff",
         },
       });
-      await tx.reservationEvent.create({
-        data: {
-          venueId,
-          reservationId: reservation.id,
-          kind: "created",
-          actorType: "staff",
-          actorId: "demo-seed",
-          toState: { status: booking.status },
-        },
+      await recordReservationEvent(tx, {
+        venueId,
+        reservationId: reservation.id,
+        kind: "created",
+        actor: { type: "staff", id: "demo-seed" },
+        to: toEventState(reservation),
       });
     }
 

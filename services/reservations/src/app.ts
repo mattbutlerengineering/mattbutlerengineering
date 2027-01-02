@@ -78,7 +78,7 @@ import {
   createDefaultWaitlistNotifier,
   type WaitlistNotifier,
 } from "./services/waitlist-notifier.js";
-import { suppressDemoWaitlistNotifier } from "./services/demo-waitlist-notifier.js";
+import { suppressDemoSends } from "./services/demo-send-guard.js";
 import { createClaimedHoldWatch } from "./services/claimed-hold-watch.js";
 import { createDefaultTimeWaitlistService } from "./services/time-waitlist.js";
 import {
@@ -349,7 +349,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   });
 
   // Wire notification port (injected or default Resend-backed)
-  const notificationPort = options.notificationPort ?? createNotificationPort();
+  const notificationPort = suppressDemoSends(options.notificationPort ?? createNotificationPort());
   fastify.decorate("notificationPort", notificationPort);
 
   // Single owner of the notifier infrastructure (issue #3088): reads env
@@ -363,17 +363,16 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   });
 
   // Wire waitlist notifier — injectable for testing, default env-backed for production
-  const waitlistNotifier = suppressDemoWaitlistNotifier(
+  const waitlistNotifier =
     options.waitlistNotifier ??
-      createDefaultWaitlistNotifier(notifierRuntime, {
-        emailAdapter: notificationPort,
-        getVenueName: async (venueId) => {
-          const venue = await fastify.services.venueService.getById(venueId);
-          return venue?.name ?? null;
-        },
-        onQueueChanged: (venueId) => fastify.reservationEvents.emitWaitlistChanged(venueId),
-      })
-  );
+    createDefaultWaitlistNotifier(notifierRuntime, {
+      emailAdapter: notificationPort,
+      getVenueName: async (venueId) => {
+        const venue = await fastify.services.venueService.getById(venueId);
+        return venue?.name ?? null;
+      },
+      onQueueChanged: (venueId) => fastify.reservationEvents.emitWaitlistChanged(venueId),
+    });
   fastify.decorate("waitlistNotifier", waitlistNotifier);
 
   // Wire the live reservation events emitter — the single instance SSE clients
@@ -480,7 +479,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     options.services?.slotAlertService ??
     createDefaultSlotAlertService({
       dispatcher: notificationPort,
-      smsAdapter: notifierRuntime.smsAdapter,
+      smsAdapter: notifierRuntime.smsAdapter && suppressDemoSends(notifierRuntime.smsAdapter),
       claimBaseUrl: resolveManageBaseUrl(process.env),
       watchHold: claimedHolds.start,
       scheduleExpiry: async ({ alertId, venueId, claimToken, delayMs, rescheduledAt }) => {
