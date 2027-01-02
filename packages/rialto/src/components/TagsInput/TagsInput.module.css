@@ -23,6 +23,8 @@
   gap: var(--rialto-space-2xs);
   min-inline-size: 0;
   max-inline-size: 100%;
+  box-sizing: border-box;
+  min-block-size: var(--rialto-control-md-height);
   padding: var(--rialto-space-2xs) var(--rialto-space-sm);
   border-radius: var(--rialto-radius-default);
   transition:

@@ -49,7 +49,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   gap: var(--rialto-space-sm);
-  align-items: end;
+  align-items: start;
 }
 
 .dateField {

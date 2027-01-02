@@ -17,6 +17,10 @@
 .control {
   display: inline-flex;
   align-items: stretch;
+  box-sizing: border-box;
+  --rialto-control-height: var(--rialto-control-md-height);
+  block-size: var(--rialto-control-height);
+  min-block-size: var(--rialto-control-height);
   border-radius: var(--rialto-radius-default);
   transition: box-shadow var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
@@ -101,7 +105,9 @@
 
   width: 72px;
   caret-color: var(--rialto-input-caret);
-  padding: var(--rialto-space-xs) var(--rialto-space-sm);
+  padding-block: 0;
+  padding-inline: var(--rialto-space-sm);
+  block-size: 100%;
   border-radius: 0;
   font-family: var(--rialto-font-mono);
   font-size: var(--rialto-text-base);
@@ -137,9 +143,15 @@
   color: var(--rialto-input-selection-text);
 }
 
+.small .control,
+.small {
+  --rialto-control-height: var(--rialto-control-sm-height);
+}
+
 .small .input {
   width: 56px;
-  padding: var(--rialto-space-2xs) var(--rialto-space-xs);
+  padding-block: 0;
+  padding-inline: var(--rialto-space-xs);
   font-size: var(--rialto-text-sm);
 }
 
@@ -147,9 +159,15 @@
   width: 44px;
 }
 
+.large .control,
+.large {
+  --rialto-control-height: var(--rialto-control-lg-height);
+}
+
 .large .input {
   width: 88px;
-  padding: var(--rialto-space-sm) var(--rialto-space-md);
+  padding-block: 0;
+  padding-inline: var(--rialto-space-md);
   font-size: var(--rialto-text-lg);
 }
 

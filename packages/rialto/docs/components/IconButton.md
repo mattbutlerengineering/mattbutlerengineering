@@ -18,7 +18,7 @@ As Button: default, hover, focus, pressed, disabled, loading (it spreads Button 
 
 - `aria-label` is required by the type, so an icon-only control always has a name.
 - Everything in [Button](Button.md) applies, since it renders one.
-- Touch: every size is at least a 44px square under `(pointer: coarse)` (ADR-054). On a mouse, sizes are 28, 36 and 44.
+- Touch: every size is at least a 44px square under `(pointer: coarse)` (ADR-054). On a mouse, sizes match the control scale: 32, 40 and 48 (ADR-108).
 - The icon is passed as children and not marked `aria-hidden` by IconButton; pass an icon with `aria-hidden` so the name is not read twice.
 
 ## Consistency

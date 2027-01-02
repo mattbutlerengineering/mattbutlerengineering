@@ -190,6 +190,7 @@ export const generatedSchemas = {
     disabledReason: z.string().optional(),
     required: z.boolean().optional(),
     showOptional: z.boolean().optional(),
+    size: z.enum(["lg", "md", "sm"]).optional(),
   }),
   DateRange: z.object({
     min: z.string().optional(),
@@ -365,6 +366,7 @@ export const generatedSchemas = {
     startIcon: z.string().optional(),
     endIcon: z.string().optional(),
     showOptional: z.boolean().optional(),
+    size: z.enum(["lg", "md", "sm"]).optional(),
   }),
   InputGroup: z.object({
     "aria-label": z.string().optional(),
@@ -511,6 +513,7 @@ export const generatedSchemas = {
     disabledReason: z.string().optional(),
     "aria-label": z.string().optional(),
     "aria-labelledby": z.string().optional(),
+    size: z.enum(["lg", "md", "sm"]).optional(),
   }),
   Sidebar: z.object({
     items: z.array(z.union([z.object({ id: z.string(), label: z.string(), icon: z.string().optional(), href: z.string().optional(), active: z.boolean().optional(), disabled: z.boolean().optional() }), z.object({ label: z.string().optional(), items: z.array(z.object({ id: z.string(), label: z.string(), icon: z.string().optional(), href: z.string().optional(), active: z.boolean().optional(), disabled: z.boolean().optional() })) })])),
@@ -647,6 +650,7 @@ export const generatedSchemas = {
     label: z.string().optional(),
     placeholder: z.string().optional(),
     placement: z.enum(["bottom", "left", "right", "top"]).optional(),
+    size: z.enum(["lg", "md", "sm"]).optional(),
   }),
   TimeSlots: z.object({
     date: z.string().max(40),

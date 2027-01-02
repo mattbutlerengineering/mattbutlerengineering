@@ -21,6 +21,7 @@
 
   /* As wide as its field, like Input: unsized, a textarea falls back to its ~20-column default. */
   width: 100%;
+  box-sizing: border-box;
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
   border-radius: var(--rialto-radius-default);
   font-family: var(--rialto-font-sans);
@@ -29,7 +30,7 @@
   color: var(--rialto-text-primary);
   line-height: var(--rialto-leading-relaxed);
   resize: vertical;
-  min-height: 80px;
+  min-block-size: calc(var(--rialto-control-md-height) * 2);
   transition:
     border-color var(--rialto-duration-standard) var(--rialto-ease-precision),
     box-shadow var(--rialto-duration-standard) var(--rialto-ease-precision);

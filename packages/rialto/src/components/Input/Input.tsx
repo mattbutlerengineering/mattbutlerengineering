@@ -36,6 +36,8 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
   endIcon?: ReactNode;
   /** When true and not required, shows "(optional)" after the label */
   showOptional?: boolean;
+  /** Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-108). */
+  size?: "sm" | "md" | "lg";
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
@@ -49,6 +51,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       startIcon,
       endIcon,
       showOptional: showOptionalProp,
+      size = "md",
       className,
       id,
       readOnly,
@@ -62,6 +65,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const wrapperClass = cn(styles.wrapper, error && styles.error, className);
     const inputClass = cn(
       styles.input,
+      size !== "md" && styles[size],
       !!startIcon && styles.inputWithStartIcon,
       !!endIcon && styles.inputWithEndIcon
     );
