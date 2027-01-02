@@ -1,5 +1,15 @@
 # @mattbutlerengineering/rialto
 
+## 4.3.1
+
+### Patch Changes
+
+- [#15714](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15714) [`ab5d788`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/ab5d78806342306f06cac1df864978379b82f8c6) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Dialog no longer closes when a drag that starts inside it ends on the backdrop.
+
+- [#15702](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15702) [`2543c66`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/2543c66033fd40c92f274b3cde9fd18407d0c9bc) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - On touch screens, ConfirmDialog buttons and Toast's action and close are now at least 44px. Mouse density is unchanged.
+
+- [#15677](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/15677) [`162a25d`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/162a25d6be265c9da93f9889ff65b42cca15aca0) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Listbox, Tree and ChatHistory: repeating a letter now steps through every item that starts with it, as Select does.
+
 ## 4.3.0
 
 ### Minor Changes
