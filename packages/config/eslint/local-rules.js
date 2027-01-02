@@ -163,6 +163,16 @@ export default {
         const TARGET_COMPONENTS = new Set(["Input", "Select", "TextArea"]);
         const LABEL_ATTRS = new Set(["label", "aria-label", "aria-labelledby"]);
 
+        // `label=""` or `label={" "}` renders no <label>, so it names nothing.
+        const isBlankLiteral = (value) => {
+          const literal = value?.type === "JSXExpressionContainer" ? value.expression : value;
+          return (
+            literal?.type === "Literal" &&
+            typeof literal.value === "string" &&
+            literal.value.trim() === ""
+          );
+        };
+
         return {
           JSXOpeningElement(node) {
             if (node.name.type !== "JSXIdentifier" || !TARGET_COMPONENTS.has(node.name.name)) {
@@ -178,7 +188,9 @@ export default {
 
             const hasAccessibleName = node.attributes.some(
               (attribute) =>
-                attribute.type === "JSXAttribute" && LABEL_ATTRS.has(attribute.name.name)
+                attribute.type === "JSXAttribute" &&
+                LABEL_ATTRS.has(attribute.name.name) &&
+                !isBlankLiteral(attribute.value)
             );
 
             if (!hasAccessibleName) {

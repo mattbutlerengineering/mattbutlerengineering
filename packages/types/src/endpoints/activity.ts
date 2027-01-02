@@ -13,6 +13,8 @@ const API_ROOT = "/api";
 export const ACTIVITY_PATH = `${API_ROOT}/venues/activity` as const;
 export const ACTIVITY_DEFAULT_LIMIT = 30;
 export const ACTIVITY_MAX_LIMIT = 100;
+/** Longest `q` the server accepts; the Activity search box and `?q=` stay within it (#15771). */
+export const ACTIVITY_SEARCH_MAX_LENGTH = 100;
 
 export const ACTIVITY_CATEGORIES = ["reservation", "table", "availability"] as const;
 export const ActivityCategorySchema = z.enum(ACTIVITY_CATEGORIES);
@@ -36,7 +38,7 @@ export const ActivityQuerySchema = z.object({
   from: z.string().min(1).optional(),
   /** ISO-8601 date (`YYYY-MM-DD`) or timestamp (inclusive upper bound). */
   to: z.string().min(1).optional(),
-  q: z.string().max(100).optional(),
+  q: z.string().max(ACTIVITY_SEARCH_MAX_LENGTH).optional(),
   /**
    * Comma-separated codes of the entries whose words on the caller's screen hold `q`, e.g.
    * `reservation:cancelled,table:DIRTY`. They match too, since `summary` is always English.

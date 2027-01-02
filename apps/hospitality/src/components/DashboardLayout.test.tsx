@@ -319,7 +319,7 @@ describe("DashboardLayout", () => {
   /* #15506: the whole trail wrapped to three lines beside the bar's controls on a phone. */
   it.each([
     ["a phone", true, ["Availability", "Booking rules"]],
-    ["a wider screen", false, ["Home", "Manage", "Availability", "Booking rules"]],
+    ["a wider screen", false, ["Home", "Availability", "Booking rules"]],
   ])("shows the breadcrumb that fits %s", (_, isPhone, labels) => {
     const matchMedia = vi.spyOn(window, "matchMedia").mockImplementation(
       (query) =>
@@ -682,29 +682,22 @@ describe("DashboardLayout", () => {
       expect(items[0]!.querySelector("[aria-current='page']")).not.toBeNull();
     });
 
-    it("shows Home > Tonight > Timeline on the timeline route, Home linking to /dashboard", async () => {
+    it("shows Home > Timeline on the timeline route, Home linking to /dashboard", async () => {
       renderLayout("/timeline");
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items.map((item) => item.textContent)).toEqual(["Home", "Tonight", "Timeline"]);
-      // The section crumb is a label, not a link.
-      expect(items[1]!.querySelector("button")).toBeNull();
-      expect(items[1]!.querySelector("a")).toBeNull();
+      expect(items.map((item) => item.textContent)).toEqual(["Home", "Timeline"]);
       const home = items[0]!.querySelector("button");
       expect(home).not.toBeNull();
       await userEvent.click(home!);
       expect(screen.getByText("Dashboard Content")).toBeInTheDocument();
     });
 
-    it("shows Home > Guests & insights > Guests on the guests route", () => {
+    it("shows Home > Guests on the guests route", () => {
       renderLayout("/guests");
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items.map((item) => item.textContent)).toEqual([
-        "Home",
-        "Guests & insights",
-        "Guests",
-      ]);
+      expect(items.map((item) => item.textContent)).toEqual(["Home", "Guests"]);
       // Last item is current page (no onClick)
-      expect(items[2]!.querySelector("[aria-current='page']")).not.toBeNull();
+      expect(items[1]!.querySelector("[aria-current='page']")).not.toBeNull();
     });
 
     it("shows Home > Floor Plan on the floor-plans route", () => {
@@ -760,25 +753,21 @@ describe("DashboardLayout", () => {
     ] as const)("never reads Details on %s", (path, labels) => {
       renderLayout(path);
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items.map((item) => item.textContent)).toEqual(["Home", "Manage", ...labels]);
+      expect(items.map((item) => item.textContent)).toEqual(["Home", ...labels]);
       expect(document.title).toContain(labels.at(-1));
     });
 
-    it("shows Home > Tonight > Tonight's Service on the briefing route (A10.4)", () => {
+    it("shows Home > Tonight's Service on the briefing route (A10.4)", () => {
       renderLayout("/briefing");
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items.map((item) => item.textContent)).toEqual([
-        "Home",
-        "Tonight",
-        "Tonight's Service",
-      ]);
-      expect(items[2]!.querySelector("[aria-current='page']")).not.toBeNull();
+      expect(items.map((item) => item.textContent)).toEqual(["Home", "Tonight's Service"]);
+      expect(items[1]!.querySelector("[aria-current='page']")).not.toBeNull();
     });
 
-    it("shows Home > Account > Settings on the settings route", () => {
+    it("shows Home > Settings on the settings route", () => {
       renderLayout("/settings");
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items.map((item) => item.textContent)).toEqual(["Home", "Account", "Settings"]);
+      expect(items.map((item) => item.textContent)).toEqual(["Home", "Settings"]);
     });
 
     it("shows Home > Events on the events route, not Page not found (#12429)", () => {
@@ -801,14 +790,14 @@ describe("DashboardLayout", () => {
     it("shows Home > Host stand on the host route, not Page not found (#12429)", () => {
       renderLayout("/host");
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items.map((item) => item.textContent)).toEqual(["Home", "Tonight", "Host stand"]);
+      expect(items.map((item) => item.textContent)).toEqual(["Home", "Host stand"]);
       expect(document.title).toContain("Host stand");
     });
 
     it("titles /help by its name (#15351)", () => {
       renderLayout("/help");
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items.map((item) => item.textContent)).toEqual(["Home", "Account", "Help"]);
+      expect(items.map((item) => item.textContent)).toEqual(["Home", "Help"]);
       expect(document.title).toBe("Help · Hospitality");
     });
 
@@ -816,9 +805,21 @@ describe("DashboardLayout", () => {
       renderLayout("/help/nope");
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
       const crumbs = items.map((item) => item.textContent);
-      expect(crumbs).toEqual(["Home", "Account", "Help", "Page not found"]);
+      expect(crumbs).toEqual(["Home", "Help", "Page not found"]);
       expect(document.title).toBe("Page not found · Hospitality");
     });
+
+    it.each(["/timeline", "/guests", "/availability", "/settings"])(
+      "never shows a sidebar group label as a breadcrumb on %s (#15742, #15743)",
+      (path) => {
+        renderLayout(path);
+        const items = screen.getAllByTestId(/^breadcrumb-item-/);
+        const crumbs = items.map((item) => item.textContent);
+        for (const sectionLabel of ["Tonight", "Guests & insights", "Manage", "Account"]) {
+          expect(crumbs, `${path}: ${JSON.stringify(crumbs)}`).not.toContain(sectionLabel);
+        }
+      }
+    );
 
     it("Home breadcrumb links to /timeline", async () => {
       renderLayout("/guests");

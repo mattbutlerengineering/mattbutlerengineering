@@ -3,6 +3,7 @@ import type * as RialtoModule from "@mattbutlerengineering/rialto";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
+import { EventRequestBodySchema } from "@mbe/types/schemas";
 import { EventRequestForm } from "./EventRequestForm.js";
 import enUS from "../../i18n/catalogs/en-US.json";
 import { localeRuntime } from "../../i18n/runtime.js";
@@ -145,6 +146,25 @@ describe("EventRequestForm", () => {
       expect(requestEvent).not.toHaveBeenCalled();
     }
   );
+
+  // Over these the server refuses the request, and the guest is not told why.
+  const text = (length: number) => "a".repeat(length);
+  it.each([
+    ["guestName", enUS.bookingWidget.eventRequest.name, text],
+    ["guestEmail", enUS.bookingWidget.eventRequest.email, (n: number) => "@b.co".padStart(n, "a")],
+    ["guestPhone", enUS.bookingWidget.eventRequest.phone, (n: number) => "5551234".padEnd(n, "-")],
+    ["occasion", enUS.bookingWidget.eventRequest.occasion, text],
+    ["notes", enUS.bookingWidget.eventRequest.notes, text],
+  ] as const)("caps %s at the longest value the server accepts", (field, label, valueOf) => {
+    renderForm();
+    // The label matches by prefix: a required field's text carries an asterisk.
+    const control = screen.getByLabelText(label, { exact: false });
+    const cap = Number(control.getAttribute("maxlength"));
+    const schema = EventRequestBodySchema.shape[field];
+
+    expect(schema.safeParse(valueOf(cap)).success).toBe(true);
+    expect(schema.safeParse(valueOf(cap + 1)).success).toBe(false);
+  });
 
   it("shows server phone and notes errors inline on a 422", async () => {
     requestEvent.mockRejectedValue(
