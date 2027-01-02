@@ -1,25 +1,25 @@
 {
   "schema": "acmm-report/v2",
-  "generatedAt": "2027-01-01T12:20:10.846Z",
+  "generatedAt": "2027-01-02T11:14:35.889Z",
   "repo": {
     "currentLevel": 6,
     "levelName": "Fully Autonomous",
     "role": "Strategist",
-    "lastRun": "2027-01-01T12:20:09.627Z",
+    "lastRun": "2027-01-02T11:14:34.846Z",
     "summary": {
       "detected": 83,
       "total": 83,
       "coverage": 1
     },
     "behavioral": {
-      "ciFlakeRate": 0.035035035035035036,
-      "agentPrAcceptanceRate": 0.9735576923076923,
-      "agentPrRevertRate": 0.0012345679012345679,
-      "evalPassRate": 0.2857,
+      "ciFlakeRate": 0.03406813627254509,
+      "agentPrAcceptanceRate": 0.9720194647201946,
+      "agentPrRevertRate": 0.0012515644555694619,
+      "evalPassRate": 0.4,
       "evalsStale": false,
-      "evalsLastRun": "2026-12-25T17:16:41.860Z",
+      "evalsLastRun": "2027-01-01T16:50:01.127Z",
       "evalsWindowDays": 30,
-      "evalsResultCount": 14
+      "evalsResultCount": 20
     },
     "checks": {
       "acmm:prereq-test-suite": {
@@ -277,7 +277,7 @@
         "level": 3,
         "name": "ci-flake-rate",
         "passed": true,
-        "value": 0.035035035035035036,
+        "value": 0.03406813627254509,
         "threshold": 0.2,
         "unverifiable": false
       },
@@ -285,7 +285,7 @@
         "level": 4,
         "name": "agent-pr-acceptance",
         "passed": true,
-        "value": 0.9735576923076923,
+        "value": 0.9720194647201946,
         "threshold": 0.5,
         "unverifiable": false
       },
@@ -301,7 +301,7 @@
         "level": 6,
         "name": "agent-pr-revert-rate",
         "passed": true,
-        "value": 0.0012345679012345679,
+        "value": 0.0012515644555694619,
         "threshold": 0.1,
         "unverifiable": false
       },
@@ -309,7 +309,7 @@
         "level": 6,
         "name": "human-touch-ratio",
         "passed": true,
-        "value": 0.19382716049382717,
+        "value": 0.13391739674593242,
         "threshold": 0.5,
         "unverifiable": false
       }
