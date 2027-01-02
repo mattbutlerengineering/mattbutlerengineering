@@ -10,6 +10,12 @@
   --color-foreground: var(--rialto-text-primary);
 }
 
+.noscript-fallback {
+  padding: var(--rialto-space-xl);
+  text-align: center;
+  font-family: var(--rialto-font-sans);
+}
+
 /* Constrain viewport so the app shell (not body/html) scrolls */
 html,
 body {

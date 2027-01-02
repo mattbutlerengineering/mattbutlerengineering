@@ -71,8 +71,22 @@ describe("buildCspDirectives", () => {
     expect(csp).toMatch(/frame-src[^;]*https:\/\/hooks\.stripe\.com/);
   });
 
-  it("allows unsafe-inline in style-src (CSS nonces less critical)", () => {
-    expect(buildCspDirectives(nonce)).toContain("style-src 'self' 'unsafe-inline'");
+  it("never allows 'unsafe-inline' in any style directive (#15758)", () => {
+    const policies = [
+      buildCspDirectives(nonce),
+      buildCspDirectives(nonce, { extraConnectSrc: ["https://example.test"] }),
+      buildCspDirectives(nonce, { kvPolicy: {} }),
+    ];
+    for (const csp of policies) {
+      for (const directive of csp.split("; ")) {
+        if (!directive.startsWith("style-src")) continue;
+        expect(directive).not.toMatch(/'unsafe-inline'/);
+      }
+    }
+  });
+
+  it("nonces style-src so a <style> element can carry the request nonce (#15758)", () => {
+    expect(buildCspDirectives(nonce)).toContain(`style-src 'nonce-${nonce}' 'self'`);
   });
 
   it("includes google fonts in style-src", () => {
@@ -169,7 +183,7 @@ describe("buildCspDirectives", () => {
     const expected = [
       "default-src 'self'",
       `script-src 'nonce-${nonce}' 'self' https://js.stripe.com`,
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      `style-src 'nonce-${nonce}' 'self' https://fonts.googleapis.com`,
       "img-src 'self' data: https:",
       "font-src 'self' https://fonts.gstatic.com",
       `connect-src 'self' ${AUTH0_ORIGIN} https://api.mattbutlerengineering.com ${SENTRY_INGEST_ORIGIN}`,
@@ -269,5 +283,19 @@ describe("injectNonceIntoHtml", () => {
     const html = "<script>const x = 42;</script>";
     const result = injectNonceIntoHtml(html, "n1");
     expect(result).toContain("const x = 42;");
+  });
+
+  it("adds nonce attribute to <style> tags (#15758)", () => {
+    const html = "<style>body{margin:0}</style>";
+    const result = injectNonceIntoHtml(html, "abc123");
+    expect(result).toContain('<style nonce="abc123">');
+    expect(result).toContain("body{margin:0}");
+  });
+
+  it("nonces both script and style tags in one document", () => {
+    const html = "<style>p{}</style><script>a()</script>";
+    const result = injectNonceIntoHtml(html, "n2");
+    expect(result).toContain('<style nonce="n2">');
+    expect(result).toContain('<script nonce="n2">');
   });
 });

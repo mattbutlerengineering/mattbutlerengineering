@@ -17,6 +17,7 @@ function needs({ hasCode = "true", results = {} } = {}) {
     "static-checks": { result: "success", outputs: {} },
     build: { result: "success", outputs: {} },
     test: { result: "success", outputs: {} },
+    "csp-sweep": { result: "success", outputs: {} },
     "a11y-attribution": { result: "skipped", outputs: {} },
     "docs-format": { result: "skipped", outputs: {} },
   };
@@ -52,6 +53,7 @@ describe("evaluateRequiredResults", () => {
           "static-checks": "skipped",
           build: "skipped",
           test: "skipped",
+          "csp-sweep": "skipped",
         },
       })
     );
@@ -95,6 +97,7 @@ describe("evaluateRequiredResults", () => {
           "static-checks": "skipped",
           build: "skipped",
           test: "skipped",
+          "csp-sweep": "skipped",
         },
       })
     );
@@ -102,7 +105,7 @@ describe("evaluateRequiredResults", () => {
     expect(verdict.errors.join("\n")).toMatch(/prepare must succeed/);
   });
 
-  it.each(["static-checks", "build", "test"])(
+  it.each(["static-checks", "build", "test", "csp-sweep"])(
     "fails when has_code is true but %s skipped (a leaf if: cannot quietly skip a check)",
     (job) => {
       const verdict = evaluateRequiredResults(
@@ -126,6 +129,7 @@ describe("evaluateRequiredResults", () => {
           "static-checks": "skipped",
           build: "skipped",
           test: "skipped",
+          "csp-sweep": "skipped",
           "docs-format": "success",
         },
       })
