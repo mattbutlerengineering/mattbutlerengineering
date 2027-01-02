@@ -631,6 +631,7 @@
       "chat": "Chat",
       "menus": "Menus",
       "availability": "Availability",
+      "floorPlans": "Floor Plans",
       "events": "Events",
       "activity": "Activity"
     }
