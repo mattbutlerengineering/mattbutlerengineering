@@ -79,7 +79,7 @@ export function NumberInputPage() {
     >
       {/* ── Interactive ───────────────────────────────────────────── */}
       <Section title="Interactive">
-        <Stack direction="row" gap="sm" align="end" wrap>
+        <Stack direction="row" gap="sm" align="start" wrap>
           <NumberInput
             label="Lap Count"
             value={lapCount}
@@ -111,7 +111,7 @@ export function NumberInputPage() {
 
       {/* ── Sizes ─────────────────────────────────────────────────── */}
       <Section title="Sizes">
-        <Stack direction="row" gap="sm" align="end" wrap>
+        <Stack direction="row" gap="sm" align="start" wrap>
           <NumberInput label="Small" value={7} onChange={() => {}} size="small" />
           <NumberInput label="Large" value={42} onChange={() => {}} size="large" />
         </Stack>
@@ -119,7 +119,7 @@ export function NumberInputPage() {
 
       {/* ── States ────────────────────────────────────────────────── */}
       <Section title="States">
-        <Stack direction="row" gap="sm" align="end" wrap>
+        <Stack direction="row" gap="sm" align="start" wrap>
           <NumberInput label="Default" value={42} onChange={() => {}} />
           <NumberInput
             label="Error"
@@ -139,7 +139,7 @@ export function NumberInputPage() {
             <Text variant="label" color="primary">
               Pit Strategy Settings
             </Text>
-            <Stack direction="row" gap="sm" align="end" wrap>
+            <Stack direction="row" gap="sm" align="start" wrap>
               <NumberInput
                 label="Target Lap"
                 value={targetLap}

@@ -53,7 +53,7 @@ function InputPlayground() {
         <Checkbox label="Error state" checked={error} onCheckedChange={setError} />
         <Checkbox label="Disabled" checked={disabled} onCheckedChange={setDisabled} />
       </div>
-      <div className={styles.row} style={{ flexWrap: "wrap" }}>
+      <div className={styles.row} style={{ flexWrap: "wrap", alignItems: "flex-start" }}>
         <Input
           label="Label text"
           value={label}
@@ -83,7 +83,7 @@ export function InputPage() {
     >
       {/* ── Variants ──────────────────────────────────────────────── */}
       <Section title="Variants">
-        <Stack direction="row" gap="sm" align="end" wrap>
+        <Stack direction="row" gap="sm" align="start" wrap>
           <Input label="Default" placeholder="e.g. Charles Leclerc" />
           <Input label="With hint" placeholder="F80-001" hint="Alphanumeric, 6+ characters" />
         </Stack>
@@ -91,7 +91,7 @@ export function InputPage() {
 
       {/* ── Types ─────────────────────────────────────────────────── */}
       <Section title="Input Types">
-        <Stack direction="row" gap="sm" align="end" wrap>
+        <Stack direction="row" gap="sm" align="start" wrap>
           <Input label="Text" placeholder="Driver name" type="text" />
           <Input label="Email" placeholder="driver@team.com" type="email" />
           <Input label="Password" placeholder="••••••••" type="password" />
@@ -101,7 +101,7 @@ export function InputPage() {
 
       {/* ── States ────────────────────────────────────────────────── */}
       <Section title="States">
-        <Stack direction="row" gap="sm" align="end" wrap>
+        <Stack direction="row" gap="sm" align="start" wrap>
           <Input label="Default" placeholder="Enabled" />
           <Input label="Error" placeholder="Required" error hint="This field is required" />
           <Input label="Disabled" placeholder="Not editable" disabled />
@@ -122,7 +122,7 @@ export function InputPage() {
             <Text variant="label" color="primary">
               Driver Profile
             </Text>
-            <Stack direction="row" gap="sm" align="end" wrap>
+            <Stack direction="row" gap="sm" align="start" wrap>
               <Input label="First Name" placeholder="Charles" />
               <Input label="Last Name" placeholder="Leclerc" />
             </Stack>

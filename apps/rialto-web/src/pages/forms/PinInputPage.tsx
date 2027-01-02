@@ -118,7 +118,7 @@ export function PinInputPage() {
 
       {/* ── Length ────────────────────────────────────────────────── */}
       <Section title="Length">
-        <Stack direction="row" gap="sm" align="end" wrap>
+        <Stack direction="row" gap="sm" align="start" wrap>
           <PinInput label="4-digit (default)" />
           <PinInput label="6-digit" length={6} />
         </Stack>
@@ -126,7 +126,7 @@ export function PinInputPage() {
 
       {/* ── Type ──────────────────────────────────────────────────── */}
       <Section title="Type">
-        <Stack direction="row" gap="sm" align="end" wrap>
+        <Stack direction="row" gap="sm" align="start" wrap>
           <PinInput label="Numeric" hint="Digits only" />
           <PinInput label="Alphanumeric" type="alphanumeric" hint="Letters or digits" />
           <PinInput label="Masked" mask hint="Hidden input" />
@@ -135,7 +135,7 @@ export function PinInputPage() {
 
       {/* ── Sizes ─────────────────────────────────────────────────── */}
       <Section title="Sizes">
-        <Stack direction="row" gap="sm" align="end" wrap>
+        <Stack direction="row" gap="sm" align="start" wrap>
           <PinInput label="Small" size="sm" />
           <PinInput label="Medium" size="md" />
           <PinInput label="Large" size="lg" />
@@ -144,7 +144,7 @@ export function PinInputPage() {
 
       {/* ── States ────────────────────────────────────────────────── */}
       <Section title="States">
-        <Stack direction="row" gap="sm" align="end" wrap>
+        <Stack direction="row" gap="sm" align="start" wrap>
           <PinInput label="Default" />
           <PinInput label="With value" value="42" />
           <PinInput label="Error" error hint="Invalid code" />
