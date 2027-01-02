@@ -64,7 +64,8 @@ describe("ProfileCard", () => {
     });
     expect(await screen.findByText("Profile updated")).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Edit Profile" })).toHaveFocus();
+    // Focus moves back on the next frame, which can land after the toast.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Edit Profile" })).toHaveFocus());
   });
 
   it("asks for the picture to be removed when its address is blanked", async () => {
