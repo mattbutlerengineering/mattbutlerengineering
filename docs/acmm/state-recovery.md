@@ -1,49 +1,33 @@
 # ACMM State Recovery
 
-`.claude/acmm/state.json` is a git-tracked file. Every `acmm-regression.yml`
-run that finds a change opens an automation PR containing the new state (see
-`.github/workflows/acmm-regression.yml`) — the file lands on `main` when that
-PR merges, not automatically on every run. Once merged, its own `git log`
-history on `main` is the backup — there is no separate backup workflow or
-artifact to manage.
+The daily run keeps `state.json` on the orphan `metrics-data` branch as
+`acmm/state.json` (#15791). That branch's history is the backup. The copy on
+`main` only seeds the branch and holds the hand-set fields (`levelCap`,
+`honestAuditNote`), which `scripts/acmm-data.mjs restore` takes from `main`.
 
 ## Recovery Steps
 
-1. **Find the last good commit:**
+1. **Check out the data branch:**
 
    ```bash
-   git log --oneline -- .claude/acmm/state.json
+   node scripts/metrics-data.mjs pull
    ```
 
-2. **Inspect a prior version without touching the working tree:**
+2. **Find the last good commit:**
 
    ```bash
-   git show <sha>:.claude/acmm/state.json | python3 -m json.tool | head -20
+   git -C .metrics-data log --oneline -- acmm/state.json
    ```
 
-3. **Restore it:**
+3. **Restore it and push:**
 
    ```bash
-   git checkout <sha> -- .claude/acmm/state.json
+   git -C .metrics-data checkout <sha> -- acmm/state.json
+   node scripts/metrics-data.mjs push -m "chore(metrics): restore ACMM state"
    ```
 
-4. **Re-run the audit to regenerate the report:**
+4. **Verify with a fresh run:**
 
    ```bash
-   node plugins/acmm/scripts/audit.js
+   gh workflow run acmm-regression.yml
    ```
-
-5. **Verify restoration:**
-
-   ```bash
-   cat .claude/acmm/state.json | python3 -m json.tool | head -5
-   ```
-
-## History
-
-Before #5854, a separate `acmm-state-backup.yml` workflow uploaded weekly
-`state.json`/`report.md` snapshots as GitHub Actions artifacts (90-day
-retention) for recovery. It was retired: `state.json` is already git-tracked
-and lands on `main` on every merged audit run, so a second, artifact-based
-backup of a file git already versions added no recovery capability that
-`git log`/`git show`/`git checkout` didn't already provide.

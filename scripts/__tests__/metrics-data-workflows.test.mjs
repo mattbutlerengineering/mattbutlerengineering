@@ -25,10 +25,10 @@ const DATA_ONLY_WRITERS = [
   "pr-metrics",
   "sentry-error-counts",
 ];
-/** Also commits a main-located file through a PR (none today). */
-const MIXED_WRITERS = [];
+/** Also commits a main-located file through a PR (docs only). */
+const MIXED_WRITERS = ["acmm-regression"];
 /** Read telemetry without writing it. */
-const READERS = ["acmm-regression", "nightly-compliance", "auto-qa-tune"];
+const READERS = ["nightly-compliance", "auto-qa-tune"];
 
 const stepsOf = (name) =>
   Object.values(loadWorkflow(workflowPath(name)).jobs).flatMap((j) => j.steps);
