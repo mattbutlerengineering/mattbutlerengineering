@@ -8,7 +8,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
   gap: var(--rialto-space-sm);
-  align-items: end;
+  align-items: start;
 }
 
 .ruleList {

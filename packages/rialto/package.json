@@ -719,6 +719,7 @@
     "build-storybook": "storybook build",
     "test:storybook": "vitest run --config vitest.config.storybook.ts",
     "test:visual": "playwright test --config playwright.visual.config.ts",
+    "test:control-heights": "playwright test --config playwright.control-heights.config.ts",
     "test:visual:update": "playwright test --config playwright.visual.config.ts --update-snapshots"
   },
   "peerDependencies": {

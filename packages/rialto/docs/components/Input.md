@@ -20,12 +20,13 @@ Default, hover, focus, disabled (`disabledReason` shows why, in a tooltip, and n
 - `error` sets `aria-invalid` and swaps the hint for an error message with `role="alert"` linked by `aria-describedby`; the hint otherwise uses a polite status region (`useField`).
 - The required marker is `aria-hidden`; the input itself carries `required`.
 - Start and end icons are `aria-hidden`.
+- Height: `sm`/`md`/`lg` read `--rialto-control-{sm,md,lg}-height` (ADR-108). Default is `md` (40px).
 - Touch: 44px minimum block size under `(pointer: coarse)` (ADR-054).
 - Keyboard and focus: native.
 
 ## Consistency
 
-Control height tokens are shared with Button (ADR-054). Icons sit at the start (search, lock) or end (clear, unit). The hint and error share one slot, so the error replaces the hint; write the error as the fix.
+Control height tokens are shared with Button (ADR-108). Icons sit at the start (search, lock) or end (clear, unit). The hint and error share one slot, so the error replaces the hint; write the error as the fix.
 
 ## Do and don't
 

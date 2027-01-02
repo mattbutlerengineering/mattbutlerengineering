@@ -3,9 +3,8 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * ADR-054: touch devices get a 44px floor on every Button and Input size. Mouse
- * density is unchanged: a desktop `min-block-size` from the 40px size token grew
- * rows past the availability page height budgets, so it is deliberately absent.
+ * ADR-108: every control and button of a size reads the shared height token.
+ * ADR-054's touch floor stays: 44px under (pointer: coarse).
  */
 const css = (name: string): string =>
   readFileSync(resolve(__dirname, name, `${name}.module.css`), "utf8").replace(
@@ -13,24 +12,70 @@ const css = (name: string): string =>
     ""
   );
 
-describe("mouse density is unchanged; only touch gets a height floor", () => {
-  it("Button sizes set no min-block-size outside the coarse-pointer query", () => {
-    const source = css("Button").replace(/@media[^{]*\{[\s\S]*?\n\}/g, "");
-    expect(source).not.toContain("min-block-size");
+const tokens = readFileSync(resolve(__dirname, "../tokens/component-tokens.css"), "utf8");
+
+describe("ADR-108 shared control-height tokens", () => {
+  it("declares sm/md/lg and the touch floor", () => {
+    expect(tokens).toContain("--rialto-control-sm-height: 32px");
+    expect(tokens).toContain("--rialto-control-md-height: 40px");
+    expect(tokens).toContain("--rialto-control-lg-height: 48px");
+    expect(tokens).toContain("--rialto-control-touch-min: 44px");
   });
 
-  it("Input sets no min-block-size outside the coarse-pointer query", () => {
-    const source = css("Input").replace(/@media[^{]*\{[\s\S]*?\n\}/g, "");
-    expect(source).not.toContain("min-block-size");
+  it.each([
+    ["Input", ".input", "--rialto-control-md-height"],
+    ["Select", ".trigger", "--rialto-control-md-height"],
+    ["Button", ".button", "--rialto-control-md-height"],
+    ["Autocomplete", ".input", "--rialto-control-md-height"],
+    ["Combobox", ".control", "--rialto-control-md-height"],
+    ["TagsInput", ".box", "--rialto-control-md-height"],
+    ["NumberInput", ".control", "--rialto-control-md-height"],
+    ["SegmentedControl", ".track", "--rialto-control-md-height"],
+    ["IconButton", ".iconButton", "--rialto-control-md-height"],
+  ] as const)("%s %s reads %s", (name, _selector, token) => {
+    expect(css(name)).toContain(token);
   });
 
-  it("touch devices get a 44px floor on Button and Input", () => {
-    expect(css("Button")).toMatch(
-      /pointer: coarse\)\s*\{[^@]*\.button[^{]*\{[^}]*min-block-size: 44px/
+  it("Button sm and lg read the matching tokens", () => {
+    expect(css("Button")).toContain("--rialto-control-sm-height");
+    expect(css("Button")).toContain("--rialto-control-lg-height");
+  });
+
+  it("Button keeps the token as a floor so a wrapping card can grow", () => {
+    const button = css("Button");
+    expect(button).toMatch(/\.button\s*\{[^}]*min-block-size:\s*var\(--rialto-control-height\)/);
+    expect(button).not.toMatch(
+      /\.button\s*\{[^}]*[^-]block-size:\s*var\(--rialto-control-height\)/
     );
+  });
+
+  it("PinInput cells stay square when a narrow card shrinks their width", () => {
+    const pin = css("PinInput");
+    expect(pin).toMatch(/\.cell\s*\{[^}]*height:\s*auto/);
+    expect(pin).toMatch(/\.cell\s*\{[^}]*min-height:\s*0/);
+    expect(pin).toMatch(/\.cell\s*\{[^}]*aspect-ratio:\s*1/);
+    expect(pin).not.toMatch(/\.cell\s*\{[^}]*min-block-size:\s*var\(--rialto-control-lg-height\)/);
+  });
+
+  it("touch devices get the 44px floor on Button and Input", () => {
+    expect(css("Button")).toMatch(/pointer: coarse\)[\s\S]*min-block-size: 44px/);
     expect(css("Input")).toMatch(
-      /pointer: coarse\)\s*\{[^@]*\.input\s*\{[^}]*min-block-size: 44px/
+      /pointer: coarse\)[\s\S]*min-block-size: var\(--rialto-control-touch-min\)/
     );
+  });
+});
+
+describe("the touch floor never shrinks a taller size", () => {
+  it("Button lg keeps the lg token under (pointer: coarse)", () => {
+    expect(css("Button")).toMatch(
+      /pointer: coarse\)\s*\{[^@]*\.lg\s*\{[^}]*min-block-size:\s*var\(--rialto-control-lg-height\)/
+    );
+  });
+});
+
+describe("search Input", () => {
+  it("keeps the native clear button", () => {
+    expect(css("Input")).not.toContain("-webkit-search-cancel-button");
   });
 });
 

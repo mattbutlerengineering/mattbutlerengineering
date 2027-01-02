@@ -5,7 +5,13 @@
   align-items: center;
   justify-content: center;
   gap: var(--rialto-space-xs);
-  padding: var(--rialto-space-xs) var(--rialto-space-md);
+  box-sizing: border-box;
+  --rialto-control-height: var(--rialto-control-md-height);
+  /* Floor, not a lock: a single-line button still renders at the token, and a
+     card or row Button whose content wraps can grow past it (ADR-108). */
+  min-block-size: var(--rialto-control-height);
+  padding-block: 0;
+  padding-inline: var(--rialto-space-md);
   border-radius: var(--rialto-radius-default);
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-sm);
@@ -193,22 +199,28 @@
 
 /* ── Sizes ───────────────────────────────────── */
 .sm {
-  padding: var(--rialto-space-2xs) var(--rialto-space-sm);
+  --rialto-control-height: var(--rialto-control-sm-height);
+  padding-inline: var(--rialto-space-sm);
   font-size: var(--rialto-text-xs);
 }
 
 .lg {
-  padding: var(--rialto-space-sm) var(--rialto-space-lg);
+  --rialto-control-height: var(--rialto-control-lg-height);
+  padding-inline: var(--rialto-space-lg);
   font-size: var(--rialto-text-base);
 }
 
 /* Coarse-pointer (touch) devices need a 44px WCAG 2.5.8 target-size floor on
-   every size, so a row of controls stays level; mouse/trackpad density is
-   untouched. */
+   every size, so a row of controls stays level. */
 @media (pointer: coarse) {
   .button,
   .sm {
     min-block-size: 44px;
+  }
+
+  /* lg is already past the floor, and must not drop to it. */
+  .lg {
+    min-block-size: var(--rialto-control-lg-height);
   }
 }
 

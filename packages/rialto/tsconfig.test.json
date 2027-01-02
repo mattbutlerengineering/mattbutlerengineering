@@ -5,6 +5,11 @@
     "noEmit": true,
     "types": ["node", "vitest/globals"]
   },
-  "include": ["scripts/**/*.test.ts", "vitest.global-setup.ts"],
+  "include": [
+    "scripts/**/*.test.ts",
+    "vitest.global-setup.ts",
+    "control-heights/**/*.spec.ts",
+    "playwright.control-heights.config.ts"
+  ],
   "exclude": []
 }
