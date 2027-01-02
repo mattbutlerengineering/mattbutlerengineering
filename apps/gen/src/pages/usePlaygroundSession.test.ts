@@ -1134,7 +1134,7 @@ describe("usePlaygroundSession", () => {
           makeStoredSpec({
             id: "f1",
             kind: "failed",
-            rawLines: [],
+            rawLines: [FAILED_REFINE_MARKER],
             spec: { root: "", elements: {} },
           }),
           makeStoredSpec({ id: "ok" }),
@@ -1145,6 +1145,9 @@ describe("usePlaygroundSession", () => {
       act(() => result.current.selectHistory("f1"));
       expect(result.current.activeSpecId).toBe("f1");
       expect(result.current.actionableSpecId).toBe(null);
+      // The command palette and JSON inspector export whatever these two hold.
+      expect(result.current.displaySpec).toBe(null);
+      expect(result.current.displayRawLines).toEqual([]);
       act(() => result.current.selectHistory("ok"));
       expect(result.current.actionableSpecId).toBe("ok");
     });

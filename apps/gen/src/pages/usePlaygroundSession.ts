@@ -349,11 +349,22 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
 
   const activeEntry = activeId ? specs.find((s) => s.id === activeId) : undefined;
   const activeEntrySpec = activeEntry ? (decodeSpec(activeEntry.spec) ?? undefined) : undefined;
-  const activeEntryRawLines = activeEntry?.rawLines ?? [];
+  // A failed entry holds only placeholders (EMPTY_SPEC, the failed-refine marker): show and export neither.
+  const isFailedEntry = activeEntry?.kind === "failed";
+  const activeEntryRawLines = (activeEntry?.rawLines ?? []).filter(
+    (line) => line !== FAILED_REFINE_MARKER
+  );
 
   const showingHeld = heldId !== null && activeId === heldId && activeEntrySpec !== undefined;
   const displaySpec =
-    pinnedSpec ?? (showingHeld ? activeEntrySpec : isStreaming ? spec : (activeEntrySpec ?? spec));
+    pinnedSpec ??
+    (showingHeld
+      ? activeEntrySpec
+      : isStreaming
+        ? spec
+        : isFailedEntry
+          ? null
+          : (activeEntrySpec ?? spec));
   const displayRawLines = showingHeld
     ? activeEntryRawLines
     : isStreaming
@@ -375,7 +386,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
         : null;
   const canRetry = !activeEntry || !isFailedRefinement(activeEntry);
   const activeSpecId = heldId ?? (!isStreaming && activeId ? activeId : null);
-  const actionableSpecId = activeEntry?.kind === "failed" ? null : activeSpecId;
+  const actionableSpecId = isFailedEntry ? null : activeSpecId;
   // Only the live generation's failure restores rawPrompt; a selected history
   // entry's failure is unrelated to whatever was last typed.
   const failedPrompt = activeId === null && displayError && !isNodeInstruction ? rawPrompt : null;
