@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { Navigate } from "react-router";
 import type { RouteObject } from "react-router";
 import { Spinner } from "@mattbutlerengineering/rialto";
 import { ShowcaseLayout } from "./layouts/ShowcaseLayout";
@@ -124,6 +125,11 @@ export const routeTree: RouteObject[] = [
           // Demos index lives in the showcase shell (sidebar + footer, #8641); the
           // demo pages themselves stay full-page under DemoLayout.
           { path: "demos", element: titled("Demos", <DemosIndexPage />, DEMOS_DESCRIPTION) },
+          // Neither category has an index page; the sidebar (shown on every showcase route,
+          // overview included) is the component/example index, so a bare category URL with no
+          // slug goes there instead of 404ing (#15747).
+          { path: "components", element: <Navigate to="/" replace /> },
+          { path: "examples", element: <Navigate to="/" replace /> },
           ...componentRoutes,
           // Catch-all: unknown URLs get a not-found page inside the shell (sidebar =
           // the component index); the title comes from RouteHead.

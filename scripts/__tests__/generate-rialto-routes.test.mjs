@@ -13,6 +13,7 @@ import { FAMILIES } from "../regen-manifest.mjs";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 const page = (route) => ({ route, kind: "page", source_files: [] });
+const redirect = (route) => ({ route, kind: "redirect", source_files: [] });
 
 describe("collectRialtoRoutes", () => {
   it("keeps concrete and dynamic pages, drops the catch-all, sorts and dedupes", () => {
@@ -24,6 +25,13 @@ describe("collectRialtoRoutes", () => {
       { route: "*", kind: "not-found", source_files: [] },
     ]);
     expect(routes).toEqual(["/", "/demos/drivers/:id", "/privacy"]);
+  });
+
+  // The SPA still answers a redirect route client-side (#15747); the edge router's soft-404
+  // (#10000) must not treat it as unknown just because it isn't a "page".
+  it("keeps redirect rows too, not only pages", () => {
+    const routes = collectRialtoRoutes([page("privacy"), redirect("components")]);
+    expect(routes).toEqual(["/components", "/privacy"]);
   });
 });
 

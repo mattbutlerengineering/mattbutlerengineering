@@ -31,6 +31,13 @@ describe("isKnownRialtoPath", () => {
     expect(isKnownRialtoPath("/rialto/privacy")).toBe(true);
   });
 
+  // The SPA answers these client-side with a redirect to "/" (#15747); the edge
+  // router must not soft-404 them before the SPA gets a chance to.
+  it("knows the bare components/examples category redirects (#15747)", () => {
+    expect(isKnownRialtoPath("/rialto/components")).toBe(true);
+    expect(isKnownRialtoPath("/rialto/examples")).toBe(true);
+  });
+
   it("rejects unknown paths", () => {
     for (const p of [
       "/rialto/no-such-page",
