@@ -73,7 +73,7 @@ export function SelectPage() {
     >
       {/* ── Interactive ───────────────────────────────────────────── */}
       <Section title="Interactive">
-        <Stack direction="row" gap="sm" align="end" wrap>
+        <Stack direction="row" gap="sm" align="start" wrap>
           <Select
             label="Driving Mode"
             placeholder="Choose mode…"
@@ -105,7 +105,7 @@ export function SelectPage() {
 
       {/* ── States ────────────────────────────────────────────────── */}
       <Section title="States">
-        <Stack direction="row" gap="sm" align="end" wrap>
+        <Stack direction="row" gap="sm" align="start" wrap>
           <Select
             label="With value"
             value="sport"
@@ -132,7 +132,7 @@ export function SelectPage() {
             <Text variant="label" color="primary">
               Race Strategy
             </Text>
-            <Stack direction="row" gap="sm" align="end" wrap>
+            <Stack direction="row" gap="sm" align="start" wrap>
               <Select
                 label="Starting tyre"
                 placeholder="Select compound…"
