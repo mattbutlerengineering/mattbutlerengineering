@@ -19,6 +19,9 @@ const message = (name: string) =>
 
 ruleTester.run("require-accessible-field-label", rule, {
   valid: [
+    // An empty `label` is fine when an aria attribute carries the name.
+    { code: 'const x = () => <Input label="" aria-label="Search" />;\n' },
+    { code: "const x = () => <Input label={title} />;\n" },
     // `label` prop present.
     { code: 'const x = () => <Input label="Email" />;\n' },
     // Visually-hidden pattern: `aria-label` alone is sufficient.
@@ -35,6 +38,15 @@ ruleTester.run("require-accessible-field-label", rule, {
     { code: "const x = () => <Input {...fieldProps} />;\n" },
   ],
   invalid: [
+    // An empty or blank string renders no <label>, so it names nothing.
+    {
+      code: 'const x = () => <Input label="" placeholder="Search..." />;\n',
+      errors: [{ message: message("Input") }],
+    },
+    {
+      code: 'const x = () => <Select label={" "} options={options} />;\n',
+      errors: [{ message: message("Select") }],
+    },
     {
       code: "const x = () => <Input />;\n",
       errors: [{ message: message("Input") }],
