@@ -2222,8 +2222,8 @@ recovery: Draft and record a Recovery Desk reply to a guest complaint, with an o
           "type": "string",
         },
         "price": {
-          "description": "The new price as plain digits with up to two decimals, like "16.50"",
-          "pattern": "^\\d+$|^\\d+\\.\\d\\d?$",
+          "description": "The new price as plain digits with no more decimals than the currency has, like "16.50"",
+          "pattern": "^\\d+$|^\\d+\\.\\d{1,3}$",
           "type": "string",
         },
         "section": {
