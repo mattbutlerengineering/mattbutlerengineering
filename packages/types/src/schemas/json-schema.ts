@@ -188,6 +188,30 @@ function stripRequestOverConstraints(obj: Record<string, unknown>): Record<strin
   return result;
 }
 
+/** Types Ajv's `coerceTypes` will turn `null` into (`0`, `[""]`). */
+const NULL_COERCING_TYPES = new Set<unknown>(["integer", "number", "array"]);
+
+/**
+ * Rewrite `anyOf: [T, { type: "null" }]` as `{ ...T, type: [T, "null"] }` for
+ * the {@link NULL_COERCING_TYPES}. Fastify tries the branches in order, so the
+ * first one coerced a `null` that meant "clear this field" and passed (#15769).
+ */
+function collapseNullableBranches(obj: Record<string, unknown>): Record<string, unknown> {
+  const walk = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(walk);
+    if (value === null || typeof value !== "object") return value;
+    return collapseNullableBranches(value as Record<string, unknown>);
+  };
+  const result = Object.fromEntries(Object.entries(obj).map(([key, value]) => [key, walk(value)]));
+
+  const { anyOf, ...rest } = result;
+  if (!Array.isArray(anyOf) || anyOf.length !== 2) return result;
+  const [branch, nullBranch] = anyOf as Record<string, unknown>[];
+  if (nullBranch?.type !== "null" || !NULL_COERCING_TYPES.has(branch?.type)) return result;
+  const values = Array.isArray(branch?.enum) ? { enum: [...branch.enum, null] } : {};
+  return { ...rest, ...branch, ...values, type: [branch?.type, "null"] };
+}
+
 /**
  * Convert a Zod schema to a Fastify-compatible JSON Schema with `$id`.
  *
@@ -225,8 +249,8 @@ export function toRequestJsonSchema(zodSchema: ZodType): Record<string, unknown>
     target: "draft-07",
     unrepresentable: "any",
   });
-  const cleaned = stripRequestOverConstraints(
-    stripAdditionalProperties(raw as Record<string, unknown>)
+  const cleaned = collapseNullableBranches(
+    stripRequestOverConstraints(stripAdditionalProperties(raw as Record<string, unknown>))
   );
   const { $schema: _schema, $id: _id, ...rest } = cleaned;
   return rest;
