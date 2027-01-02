@@ -29,6 +29,14 @@ async function addGuest(page: Page, guestName: string, phone: string, partySize:
     .click();
 }
 
+/** The add dialog stays open after a successful add (ADR-107). Close it before using the queue. */
+async function closeAddDialog(page: Page) {
+  const dialog = page.getByRole("dialog", { name: "Add to waitlist" });
+  if ((await dialog.count()) === 0) return;
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
 // What the page computes for the toast's "View on Timeline" link (`deviceDate(new Date())`),
 // evaluated in the browser so the oracle shares the page's clock and zone, not Node's.
 const browserLocalToday = (page: Page): Promise<string> =>
@@ -79,6 +87,7 @@ test.describe("Hospitality waitlist [6/6]: add -> list -> seat", () => {
       1,
       { timeout: 1000 }
     );
+    await closeAddDialog(mockedPage);
 
     // Remove the last entry while others remain: no next card, so focus goes to the page heading.
     await removeParty(mockedPage, entryCard(mockedPage, "Dana Ortiz"));
@@ -171,6 +180,7 @@ test.describe("Hospitality waitlist — row controls at 1024 × 768 (NF INCLUSIV
   test("Seat, Notify and Remove are each at least 44 × 44", async ({ mockedPage }) => {
     await mockedPage.goto("waitlist");
     await addGuest(mockedPage, "Priya Shah", "(555) 234-5678", 2);
+    await closeAddDialog(mockedPage);
     const card = entryCard(mockedPage, "Priya Shah");
     await expect(card).toBeVisible();
 
@@ -199,6 +209,7 @@ for (const width of [375, 768]) {
         await expect(mockedPage.getByLabel(/guest name/i)).toHaveCount(0);
       }
       await addGuest(mockedPage, "Priya Shah", "(555) 234-5678", 4);
+      await closeAddDialog(mockedPage);
       const card = entryCard(mockedPage, "Priya Shah");
       await expect(card).toBeVisible();
 

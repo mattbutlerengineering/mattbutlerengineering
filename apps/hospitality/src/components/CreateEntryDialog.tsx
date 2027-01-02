@@ -65,7 +65,7 @@ export function CreateEntryDialog({
         </Stack>
       }
     >
-      <form id={formId} noValidate onSubmit={handleSubmit}>
+      <form id={formId} noValidate aria-label={title} onSubmit={handleSubmit}>
         {children}
       </form>
     </Dialog>
