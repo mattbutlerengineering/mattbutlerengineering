@@ -23,7 +23,7 @@
 .fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
-  align-items: end;
+  align-items: start;
   gap: var(--rialto-space-md) var(--rialto-space-sm);
 }
 

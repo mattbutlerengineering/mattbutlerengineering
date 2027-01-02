@@ -1,12 +1,14 @@
 # Layout and responsive checklist
 
-Decisions: [ADR-054](../adr/ADR-054-controls-in-a-row-share-a-height-from-the-size-tokens.md)
-(sizes) and [ADR-055](../adr/ADR-055-ui-polish-is-measured-at-four-widths-and-ratcheted.md)
+Decisions: [ADR-108](../adr/ADR-108-form-controls-and-buttons-share-control-height-tokens.md)
+(shared control heights), [ADR-054](../adr/ADR-054-controls-in-a-row-share-a-height-from-the-size-tokens.md)
+(touch floor) and [ADR-055](../adr/ADR-055-ui-polish-is-measured-at-four-widths-and-ratcheted.md)
 (the audit). Look at every changed screen at 375, 768, 1024 and 1440 wide, with
 the 150-row stress data, before opening the PR.
 
 - [ ] Controls on one row share a size token (`sm`/`md`/`lg`); no literal control
-      height in app CSS. Rialto `Button` and `Input` keep their natural mouse height; touch gets 44px.
+      height in app CSS. Same size means the same rendered height
+      (`--rialto-control-sm-height` 32px, `md` 40px, `lg` 48px). Touch gets 44px.
 - [ ] Touch widths (1024 and under): every control at least 44px; text at least
       12px (`--rialto-text-xs` is the floor; keycap hints excepted).
 - [ ] A time, a name and a status never share one wrapping line on a phone: one

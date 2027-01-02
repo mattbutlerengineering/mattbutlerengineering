@@ -65,6 +65,8 @@ export interface TimePickerProps {
   /** Trigger input id (associates the label). */
   id?: string;
   className?: string;
+  /** Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-108). */
+  size?: "sm" | "md" | "lg";
 }
 
 export const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(function TimePicker(
@@ -83,6 +85,7 @@ export const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(function T
     className,
     hint,
     error,
+    size,
   },
   ref
 ) {
@@ -114,6 +117,7 @@ export const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(function T
     <Input
       ref={triggerRef}
       id={id}
+      size={size}
       label={label}
       value={display}
       placeholder={placeholder}

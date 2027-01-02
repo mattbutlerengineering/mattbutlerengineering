@@ -3321,6 +3321,17 @@
           "name": "className",
           "type": "string | undefined",
           "required": false
+        },
+        {
+          "name": "size",
+          "type": "\"sm\" | \"md\" | \"lg\" | undefined",
+          "required": false,
+          "description": "Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-108).",
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
         }
       ],
       "slots": [],
@@ -5680,6 +5691,18 @@
           "type": "boolean | undefined",
           "required": false,
           "description": "When true and not required, shows \"(optional)\" after the label"
+        },
+        {
+          "name": "size",
+          "type": "\"sm\" | \"md\" | \"lg\" | undefined",
+          "required": false,
+          "description": "Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-108).",
+          "default": "\"md\"",
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
         }
       ],
       "slots": [
@@ -8194,6 +8217,18 @@
           "type": "string | undefined",
           "required": false,
           "description": "References the id of an external element that labels the trigger."
+        },
+        {
+          "name": "size",
+          "type": "\"sm\" | \"md\" | \"lg\" | undefined",
+          "required": false,
+          "description": "Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-108).",
+          "default": "\"md\"",
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
         }
       ],
       "slots": [],
@@ -10530,6 +10565,17 @@
           "name": "className",
           "type": "string | undefined",
           "required": false
+        },
+        {
+          "name": "size",
+          "type": "\"sm\" | \"md\" | \"lg\" | undefined",
+          "required": false,
+          "description": "Control height: `sm` 32px, `md` 40px (default), `lg` 48px (ADR-108).",
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
         }
       ],
       "slots": [],

@@ -22,10 +22,16 @@
   justify-content: space-between;
   gap: var(--rialto-space-sm);
   min-width: 200px;
-  padding: var(--rialto-space-xs) var(--rialto-space-sm);
+  box-sizing: border-box;
+  --rialto-control-height: var(--rialto-control-md-height);
+  block-size: var(--rialto-control-height);
+  min-block-size: var(--rialto-control-height);
+  padding-block: 0;
+  padding-inline: var(--rialto-space-sm);
   border-radius: var(--rialto-radius-default);
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-sm);
+  line-height: var(--rialto-leading-tight);
   color: var(--rialto-text-primary);
   cursor: pointer;
   user-select: none;
@@ -252,10 +258,20 @@
   }
 }
 
-/* Coarse-pointer (touch) devices need a 44px WCAG 2.5.8 target-size floor;
-   mouse/trackpad users keep the compact row height. */
+.sm {
+  --rialto-control-height: var(--rialto-control-sm-height);
+}
+
+.lg {
+  --rialto-control-height: var(--rialto-control-lg-height);
+  font-size: var(--rialto-text-base);
+}
+
+/* Coarse-pointer (touch) devices need a 44px WCAG 2.5.8 target-size floor. */
 @media (pointer: coarse) {
-  .trigger {
+  .trigger,
+  .sm,
+  .lg {
     min-block-size: 44px;
   }
 }
