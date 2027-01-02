@@ -158,6 +158,10 @@ jobs:
         # Before the gating scripts: check-queue-telemetry-dupes reads it (#10381).
         run: node scripts/metrics-data.mjs pull
 
+      - name: Restore ACMM data
+        # The audit's freshness criterion reads the last run from state.json (#15791).
+        run: node scripts/acmm-data.mjs restore
+
       - name: Run gating scripts
         id: gates
         continue-on-error: true
