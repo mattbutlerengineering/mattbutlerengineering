@@ -4760,7 +4760,15 @@
       },
       "regular": {
         "title": "Horario habitual",
-        "empty": "Aún no hay horario habitual"
+        "empty": "Aún no hay horario habitual",
+        "day": "Día",
+        "hours": "Horario",
+        "closed": "Cerrado",
+        "lastSeating": "última mesa a las {{time}}",
+        "weekCaption": "Horario habitual por día",
+        "periodCaption": "{{from}}–{{to}}",
+        "fromCaption": "Desde el {{date}}",
+        "openService": "{{name}} {{hours}}"
       },
       "seasonal": {
         "title": "Horarios de temporada",
@@ -4774,6 +4782,14 @@
         "from": "desde el {{from}}, {{days}}",
         "until": "hasta el {{to}}, {{days}}",
         "noDates": "{{days}}, sin fecha de fin",
+        "dates": "Fechas",
+        "schedule": "Horario",
+        "datesRange": "{{from}}–{{to}}",
+        "datesFrom": "desde el {{from}}",
+        "datesUntil": "hasta el {{to}}",
+        "datesOpen": "sin fecha de fin",
+        "now": "Ahora",
+        "caption": "Horarios de temporada por fecha",
         "more_one": "y {{count}} más",
         "more_many": "y {{count}} más",
         "more_other": "y {{count}} más"
@@ -4783,6 +4799,9 @@
         "empty": "Sin excepciones de fecha.",
         "next": "Próximas: {{dates}}",
         "item": "{{date}} {{kind}}",
+        "date": "Fecha",
+        "what": "Qué ocurre",
+        "caption": "Próximas excepciones de fecha",
         "kind": {
           "closed": "Cerrado",
           "specialHours": "Horario especial",

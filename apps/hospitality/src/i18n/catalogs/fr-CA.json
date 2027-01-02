@@ -4760,7 +4760,15 @@
       },
       "regular": {
         "title": "Heures habituelles",
-        "empty": "Aucune heure habituelle pour l'instant"
+        "empty": "Aucune heure habituelle pour l'instant",
+        "day": "Jour",
+        "hours": "Heures",
+        "closed": "Fermé",
+        "lastSeating": "dernière table à {{time}}",
+        "weekCaption": "Heures habituelles par jour",
+        "periodCaption": "{{from}}–{{to}}",
+        "fromCaption": "Dès le {{date}}",
+        "openService": "{{name}} {{hours}}"
       },
       "seasonal": {
         "title": "Heures saisonnières",
@@ -4774,6 +4782,14 @@
         "from": "dès le {{from}}, {{days}}",
         "until": "jusqu'au {{to}}, {{days}}",
         "noDates": "{{days}}, sans date de fin",
+        "dates": "Dates",
+        "schedule": "Horaire",
+        "datesRange": "{{from}}–{{to}}",
+        "datesFrom": "dès le {{from}}",
+        "datesUntil": "jusqu'au {{to}}",
+        "datesOpen": "sans date de fin",
+        "now": "En cours",
+        "caption": "Heures saisonnières par date",
         "more_one": "et {{count}} de plus",
         "more_many": "et {{count}} de plus",
         "more_other": "et {{count}} de plus"
@@ -4783,6 +4799,9 @@
         "empty": "Aucune exception de date.",
         "next": "À venir : {{dates}}",
         "item": "{{date}} {{kind}}",
+        "date": "Date",
+        "what": "Ce qui se passe",
+        "caption": "Prochaines exceptions de date",
         "kind": {
           "closed": "Fermé",
           "specialHours": "Heures spéciales",

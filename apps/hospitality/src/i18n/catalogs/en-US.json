@@ -4673,7 +4673,15 @@
       },
       "regular": {
         "title": "Regular hours",
-        "empty": "No regular hours yet"
+        "empty": "No regular hours yet",
+        "day": "Day",
+        "hours": "Hours",
+        "closed": "Closed",
+        "lastSeating": "last seating {{time}}",
+        "weekCaption": "Regular hours by day",
+        "periodCaption": "{{from}}–{{to}}",
+        "fromCaption": "From {{date}}",
+        "openService": "{{name}} {{hours}}"
       },
       "seasonal": {
         "title": "Seasonal hours",
@@ -4686,6 +4694,14 @@
         "from": "from {{from}}, {{days}}",
         "until": "until {{to}}, {{days}}",
         "noDates": "{{days}}, no end date",
+        "dates": "Dates",
+        "schedule": "Schedule",
+        "datesRange": "{{from}}–{{to}}",
+        "datesFrom": "from {{from}}",
+        "datesUntil": "until {{to}}",
+        "datesOpen": "no end date",
+        "now": "Now",
+        "caption": "Seasonal hours by date",
         "more_one": "and {{count}} more",
         "more_other": "and {{count}} more"
       },
@@ -4694,6 +4710,9 @@
         "empty": "No date exceptions.",
         "next": "Next: {{dates}}",
         "item": "{{date}} {{kind}}",
+        "date": "Date",
+        "what": "What happens",
+        "caption": "Upcoming date exceptions",
         "kind": {
           "closed": "Closed",
           "specialHours": "Special hours",
