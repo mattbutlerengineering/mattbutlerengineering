@@ -456,3 +456,23 @@ describe("toResponseJsonSchema (endpoint definitions → Fastify response schema
     expectTypeOf<z.infer<typeof ReservationHoldSchema>>().toEqualTypeOf<ReservationHold>();
   });
 });
+
+describe("toRequestJsonSchema nullable fields (#15769)", () => {
+  // Under Fastify's `coerceTypes`, `anyOf: [T, {type: "null"}]` lets the first
+  // branch turn `null` into `0` or `[""]` before the null branch is tried.
+  it("spells a nullable number or array as one type list, keeping its constraints", () => {
+    const schema = toRequestJsonSchema(
+      z.object({
+        cents: z.number().int().nullable(),
+        percent: z.number().int().min(0).max(100).nullable(),
+        tags: z.array(z.string()).nullable(),
+      })
+    );
+
+    expect(schema.properties).toEqual({
+      cents: { type: ["integer", "null"] },
+      percent: { type: ["integer", "null"], minimum: 0, maximum: 100 },
+      tags: { type: ["array", "null"], items: { type: "string" } },
+    });
+  });
+});

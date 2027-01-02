@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { Prisma } from "../generated/prisma/index.js";
 
 vi.mock("./database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
@@ -481,6 +482,17 @@ describe("guestService", () => {
       expect(prisma.guest.update).toHaveBeenCalledWith({
         where: { id: "guest-1" },
         data: { email: null, phone: null, notes: null },
+      });
+    });
+
+    it("clears tags and dietary restrictions with a database null (#15769)", async () => {
+      vi.mocked(prisma.guest.update).mockResolvedValueOnce(makePrismaGuest() as never);
+
+      await guestService.update("guest-1", { tags: null, dietaryRestrictions: null });
+
+      expect(prisma.guest.update).toHaveBeenCalledWith({
+        where: { id: "guest-1" },
+        data: { tags: Prisma.DbNull, dietaryRestrictions: Prisma.DbNull },
       });
     });
 
