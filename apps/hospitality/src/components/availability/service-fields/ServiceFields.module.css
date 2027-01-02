@@ -18,7 +18,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
   gap: var(--rialto-space-sm);
-  align-items: end;
+  align-items: start;
 }
 
 @media (max-width: 767px) {

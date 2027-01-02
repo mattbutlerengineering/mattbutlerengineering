@@ -33,10 +33,10 @@
 
   /* Preferred size is the flex basis. min-width: 0 lets the input shrink
      below its intrinsic minimum; aspect-ratio keeps the cell square. */
-  flex: 0 1 48px;
-  width: 48px;
+  flex: 0 1 var(--rialto-control-lg-height);
+  width: var(--rialto-control-lg-height);
   min-width: 0;
-  max-width: 48px;
+  max-width: var(--rialto-control-lg-height);
   height: auto;
   min-height: 0;
   aspect-ratio: 1;
@@ -70,9 +70,9 @@
 
 /* ── Size: sm ────────────────────────────────── */
 .sm .cell {
-  flex-basis: 40px;
-  width: 40px;
-  max-width: 40px;
+  flex-basis: var(--rialto-control-md-height);
+  width: var(--rialto-control-md-height);
+  max-width: var(--rialto-control-md-height);
   font-size: var(--rialto-text-base);
 }
 
