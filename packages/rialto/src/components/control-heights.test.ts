@@ -65,6 +65,20 @@ describe("ADR-108 shared control-height tokens", () => {
   });
 });
 
+describe("the touch floor never shrinks a taller size", () => {
+  it("Button lg keeps the lg token under (pointer: coarse)", () => {
+    expect(css("Button")).toMatch(
+      /pointer: coarse\)\s*\{[^@]*\.lg\s*\{[^}]*min-block-size:\s*var\(--rialto-control-lg-height\)/
+    );
+  });
+});
+
+describe("search Input", () => {
+  it("keeps the native clear button", () => {
+    expect(css("Input")).not.toContain("-webkit-search-cancel-button");
+  });
+});
+
 describe("IconButton keeps the touch floor", () => {
   it("every IconButton size is 44px under (pointer: coarse)", () => {
     expect(css("IconButton")).toMatch(

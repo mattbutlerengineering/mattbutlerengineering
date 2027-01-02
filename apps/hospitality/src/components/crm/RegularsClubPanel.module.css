@@ -53,6 +53,7 @@
     grid-template-columns: 1fr;
   }
 
+  .form > button,
   .windowForm > button {
     margin-block-start: 0;
   }

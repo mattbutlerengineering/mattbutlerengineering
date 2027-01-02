@@ -214,9 +214,13 @@
    every size, so a row of controls stays level. */
 @media (pointer: coarse) {
   .button,
-  .sm,
-  .lg {
+  .sm {
     min-block-size: 44px;
+  }
+
+  /* lg is already past the floor, and must not drop to it. */
+  .lg {
+    min-block-size: var(--rialto-control-lg-height);
   }
 }
 

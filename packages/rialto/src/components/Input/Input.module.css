@@ -170,18 +170,9 @@
   font-size: var(--rialto-text-md);
 }
 
-/* Native date/time/search widgets ignore padding and grow past the token. */
-.input[type="date"],
-.input[type="time"],
-.input[type="datetime-local"],
-.input[type="month"],
-.input[type="week"],
-.input[type="search"] {
-  appearance: none;
-  min-block-size: var(--rialto-control-height);
-  block-size: var(--rialto-control-height);
-}
-
+/* `.input` resets appearance and sets the height; these trim the padding WebKit
+   adds inside native date/time widgets. No per-type height rule: its higher
+   specificity would outrank the touch floor below. */
 .input::-webkit-datetime-edit,
 .input::-webkit-datetime-edit-fields-wrapper,
 .input::-webkit-date-and-time-value {
@@ -195,8 +186,7 @@
   padding: 0;
 }
 
-.input::-webkit-search-decoration,
-.input::-webkit-search-cancel-button {
+.input::-webkit-search-decoration {
   appearance: none;
 }
 

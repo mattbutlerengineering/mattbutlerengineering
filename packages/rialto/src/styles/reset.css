@@ -91,3 +91,9 @@ select {
   block-size: var(--rialto-control-md-height);
   min-block-size: var(--rialto-control-md-height);
 }
+
+@media (pointer: coarse) {
+  select {
+    min-block-size: var(--rialto-control-touch-min);
+  }
+}

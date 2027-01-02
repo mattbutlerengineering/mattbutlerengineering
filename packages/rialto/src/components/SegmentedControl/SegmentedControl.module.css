@@ -78,7 +78,13 @@
 
   position: relative;
   z-index: var(--rialto-z-local);
-  padding: var(--rialto-space-xs) var(--rialto-space-md);
+  /* What the track's token height leaves after its padding and 1px border, so
+     the whole control is exactly that height. */
+  min-block-size: calc(
+    var(--rialto-segmented-height, var(--rialto-control-md-height)) - 2 * var(--rialto-space-2xs) -
+      2px
+  );
+  padding: 0 var(--rialto-space-md);
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-sm);
   font-weight: var(--rialto-weight-regular);
@@ -115,11 +121,12 @@
 /* ── Size: sm ───────────────────────────────── */
 
 .sm .track {
+  --rialto-segmented-height: var(--rialto-control-sm-height);
   min-block-size: var(--rialto-control-sm-height);
 }
 
 .sm .segment {
-  padding: var(--rialto-space-2xs) var(--rialto-space-sm);
+  padding: 0 var(--rialto-space-sm);
   font-size: var(--rialto-text-xs);
 }
 
@@ -129,6 +136,13 @@
 @media (pointer: coarse), (max-width: 1024px) {
   .sm .segment {
     min-block-size: 44px;
+  }
+}
+
+/* Touch devices: md segments meet the same floor as sm (ADR-108). */
+@media (pointer: coarse) {
+  .segment {
+    min-block-size: var(--rialto-control-touch-min);
   }
 }
 
