@@ -122,6 +122,11 @@
       "limit": "10 kB"
     },
     {
+      "name": "Date and time formatters (shared chunk; crossed the 5 kB coverage floor when the Availability hub imported compact clocks, #15737, 1.67 kB brotlied measured)",
+      "path": "dist/assets/format-*.js",
+      "limit": "3 kB"
+    },
+    {
       "name": "Regular week line (lazy chunk shared by the Special dates page and the old Availability page, #9944 S2c; 2.54 kB brotlied measured)",
       "path": "dist/assets/regular-week-line-*.js",
       "limit": "3.5 kB"
