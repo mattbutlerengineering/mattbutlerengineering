@@ -1,4 +1,5 @@
 import { addDays, MINUTES_PER_DAY } from "@mbe/availability";
+import { formatCompactLocalTime } from "../../../utils/format.js";
 import { bookingRulesText } from "../booking-rules.js";
 import { scheduleNameText } from "../day-summary.js";
 import type { LineHours, RegularWeekLineService } from "../regular-week-line.js";
@@ -104,18 +105,9 @@ function dayLabel(weekdays: readonly number[], { format }: HubTextContext): stri
  */
 function compactMinuteText(minute: number, ctx: HubTextContext): string {
   const wrapped = minute % MINUTES_PER_DAY;
-  const date = new Date(Date.UTC(1970, 0, 1, Math.floor(wrapped / 60), wrapped % 60));
-  const parts = new Intl.DateTimeFormat(ctx.format.locale, {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: "UTC",
-  }).formatToParts(date);
-  const hour = parts.find((part) => part.type === "hour")?.value ?? "";
-  const mins = parts.find((part) => part.type === "minute")?.value ?? "";
-  const dayPeriod = parts.find((part) => part.type === "dayPeriod")?.value;
-  const clock = dayPeriod
-    ? `${hour}:${mins}${dayPeriod.toLowerCase().startsWith("p") ? "p" : "a"}`
-    : `${hour}:${mins}`;
+  const hh = String(Math.floor(wrapped / 60)).padStart(2, "0");
+  const mm = String(wrapped % 60).padStart(2, "0");
+  const clock = formatCompactLocalTime(`${hh}:${mm}`, ctx.format.locale);
   return minute >= MINUTES_PER_DAY
     ? ctx.t("availability.calendar.nextDay", { time: clock })
     : clock;
