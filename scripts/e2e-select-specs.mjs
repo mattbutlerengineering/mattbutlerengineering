@@ -89,6 +89,7 @@ export const HOSPITALITY_SPEC_REGISTRY = Object.freeze({
   "availability-close.spec.ts": { domains: ["availability"], tests: 13 },
   "availability-demo-week.spec.ts": { domains: ["availability"], tests: 1 },
   "availability-explain-day.spec.ts": { domains: ["availability"], tests: 4 },
+  "availability-hub.spec.ts": { domains: ["availability"], tests: 2 },
   "availability-interaction-guards.spec.ts": { domains: ["availability"], tests: 3 },
   "availability-locale.spec.ts": { domains: ["availability", "i18n"], tests: 2 },
   "availability-rail.spec.ts": { domains: ["availability"], tests: 4 },
