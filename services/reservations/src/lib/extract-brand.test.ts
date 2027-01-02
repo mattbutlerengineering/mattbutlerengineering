@@ -153,3 +153,14 @@ describe("extractBrand on oddly formed pages (#14634)", () => {
     QUICK_TIMEOUT_MS
   );
 });
+
+describe("extractBrand ignores text that only looks like a colour (#15789)", () => {
+  it.each([
+    ["a numeric character reference", "<p>it&#039;s the chef&#039;s table &#160;</p>"],
+    ["a fragment link", `<a href="#add">Add</a><use xlink:href='#bed'/>`],
+    ["a link to a page section", '<a href = "/menu#dad">Menu</a>'],
+  ])("offers no colour for %s", (_label, markup) => {
+    const html = `<body>${markup}<div style="background:#b03a2e">x</div></body>`;
+    expect(extractBrand(html, []).colors).toEqual([{ hex: "#b03a2e", source: "frequent" }]);
+  });
+});
