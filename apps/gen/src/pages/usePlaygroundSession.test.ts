@@ -1127,6 +1127,27 @@ describe("usePlaygroundSession", () => {
       expect(result.current.displayRawLines).toEqual([]);
       expect(result.current.displayError).not.toBeNull();
     });
+
+    it("offers no spec actions for a selected failed entry", () => {
+      specsApiState = {
+        specs: [
+          makeStoredSpec({
+            id: "f1",
+            kind: "failed",
+            rawLines: [],
+            spec: { root: "", elements: {} },
+          }),
+          makeStoredSpec({ id: "ok" }),
+        ],
+        isLoading: false,
+      };
+      const { result } = renderHook(() => usePlaygroundSession());
+      act(() => result.current.selectHistory("f1"));
+      expect(result.current.activeSpecId).toBe("f1");
+      expect(result.current.actionableSpecId).toBe(null);
+      act(() => result.current.selectHistory("ok"));
+      expect(result.current.actionableSpecId).toBe("ok");
+    });
   });
 
   describe("retry", () => {

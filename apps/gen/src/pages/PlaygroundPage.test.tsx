@@ -157,13 +157,15 @@ vi.mock("../components/PreviewPane.js", () => ({
     onRefine,
     onToggleFullscreen,
     onShare,
+    activeSpecId,
   }: {
+    activeSpecId?: string | null;
     onRetry?: () => void;
     onRefine?: () => void;
     onToggleFullscreen?: () => void;
     onShare?: (id: string) => void;
   }) => (
-    <div data-testid="preview-pane">
+    <div data-testid="preview-pane" data-spec-id={activeSpecId ?? ""}>
       {onRetry && <button onClick={onRetry}>Retry</button>}
       {onRefine && <button onClick={onRefine}>Refine</button>}
       {onToggleFullscreen && <button onClick={onToggleFullscreen}>Fullscreen</button>}
@@ -243,6 +245,7 @@ function makeSession(overrides: Partial<PlaygroundSession> = {}): PlaygroundSess
     displayRawLines: [],
     displayError: null,
     activeSpecId: null,
+    actionableSpecId: null,
     failedPrompt: null,
     interruptedPrompt: null,
     submit: mockSend,
@@ -362,6 +365,14 @@ describe("PlaygroundBody — session-object interface", () => {
       <PlaygroundBody session={session} onSignOut={mockSignOut} toggleTheme={mockToggleTheme} />
     );
     expect(screen.getByTestId("prompt-bar").dataset.failedPrompt).toBe("draw a broken form");
+  });
+
+  it("gives PreviewPane no spec to act on when the selected entry has none", () => {
+    const session = makeSession({ activeSpecId: "f1", actionableSpecId: null });
+    render(
+      <PlaygroundBody session={session} onSignOut={mockSignOut} toggleTheme={mockToggleTheme} />
+    );
+    expect(screen.getByTestId("preview-pane").dataset.specId).toBe("");
   });
 });
 

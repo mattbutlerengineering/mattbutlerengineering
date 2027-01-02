@@ -111,6 +111,8 @@ export interface PlaygroundSession {
   displayError: Error | null;
   /** Set only when viewing a non-streaming saved entry (for Share/Refine). */
   activeSpecId: string | null;
+  /** `activeSpecId`, or null for a failed entry: it has no spec to share, refine or export. */
+  actionableSpecId: string | null;
   /** The raw prompt behind the current displayError, so it can be restored
    *  into the prompt input for editing instead of being lost. */
   failedPrompt: string | null;
@@ -373,6 +375,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
         : null;
   const canRetry = !activeEntry || !isFailedRefinement(activeEntry);
   const activeSpecId = heldId ?? (!isStreaming && activeId ? activeId : null);
+  const actionableSpecId = activeEntry?.kind === "failed" ? null : activeSpecId;
   // Only the live generation's failure restores rawPrompt; a selected history
   // entry's failure is unrelated to whatever was last typed.
   const failedPrompt = activeId === null && displayError && !isNodeInstruction ? rawPrompt : null;
@@ -775,6 +778,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     displayRawLines,
     displayError,
     activeSpecId,
+    actionableSpecId,
     failedPrompt,
     interruptedPrompt,
 

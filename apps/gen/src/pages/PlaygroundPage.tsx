@@ -96,6 +96,7 @@ export function PlaygroundBody({ session, onSignOut, toggleTheme }: PlaygroundBo
     displayRawLines,
     displayError,
     activeSpecId,
+    actionableSpecId,
     failedPrompt,
     interruptedPrompt,
     submit,
@@ -253,7 +254,7 @@ export function PlaygroundBody({ session, onSignOut, toggleTheme }: PlaygroundBo
               isStreaming={isStreaming}
               error={displayError}
               onRetry={canRetry ? retry : undefined}
-              activeSpecId={activeSpecId}
+              activeSpecId={actionableSpecId}
               onShare={handleShare}
               onRefine={refine}
               isRefinementMode={mode === "refine"}
