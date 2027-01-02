@@ -113,8 +113,12 @@ jobs:
               # with the timeout landing on whichever package lost the CPU
               # race, `packages/rialto` on 09-10/09-11, `apps/rialto-web` for
               # the eight nights after, `packages/rialto` again on 09-20.
+              # `--force` (#15730): the test task never replays a cached pass, so
+              # an incomplete task input list cannot hide a failing test. Builds
+              # and Prisma generate replay from cache first; `--only` keeps
+              # `--force` off those dependencies so the 35-minute budget holds.
               case "$cmd" in
-                test) argv=(pnpm exec turbo run test --concurrency=2) ;;
+                test) argv=(bash -c 'pnpm exec turbo run build db:generate && pnpm exec turbo run test --only --force --concurrency=2') ;;
                 *) argv=(pnpm "$cmd") ;;
               esac
               if "${argv[@]}" > "/tmp/$cmd.out" 2>&1; then

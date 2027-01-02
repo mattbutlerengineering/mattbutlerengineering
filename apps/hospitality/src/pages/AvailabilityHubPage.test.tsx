@@ -155,6 +155,16 @@ describe("AvailabilityHubPage", () => {
     expect(within(row(1)).getByRole("link", { name: "Edit Regular hours" })).toHaveFocus();
   });
 
+  it("shows date exceptions as Date and What happens rows", () => {
+    const config = venue([], [specialHours("r-special", "2026-12-24")]);
+    renderHub(scopeOf({ state: stateOf(config) }));
+    const table = within(row(3)).getByRole("table", { name: "Upcoming date exceptions" });
+    expect(within(table).getByRole("columnheader", { name: "Date" })).toBeVisible();
+    expect(within(table).getByRole("columnheader", { name: "What happens" })).toBeVisible();
+    expect(within(table).getByText("Dec 24")).toBeVisible();
+    expect(within(table).getByText("Special hours")).toBeVisible();
+  });
+
   it("lists the five rows in the order they win, under the line that says so", () => {
     renderHub(scopeOf());
     expect(screen.getByRole("heading", { level: 2, name: "Your rules" })).toBeInTheDocument();
@@ -179,7 +189,7 @@ describe("AvailabilityHubPage", () => {
     expect(hrefOf(within(row(1)).getByRole("link", { name: "Edit Regular hours" }))).toBe(
       "/availability/hours"
     );
-    expect(hrefOf(within(row(1)).getByRole("link", { name: /^Dinner 5:00 PM–10:00 PM/ }))).toMatch(
+    expect(hrefOf(within(row(1)).getByRole("link", { name: /^Dinner 5:00p–10:00p/ }))).toMatch(
       /^\/availability\/hours\?service=./
     );
     expect(hrefOf(within(row(2)).getByRole("link", { name: "Add Seasonal hours" }))).toBe(
@@ -194,7 +204,11 @@ describe("AvailabilityHubPage", () => {
     expect(hrefOf(within(row(5)).getByRole("link", { name: "Edit Booking rules" }))).toBe(
       "/availability/booking-rules"
     );
-    expect(within(row(1)).getByRole("link", { name: /^Dinner 5:00 PM–10:00 PM/ })).toBeVisible();
+    expect(within(row(1)).getByRole("link", { name: /^Dinner 5:00p–10:00p/ })).toBeVisible();
+    expect(within(row(1)).getByRole("table", { name: "Regular hours by day" })).toBeVisible();
+    expect(within(row(1)).getByRole("columnheader", { name: "Day" })).toBeVisible();
+    expect(within(row(1)).getByRole("columnheader", { name: "Hours" })).toBeVisible();
+    expect(within(row(1)).getByText("last seating 9:00p")).toBeVisible();
     for (const n of [1, 2, 3, 4, 5])
       expect(within(row(n)).getAllByRole("link").length).toBe(n === 1 ? 2 : 1);
     expect(hrefOf(screen.getByRole("link", { name: "Open calendar" }))).toBe(
@@ -314,7 +328,11 @@ describe("AvailabilityHubPage", () => {
     const config = venue([], [], seasonal("summer", "Summer hours", "2027-06-01"));
     renderHub(scopeOf({ state: stateOf(config) }));
     expect(within(row(2)).getByRole("link", { name: "Edit Seasonal hours" })).toBeVisible();
-    expect(within(row(2)).getByText("Summer hours: from Jun 1, every day")).toBeVisible();
+    expect(within(row(2)).getByRole("table", { name: "Seasonal hours by date" })).toBeVisible();
+    expect(within(row(2)).getByRole("columnheader", { name: "Dates" })).toBeVisible();
+    expect(within(row(2)).getByRole("columnheader", { name: "Seasonal hours" })).toBeVisible();
+    expect(within(row(2)).getByText("from Jun 1")).toBeVisible();
+    expect(within(row(2)).getByText("Summer hours")).toBeVisible();
   });
 
   it("lists two lines that read the same, without a duplicate key", () => {
@@ -334,7 +352,8 @@ describe("AvailabilityHubPage", () => {
     ).toBeVisible();
     expect(within(row(4)).getByRole("link", { name: "View Blocks" })).toBeVisible();
     for (const n of [1, 2, 5]) expect(within(row(n)).queryByRole("link")).not.toBeInTheDocument();
-    expect(within(row(1)).getByText(/^Dinner 5:00 PM–10:00 PM/)).toBeVisible();
+    expect(within(row(1)).getByText("Dinner")).toBeVisible();
+    expect(within(row(1)).getByText("5:00p–10:00p")).toBeVisible();
     // Reading is not editing: a Host still checks a date and opens the calendar and the history.
     expect(screen.getByRole("combobox", { name: "Check a date" })).toBeVisible();
     expect(screen.getByRole("link", { name: "History" })).toBeVisible();

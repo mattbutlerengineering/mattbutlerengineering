@@ -11,8 +11,9 @@
  * - `z.iso.date()` / `z.iso.datetime({ offset: true })` / `z.email()` accept
  *   and reject exactly what the old `format: "date" | "date-time" | "email"`
  *   schemas did.
- * - `.nullable()` derives to `anyOf: [T, { type: "null" }]`, which Fastify
- *   treats identically to the old `nullable: true`.
+ * - `.nullable()` derives to `anyOf: [T, { type: "null" }]`. For numbers and
+ *   arrays `toRequestJsonSchema` rewrites it as `type: [T, "null"]`, because
+ *   AJV's coercion would otherwise turn a `null` into `0` or `[""]` (#15769).
  * - Querystring params keep their previous `type: "string"` (routes coerce),
  *   so no behavioural change.
  */

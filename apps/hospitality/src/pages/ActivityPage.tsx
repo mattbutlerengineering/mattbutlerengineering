@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router";
+import { ACTIVITY_SEARCH_MAX_LENGTH } from "@mbe/types";
 import type { ActivityCategory, ActivityItem, ActivityQueryActorType } from "@mbe/types";
 import {
   Badge,
@@ -130,7 +131,7 @@ export function ActivityPage() {
   const actorFilter = parseActor(searchParams.get("actor"));
   const customFrom = searchParams.get("from") ?? "";
   const customTo = searchParams.get("to") ?? "";
-  const urlQuery = searchParams.get("q") ?? "";
+  const urlQuery = (searchParams.get("q") ?? "").slice(0, ACTIVITY_SEARCH_MAX_LENGTH);
 
   const [searchDraft, setSearchDraft] = useState(urlQuery);
   const [syncedUrlQuery, setSyncedUrlQuery] = useState(urlQuery);
@@ -460,6 +461,7 @@ export function ActivityPage() {
               label={t("activity.filters.searchLabel")}
               placeholder={t("activity.filters.searchPlaceholder")}
               value={searchDraft}
+              maxLength={ACTIVITY_SEARCH_MAX_LENGTH}
               onChange={(e) => setSearchDraft(e.target.value)}
             />
           </div>

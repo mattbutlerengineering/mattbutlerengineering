@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { Button, Heading, Tag, Text } from "@mattbutlerengineering/rialto";
 import { OPENED_FROM_HUB } from "../opened-from-hub.js";
 import type { HubRowText } from "./hub-row-text.js";
+import { HubRuleDetails } from "./HubRuleDetails.js";
 import { ChipBeside } from "../../../resource-identity/ChipBeside.js";
 import { identityProps } from "../../../resource-identity/identity-props.js";
 import type { ResourceId } from "../../../resource-identity/registry.js";
@@ -85,25 +86,30 @@ export function HubRow({ text, action, serviceTo, marker, button }: HubRowProps)
           </Link>
         )}
       </div>
-      <ul className={styles.lines}>
-        {lines.map(({ line, key }) => (
-          <li key={key}>
-            {serviceTo && line.venueServiceId ? (
-              <Link
-                to={serviceTo(line.venueServiceId)}
-                state={OPENED_FROM_HUB}
-                className={styles.link}
-              >
-                {line.text}
-              </Link>
-            ) : (
-              <Text variant="body" color="secondary">
-                {line.text}
-              </Text>
-            )}
-          </li>
-        ))}
-      </ul>
+      <div className={styles.rowBody}>
+        {text.detail && <HubRuleDetails detail={text.detail} serviceTo={serviceTo} />}
+        {lines.length > 0 && (
+          <ul className={styles.lines}>
+            {lines.map(({ line, key }) => (
+              <li key={key}>
+                {serviceTo && line.venueServiceId ? (
+                  <Link
+                    to={serviceTo(line.venueServiceId)}
+                    state={OPENED_FROM_HUB}
+                    className={styles.link}
+                  >
+                    {line.text}
+                  </Link>
+                ) : (
+                  <Text variant="body" color="secondary">
+                    {line.text}
+                  </Text>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </li>
   );
 }

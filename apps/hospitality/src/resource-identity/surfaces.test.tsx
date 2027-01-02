@@ -19,6 +19,7 @@ const hubText = (row: 1 | 2 | 3 | 4 | 5) => ({
   row,
   title: `Row ${row}`,
   lines: [{ text: "A line" }],
+  detail: null,
 });
 
 const reservation = {

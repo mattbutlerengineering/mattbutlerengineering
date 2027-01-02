@@ -154,11 +154,13 @@ export const FAMILIES = [
     outputs: ["apps/marketing/public/sitemap.xml"],
     // Same inputs as the route inventory, plus the shared derivePath module
     // and the shipped-features snapshot (one sitemap URL per story).
+    // Page content files also move lastmod (#15759).
     changedBy(path) {
       return ROUTER_FILES.some((file) => path === file || path.endsWith(`/${file}`)) ||
         path.endsWith("scripts/ui-quality/derive-path.mjs") ||
         path === "apps/marketing/src/data/shipped-features.json" ||
-        isDesignDoc(path)
+        isDesignDoc(path) ||
+        isSitemapLastmodSource(path)
         ? { command: this.command, outputs: this.outputs }
         : null;
     },
@@ -322,6 +324,17 @@ function isRegenExcluded(path) {
 
 /** True when `path` is a dependency manifest that can change the dep graph. */
 /** A published readable design (#13964); the folder's README is not one. */
+function isSitemapLastmodSource(path) {
+  return (
+    path === "apps/marketing/index.html" ||
+    path === "apps/hospitality/index.html" ||
+    path === "apps/gen/src/pages/PlaygroundPage.tsx" ||
+    path.startsWith("apps/marketing/src/pages/") ||
+    path.startsWith("apps/marketing/src/data/case-studies/") ||
+    path.startsWith("apps/rialto-web/src/pages/")
+  );
+}
+
 function isDesignDoc(path) {
   return (
     path.startsWith("apps/marketing/src/content/designs/") &&

@@ -136,7 +136,7 @@ export function DriverList() {
       <div className={styles.toolbar}>
         <div className={styles.searchInput}>
           <Input
-            label=""
+            aria-label="Search drivers"
             placeholder="Search by name or number..."
             value={search}
             onChange={(e) => {

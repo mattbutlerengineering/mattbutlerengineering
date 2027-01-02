@@ -368,6 +368,27 @@ describe("Table Routes", () => {
 
       expect(response.statusCode).toBe(404);
     });
+
+    it("passes null through when an optional amount is cleared (#15769)", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: mockJWTPayload,
+        protectedHeader: { alg: "RS256" },
+      } as never);
+      vi.mocked(tableService.update).mockResolvedValueOnce(mockTable);
+
+      const response = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/tables/table-123",
+        headers: { "x-auth-bypass": "true" },
+        payload: { upgradeFeeCents: null, minimumSpendCents: null },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(tableService.update).toHaveBeenLastCalledWith(
+        "table-123",
+        expect.objectContaining({ upgradeFeeCents: null, minimumSpendCents: null })
+      );
+    });
   });
 
   describe("PATCH /v1/tables/:id/status", () => {

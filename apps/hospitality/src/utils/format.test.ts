@@ -4,6 +4,7 @@ import {
   formatLongDateWithYear,
   formatTime,
   formatLocalTime,
+  formatCompactLocalTime,
   formatWallHour,
   formatWallHourRange,
   formatCurrencyFromCents,
@@ -84,6 +85,16 @@ describe("formatLocalTime", () => {
     ["12:30", "12:30 PM"],
   ])("formats %s as %s", (hhmm, expected) => {
     expect(formatLocalTime(hhmm)).toBe(expected);
+  });
+});
+
+describe("formatCompactLocalTime", () => {
+  it.each([
+    ["10:45", "en-US", "10:45a"],
+    ["13:30", "en-US", "1:30p"],
+    ["13:30", "fr-CA", "13:30"],
+  ])("formats %s in %s as %s", (hhmm, locale, expected) => {
+    expect(formatCompactLocalTime(hhmm, locale)).toBe(expected);
   });
 });
 
