@@ -6,6 +6,7 @@ import type {
   CreateTableRequest,
 } from "@mbe/types";
 import { VenueThemeSchema, type VenueTheme } from "@mbe/types/schemas";
+import { ApiClientError } from "@mbe/api-client";
 import { localeRuntime } from "../../i18n/runtime.js";
 import { validateBasicInfo, type BasicInfoData, type SlugStatus } from "./BasicInfoStep.js";
 import { validateLocationTime, detectTimezone, type LocationTimeData } from "./LocationTimeStep.js";
@@ -82,7 +83,7 @@ type OnboardingWizardAction =
   | { type: "GO_TO_STEP"; step: number }
   | { type: "VALIDATE" }
   | { type: "SLUG_CHECK_START" }
-  | { type: "SLUG_CHECK_RESULT"; status: "taken" | "available" }
+  | { type: "SLUG_CHECK_RESULT"; status: "taken" | "available" | "idle" }
   | { type: "SET_TEMPLATE"; templateId: TemplateId }
   | { type: "SET_ROOM_SIZE"; sizeId: RoomSizeId }
   | { type: "ADD_DRAFT_TABLE"; request: CreateTableRequest }
@@ -353,7 +354,7 @@ function reducer(
         };
       }
       const { slug: _removed, ...rest } = state.errors.basicInfo;
-      return { ...state, slugStatus: "available", errors: { ...state.errors, basicInfo: rest } };
+      return { ...state, slugStatus: action.status, errors: { ...state.errors, basicInfo: rest } };
     }
 
     case "SET_TEMPLATE":
@@ -537,9 +538,11 @@ export function useOnboardingWizard(userId?: string): OnboardingWizardResult {
         await checkPromise;
         if (slugCheckSeqRef.current !== seq) return;
         dispatch({ type: "SLUG_CHECK_RESULT", status: "taken" });
-      } catch {
+      } catch (err) {
         if (slugCheckSeqRef.current !== seq) return;
-        dispatch({ type: "SLUG_CHECK_RESULT", status: "available" });
+        // Only "no venue has it" (404) means free; any other failure checked nothing.
+        const free = err instanceof ApiClientError && err.statusCode === 404;
+        dispatch({ type: "SLUG_CHECK_RESULT", status: free ? "available" : "idle" });
       }
     },
     []

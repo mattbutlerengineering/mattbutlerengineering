@@ -33,3 +33,7 @@ The second one is the more interesting failure, and the reason the new
 a reference can resolve perfectly and still be wrong about _where the lesson
 went_. Only the dangling-path half is mechanically checkable; pointing at a
 real-but-irrelevant section stays a human judgement in this review.
+
+## Verification 2027-01-01 (monthly review, #15662)
+
+Archived: `.claude/rules/gotchas.md` (Shell (zsh)) holds the lesson. It stayed active until now only because a test named its path.
