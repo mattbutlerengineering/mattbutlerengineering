@@ -14,9 +14,16 @@ import {
   window,
 } from "./hub-rows-test-helpers.js";
 
+function rowText(
+  row: 1 | 2 | 3 | 4 | 5,
+  config: AvailabilityConfigV2,
+  rest?: Partial<HubRowsInput>
+) {
+  return hubRowTexts(rowsOf(config, rest), TODAY, TEXT).find((r) => r.row === row);
+}
+
 function lines(row: 1 | 2 | 3 | 4 | 5, config: AvailabilityConfigV2, rest?: Partial<HubRowsInput>) {
-  const text = hubRowTexts(rowsOf(config, rest), TODAY, TEXT).find((r) => r.row === row);
-  return text?.lines.map((line) => line.text);
+  return rowText(row, config, rest)?.lines.map((line) => line.text);
 }
 
 describe("hubRowTexts", () => {
@@ -40,62 +47,111 @@ describe("hubRowTexts", () => {
   });
 
   describe("row 1, regular hours", () => {
-    it("lists each service with its hours and days, and says which service a line is", () => {
-      const [regular] = hubRowTexts(rowsOf(venue()), TODAY, TEXT);
-      expect(regular?.lines).toEqual([
-        {
-          text: "Dinner 5:00 PM–10:00 PM, last seating 9:00 PM every day",
-          venueServiceId: "vs-dinner",
-        },
-      ]);
+    it("tabulates each weekday group with open hours and last seating apart", () => {
+      const regular = rowText(1, venue());
+      expect(regular?.detail).toEqual({
+        kind: "week",
+        tables: [
+          {
+            caption: null,
+            rows: [
+              {
+                day: "Mon–Sun",
+                closed: false,
+                services: [
+                  {
+                    venueServiceId: "vs-dinner",
+                    name: "Dinner",
+                    hours: "5:00p–10:00p",
+                    lastSeating: "last seating 9:00p",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      });
     });
 
-    it("adds a change saved for a later date", () => {
+    it("adds a labelled table for a change saved for a later date", () => {
       const later = seasonal("regular-2", "Regular", "2027-01-04", null);
-      expect(lines(1, venue([], [], later))).toEqual([
-        "Dinner 5:00 PM–10:00 PM, last seating 9:00 PM every day",
-        "From Jan 4: Dinner 5:00 PM–11:00 PM, last seating 10:00 PM every day",
-      ]);
+      const regular = rowText(1, venue([], [], later));
+      expect(regular?.detail?.kind).toBe("week");
+      if (regular?.detail?.kind !== "week") return;
+      expect(regular.detail.tables).toHaveLength(2);
+      expect(regular.detail.tables[1]?.caption).toBe("From Jan 4");
+      expect(regular.detail.tables[1]?.rows[0]?.services[0]).toMatchObject({
+        hours: "5:00p–11:00p",
+        lastSeating: "last seating 10:00p",
+      });
     });
   });
 
   describe("row 2, seasonal hours", () => {
-    it("says where each set applies: a range, from", () => {
+    it("lists each set as Dates and Schedule, in date order", () => {
       const config = venue(
         [],
         [],
         seasonal("summer", "Summer hours", "2026-06-01", "2026-09-15"),
         seasonal("winter", "Winter", "2026-12-01", null)
       );
-      expect(lines(2, config)).toEqual([
-        "Summer hours: Jun 1–Sep 15, every day",
-        "Winter: from Dec 1, every day",
-      ]);
+      expect(rowText(2, config)?.detail).toEqual({
+        kind: "seasonal",
+        rows: [
+          { dates: "Jun 1–Sep 15", schedule: "Summer hours", active: false },
+          { dates: "from Dec 1", schedule: "Winter", active: false },
+        ],
+        more: 0,
+      });
+    });
+
+    it("writes a one-day range as a single date", () => {
+      const config = venue([], [], seasonal("nye", "New Year", "2026-12-31", "2026-12-31"));
+      expect(rowText(2, config)?.detail).toMatchObject({
+        kind: "seasonal",
+        rows: [{ dates: "Dec 31", schedule: "New Year" }],
+      });
+    });
+
+    it("marks the range that covers today", () => {
+      const config = venue([], [], seasonal("winter", "Winter", "2026-11-01", "2026-12-31"));
+      expect(rowText(2, config)?.detail).toMatchObject({
+        kind: "seasonal",
+        rows: [{ dates: "Nov 1–Dec 31", schedule: "Winter", active: true }],
+      });
     });
 
     it("lists three sets and counts the rest", () => {
       const sets = ["a", "b", "c", "d"].map((id) => seasonal(id, id.toUpperCase()));
-      expect(lines(2, venue([], [], ...sets))?.at(-1)).toBe("and 1 more");
+      expect(rowText(2, venue([], [], ...sets))?.detail).toMatchObject({ more: 1 });
     });
 
     it("says when a set is not used", () => {
-      expect(lines(2, venue([], [], seasonal("late", "Late night")))).toEqual([
-        "Late night: not used yet",
-      ]);
+      expect(rowText(2, venue([], [], seasonal("late", "Late night")))?.detail).toEqual({
+        kind: "seasonal",
+        rows: [{ dates: "not used yet", schedule: "Late night", active: false }],
+        more: 0,
+      });
     });
   });
 
   describe("row 3, date exceptions and holidays", () => {
-    it("lists the next two with what each is, then the holidays not planned", () => {
+    it("lists the next two as Date and What happens, then the holidays not planned", () => {
       const config = venue(
         [block("r-closed", { startsOn: "2026-11-26", endsOn: "2026-11-26" })],
         [specialHours("r-special", "2026-12-24")]
       );
       const holidays = Array.from({ length: 3 }, () => ({ state: { kind: "undecided" } as const }));
-      expect(lines(3, config, { holidays })).toEqual([
-        "Next: Nov 26 Closed, Dec 24 Special hours",
-        "3 holidays not planned",
-      ]);
+      const special = rowText(3, config, { holidays });
+      expect(special?.detail).toEqual({
+        kind: "exceptions",
+        rows: [
+          { date: "Nov 26", what: "Closed" },
+          { date: "Dec 24", what: "Special hours" },
+        ],
+        holidays: "3 holidays not planned",
+      });
+      expect(special?.lines.map((item) => item.text)).toEqual(["3 holidays not planned"]);
     });
 
     it("keeps the holiday count when no date exception is set", () => {

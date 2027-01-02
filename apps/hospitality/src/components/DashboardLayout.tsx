@@ -44,12 +44,7 @@ import { useVenueReadiness } from "../hooks/useVenueReadiness.js";
 import { demoAccessToken } from "../lib/demo-session.js";
 import { useIsManager } from "../hooks/useIsManager.js";
 import { useEventRequestNewCount } from "../hooks/useEventRequests.js";
-import {
-  buildNavSections,
-  sectionLabelForSegment,
-  ACCOUNT_SECTION_ID,
-  type NavItem,
-} from "../nav-sections.js";
+import { buildNavSections, ACCOUNT_SECTION_ID, type NavItem } from "../nav-sections.js";
 import { runNavAction } from "../nav-actions.js";
 import type { NavAction } from "../nav-actions.js";
 import { VenueProvider, useVenue } from "../contexts/VenueContext.js";
@@ -540,10 +535,6 @@ function DashboardLayoutInner() {
       { label: t("layout.home"), onClick: () => navigate("/dashboard") },
     ];
 
-    // The owning sidebar section, as a label (not a link: a section has no page of its own)
-    const sectionLabel = sectionLabelForSegment(sections, segments[0]!);
-    if (sectionLabel) items.push({ label: sectionLabel });
-
     // Build intermediate + final crumbs
     let accumulated = "";
     for (let i = 0; i < segments.length; i++) {
@@ -564,7 +555,7 @@ function DashboardLayoutInner() {
     }
 
     return items;
-  }, [location, navigate, t, recordLabel, sections]);
+  }, [location, navigate, t, recordLabel]);
 
   const wayOut = {
     site: { theme: resolvedTheme, onThemeToggle: toggleTheme },

@@ -474,6 +474,15 @@ describe("ActivityPage", () => {
     );
   });
 
+  it("never sends a ?q= longer than the server limit and caps the box (#15771)", () => {
+    renderPage(`/activity?q=${"a".repeat(101)}`);
+    expect(screen.getByRole("searchbox")).toHaveAttribute("maxlength", "100");
+    expect(screen.getByRole("searchbox")).toHaveValue("a".repeat(100));
+    expect(mockUseActivity).toHaveBeenLastCalledWith(
+      expect.objectContaining({ q: "a".repeat(100) })
+    );
+  });
+
   it("keeps the space typed between two words when the search runs in between (#14452)", async () => {
     renderPage();
     const box = screen.getByRole("searchbox");

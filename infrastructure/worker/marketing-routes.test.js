@@ -107,6 +107,13 @@ describe("edge router marketing status", () => {
     }
   });
 
+  it("keeps 200 for every marketing sitemap URL (#15759)", async () => {
+    for (const p of sitemapMarketingPaths()) {
+      const res = await get(p, envWith(html("<html>SPA</html>")));
+      expect(res.status, p).toBe(200);
+    }
+  });
+
   it("keeps the /shipped/ trailing-slash redirect", async () => {
     const redirect = new Response(null, { status: 307, headers: { Location: "/shipped" } });
     const res = await get("/shipped/", envWith(redirect));

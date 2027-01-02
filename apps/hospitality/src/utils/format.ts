@@ -221,6 +221,27 @@ export function formatLocalTime(hhmm: string, locale: string = LOCALE): string {
   }).format(date);
 }
 
+/**
+ * Compact venue-local wall clock for dense tables: "10:45a" in a 12-hour locale,
+ * "10:45" in a 24-hour one. Same UTC pin as `formatLocalTime`.
+ */
+export function formatCompactLocalTime(hhmm: string, locale: string = LOCALE): string {
+  const [hours = 0, minutes = 0] = hhmm.split(":").map(Number);
+  const date = new Date(Date.UTC(1970, 0, 1, hours, minutes));
+  if (Number.isNaN(date.getTime())) return "Invalid Date";
+  const parts = cachedDateTimeFormat(`compactLocalTime\0${locale}`, locale, {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC",
+  }).formatToParts(date);
+  const hour = parts.find((part) => part.type === "hour")?.value ?? "";
+  const mins = parts.find((part) => part.type === "minute")?.value ?? "";
+  const dayPeriod = parts.find((part) => part.type === "dayPeriod")?.value;
+  return dayPeriod
+    ? `${hour}:${mins}${dayPeriod.toLowerCase().startsWith("p") ? "p" : "a"}`
+    : `${hour}:${mins}`;
+}
+
 function wallHourFormatter(locale: string): Intl.DateTimeFormat {
   return cachedDateTimeFormat(`wallHour\0${locale}`, locale, {
     hour: "numeric",

@@ -459,7 +459,7 @@ export function GuestDrawer({
                   ))}
                 </Stack>
                 <Input
-                  label=""
+                  aria-label={t("crm.drawer.addTag")}
                   type="text"
                   placeholder={t("crm.drawer.addTag")}
                   value={extras.tagInput}

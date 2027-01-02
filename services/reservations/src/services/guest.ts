@@ -141,7 +141,9 @@ function patchUpdateData(
   if (data.phone !== undefined) updateData.phone = normalizeGuestPhone(data.phone, country);
   if (data.name !== undefined) updateData.name = data.name;
   if (data.notes !== undefined) updateData.notes = data.notes;
-  if (data.tags !== undefined) updateData.tags = data.tags as Prisma.InputJsonValue;
+  if (data.tags !== undefined) {
+    updateData.tags = data.tags === null ? Prisma.DbNull : data.tags;
+  }
   if (data.dietaryRestrictions !== undefined) {
     updateData.dietaryRestrictions =
       data.dietaryRestrictions === null ? Prisma.DbNull : data.dietaryRestrictions;
