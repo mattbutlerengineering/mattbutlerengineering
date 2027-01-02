@@ -37,8 +37,8 @@
   width: var(--rialto-control-lg-height);
   min-width: 0;
   max-width: var(--rialto-control-lg-height);
-  block-size: var(--rialto-control-lg-height);
-  min-block-size: var(--rialto-control-lg-height);
+  height: auto;
+  min-height: 0;
   aspect-ratio: 1;
   /* The default line box is taller than a squeezed cell, which stretched
      large 8-digit rows into pills. 1 lets the aspect ratio stay square. */
@@ -73,18 +73,14 @@
   flex-basis: var(--rialto-control-md-height);
   width: var(--rialto-control-md-height);
   max-width: var(--rialto-control-md-height);
-  block-size: var(--rialto-control-md-height);
-  min-block-size: var(--rialto-control-md-height);
   font-size: var(--rialto-text-base);
 }
 
 /* ── Size: lg ────────────────────────────────── */
 .lg .cell {
-  flex-basis: var(--rialto-control-lg-height);
-  width: var(--rialto-control-lg-height);
-  max-width: var(--rialto-control-lg-height);
-  block-size: var(--rialto-control-lg-height);
-  min-block-size: var(--rialto-control-lg-height);
+  flex-basis: 56px;
+  width: 56px;
+  max-width: 56px;
   font-size: var(--rialto-text-xl);
 }
 

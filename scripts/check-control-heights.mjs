@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runCheck } from "./lib/fitness-check.mjs";
+import { stripComments } from "./lib/strip-comments.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -69,10 +70,6 @@ const TOKEN_OK =
   /var\(\s*--rialto-control-(?:sm|md|lg)-height\s*\)|var\(\s*--rialto-control-touch-min\s*\)|var\(\s*--rialto-control-height\s*\)|var\(\s*--rialto-(?:button|input)-(?:sm|md|lg)-height\s*\)/;
 
 const ALLOWED_HEIGHT = /^(?:auto|100%|0|1px|fit-content|max-content|min-content)$/i;
-
-function stripComments(css) {
-  return css.replace(/\/\*[\s\S]*?\*\//g, "");
-}
 
 function ruleBodies(css, selector) {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

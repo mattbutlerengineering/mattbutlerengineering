@@ -7,7 +7,8 @@
   gap: var(--rialto-space-xs);
   box-sizing: border-box;
   --rialto-control-height: var(--rialto-control-md-height);
-  block-size: var(--rialto-control-height);
+  /* Floor, not a lock: a single-line button still renders at the token, and a
+     card or row Button whose content wraps can grow past it (ADR-108). */
   min-block-size: var(--rialto-control-height);
   padding-block: 0;
   padding-inline: var(--rialto-space-md);

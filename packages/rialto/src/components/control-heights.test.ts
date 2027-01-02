@@ -41,6 +41,22 @@ describe("ADR-108 shared control-height tokens", () => {
     expect(css("Button")).toContain("--rialto-control-lg-height");
   });
 
+  it("Button keeps the token as a floor so a wrapping card can grow", () => {
+    const button = css("Button");
+    expect(button).toMatch(/\.button\s*\{[^}]*min-block-size:\s*var\(--rialto-control-height\)/);
+    expect(button).not.toMatch(
+      /\.button\s*\{[^}]*[^-]block-size:\s*var\(--rialto-control-height\)/
+    );
+  });
+
+  it("PinInput cells stay square when a narrow card shrinks their width", () => {
+    const pin = css("PinInput");
+    expect(pin).toMatch(/\.cell\s*\{[^}]*height:\s*auto/);
+    expect(pin).toMatch(/\.cell\s*\{[^}]*min-height:\s*0/);
+    expect(pin).toMatch(/\.cell\s*\{[^}]*aspect-ratio:\s*1/);
+    expect(pin).not.toMatch(/\.cell\s*\{[^}]*min-block-size:\s*var\(--rialto-control-lg-height\)/);
+  });
+
   it("touch devices get the 44px floor on Button and Input", () => {
     expect(css("Button")).toMatch(/pointer: coarse\)[\s\S]*min-block-size: 44px/);
     expect(css("Input")).toMatch(
