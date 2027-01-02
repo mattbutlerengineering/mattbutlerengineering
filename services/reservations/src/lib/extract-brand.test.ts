@@ -159,8 +159,16 @@ describe("extractBrand ignores text that only looks like a colour (#15789)", () 
     ["a numeric character reference", "<p>it&#039;s the chef&#039;s table &#160;</p>"],
     ["a fragment link", `<a href="#add">Add</a><use xlink:href='#bed'/>`],
     ["a link to a page section", '<a href = "/menu#dad">Menu</a>'],
+    ["unquoted links", "<a href=#add>A</a><a href=/menu#bed>B</a>"],
+    ["a reference without its semicolon", "<p>chef&#039s table</p>"],
+    ["link selectors in a style block", '<style>a[href="#add"],a[href^=#bed]{margin:0}</style>'],
   ])("offers no colour for %s", (_label, markup) => {
     const html = `<body>${markup}<div style="background:#b03a2e">x</div></body>`;
+    expect(extractBrand(html, []).colors).toEqual([{ hex: "#b03a2e", source: "frequent" }]);
+  });
+
+  it("keeps a colour that follows an unclosed href quote in a script", () => {
+    const html = `<script>s.split('href="')</script><div style='background:#b03a2e'></div><p class="y">`;
     expect(extractBrand(html, []).colors).toEqual([{ hex: "#b03a2e", source: "frequent" }]);
   });
 });

@@ -44,7 +44,8 @@ const MAX_DISTINCT_COLORS = 5000;
 const COLOR_RE = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|rgba?\([^)]{0,64}\)|hsla?\([^)]{0,64}\)/g;
 const MAX_VALUE_LENGTH = 200;
 /** Markup where a `#` starts no colour: `&#039;` and the `#add` of a link. */
-const NOT_COLOR_RE = /&#\d{1,8};|href\s{0,100}=\s{0,100}(?:"[^"]*"|'[^']*')/gi;
+const NOT_COLOR_RE =
+  /&#\d{1,8};?|href\s{0,100}[\^$*|~]?=\s{0,100}(?:"[^"<>]*"|'[^'<>]*'|[^\s"'<>\]{};]+)/gi;
 
 /** The values given to names such as `--brand-dark` or `.btn--primary:hover`. */
 function* brandValues(css: string): Generator<string> {
@@ -204,8 +205,8 @@ export function extractBrand(
   add(theme ? normaliseColor(attr(theme, "content") ?? "") : null, "theme-color");
 
   const counts = new Map<string, number>();
-  const markup = html.replace(NOT_COLOR_RE, " ");
-  for (const m of `${css}\n${markup}`.matchAll(COLOR_RE)) {
+  const counted = `${css}\n${html}`.replace(NOT_COLOR_RE, " ");
+  for (const m of counted.matchAll(COLOR_RE)) {
     const hex = normaliseColor(m[0]);
     if (!hex) continue;
     const count = counts.get(hex);
