@@ -738,7 +738,12 @@ export function AvailabilityExceptionsPage() {
         )}
 
         {liveExceptions.length === 0 ? (
-          <EmptyState heading={t("availabilityV2.exceptions.empty")} headingLevel={3} />
+          <EmptyState
+            illustration="availability-exceptions"
+            heading={t("availabilityV2.exceptions.empty")}
+            description={t("availabilityV2.exceptions.emptyDescription")}
+            headingLevel={3}
+          />
         ) : (
           <RuleList rules={liveExceptions} serviceDate={scope.serviceDate ?? scope.today}>
             {(ex) => {

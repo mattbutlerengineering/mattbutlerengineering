@@ -498,6 +498,7 @@ export function BookingWidget({
       {/* Step content */}
       {state === "date-party" && !hasOperatingHours && audience === "guest" && (
         <EmptyState
+          illustration="booking"
           heading={t("bookingWidget.timeSlot.noHoursGuestHeading")}
           description={
             phone
@@ -749,6 +750,7 @@ export function BookingWidget({
 
       {state === "slot-alert-confirmation" && data.slotAlertResult && (
         <EmptyState
+          illustration="booking"
           heading={t("bookingWidget.slotAlert.confirmedHeading")}
           description={t("bookingWidget.slotAlert.confirmedDetail", {
             date: format.formatLongDate(data.slotAlertResult.date),

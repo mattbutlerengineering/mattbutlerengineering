@@ -769,6 +769,7 @@ export function HostStandPage() {
               plans.data &&
               tables.data && (
                 <EmptyState
+                  illustration="host-stand"
                   heading={t("hostStand.noPlan.heading")}
                   description={
                     isHost ? t("floorPlan.askManager") : t("hostStand.noPlan.description")

@@ -9,6 +9,7 @@ import {
   IconSwap,
   Text,
   SegmentedControl,
+  EmptyState,
   useToast,
 } from "@mattbutlerengineering/rialto";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard.js";
@@ -305,10 +306,11 @@ export function PreviewPane({
           </div>
         ) : spec && !isStreaming && !specHasVisibleContent(spec) ? (
           <div className={styles.emptyResult} role="status">
-            <Text variant="body">
-              Nothing visible was generated. This spec is only layout — empty stacks, with no text,
-              controls, or pictures. Ask for those pieces, or try the prompt again.
-            </Text>
+            <EmptyState
+              illustration="gen-preview"
+              heading="Nothing visible was generated"
+              description="This spec is only layout. Ask for text, controls, or pictures, or try the prompt again."
+            />
           </div>
         ) : (
           <div className={styles.rendererWrapper}>

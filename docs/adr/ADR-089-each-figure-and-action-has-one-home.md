@@ -7,6 +7,8 @@ date: 2026-12-30
 
 # ADR-089: Each Figure and Action Has One Home
 
+> **Amended by [ADR-109](ADR-109-empty-states-share-one-anatomy-and-a-unique-illustration.md)** for an empty list body only: the empty state may repeat the header create action, because that body is what the operator reads. When a create form is already visible in the body, rule 4 still holds.
+
 ## Context
 
 Dashboard, Timeline, Reservations and Tonight's Service each count the day's bookings. Dashboard and Timeline disagreed (3 and 4, one counting a cancelled booking) until #15338 gave them one rule. History and Activity both list changes. Until #15394, Profile showed "Member since" twice, and the Menus empty state repeated a button that was already visible. The Waitlist empty state did too.

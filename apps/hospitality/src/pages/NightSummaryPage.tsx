@@ -284,6 +284,7 @@ export function NightSummaryPage() {
 
         {loaded && quiet && (
           <EmptyState
+            illustration="night-summary"
             variant="flat"
             heading={t("night.empty.heading", { date: dateLabel })}
             description={t("night.empty.description")}

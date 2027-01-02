@@ -3,6 +3,7 @@ import { cn } from "../../utils/class-composer";
 import { compareCells } from "../../utils/compare-cells";
 import styles from "./Table.module.css";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
+import { EmptyState } from "../EmptyState/EmptyState";
 import { useOverflowingX } from "./useOverflowingX";
 
 /* ── Types ───────────────────────────────────── */
@@ -283,7 +284,12 @@ function TableInner<T extends Record<string, unknown>>(
           {sortedData.length === 0 ? (
             <tr>
               <td colSpan={columns.length} className={styles.empty}>
-                {emptyMessage}
+                <EmptyState
+                  illustration="search"
+                  size="sm"
+                  heading={emptyMessage}
+                  description={messages.emptyTableHint}
+                />
               </td>
             </tr>
           ) : (

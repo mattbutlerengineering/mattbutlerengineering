@@ -9,6 +9,7 @@ import React, {
 import { cn } from "../../utils/class-composer";
 import { compareCells } from "../../utils/compare-cells";
 import { Checkbox } from "../Checkbox/Checkbox";
+import { EmptyState } from "../EmptyState/EmptyState";
 import styles from "./DataTable.module.css";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useOverflowingX } from "../Table/useOverflowingX";
@@ -401,7 +402,12 @@ function DataTableInner<T extends Record<string, unknown>>(
           {sortedData.length === 0 ? (
             <tr role="row">
               <td role="gridcell" colSpan={totalCols} className={styles.empty}>
-                {emptyMessage}
+                <EmptyState
+                  illustration="search"
+                  size="sm"
+                  heading={emptyMessage}
+                  description={messages.emptyTableHint}
+                />
               </td>
             </tr>
           ) : (

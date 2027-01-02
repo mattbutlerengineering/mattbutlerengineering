@@ -28,9 +28,10 @@ export function TimelineEmptyNight({
   return (
     <div data-testid="timeline-empty-night" className={styles.overlay}>
       <EmptyState
+        illustration="timeline"
         variant="flat"
         size="sm"
-        icon={null}
+
         className={styles.card}
         heading={
           today

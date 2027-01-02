@@ -360,6 +360,7 @@ export function TimeUpgradeStatusBar({
 
           {!changesQuery.isLoading && !changesQuery.error && changes.length === 0 && (
             <EmptyState
+              illustration="dashboard"
               variant="flat"
               heading={t("timeUpgrades.changes.emptyHeading")}
               description={t("timeUpgrades.changes.emptyDescription")}

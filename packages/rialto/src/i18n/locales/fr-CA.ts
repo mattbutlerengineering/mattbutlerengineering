@@ -158,7 +158,10 @@ export const frCA: RialtoMessages = {
   chatHistoryCount: (count) =>
     `${count} clavardage${count > 1 ? "s" : ""} trouvé${count > 1 ? "s" : ""}`,
   chatHistoryEmpty: "Aucun clavardage pour l'instant",
+  chatHistoryEmptyDescription: "Commencez un clavardage et il apparaîtra ici.",
   chatHistoryNoResults: "Aucun clavardage ne correspond",
+  chatHistoryNoResultsDescription: "Essayez une autre recherche ou commencez un clavardage.",
+  chatHistoryClearSearch: "Effacer la recherche",
   chatHistoryError: "Impossible de charger vos clavardages",
   chatHistoryRetry: "Réessayer",
   chatHistoryPending: "Attend votre réponse",
@@ -246,6 +249,7 @@ export const frCA: RialtoMessages = {
   loadingEllipsis: "Chargement…",
   noOptions: "Aucun résultat",
   noData: "Aucune donnée",
+  emptyTableHint: "Les lignes apparaissent ici lorsqu'il y a des données à afficher.",
   searchCommandsPlaceholder: "Rechercher des commandes…",
   footerLinks: "Liens de bas de page",
   switchToLightMode: "Passer au mode clair",

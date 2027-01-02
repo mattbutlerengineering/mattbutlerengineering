@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   ConfirmDialog,
+  EmptyState,
   Input,
   Select,
   Stack,
@@ -189,9 +190,12 @@ function VenueKnowledgeForm({ venueId }: { venueId: string }) {
               onRetry={() => void knowledge.refetch()}
             />
           ) : knowledge.isLoading ? null : entries.length === 0 ? (
-            <Text variant="caption" color="secondary">
-              {t("settings.knowledge.empty")}
-            </Text>
+            <EmptyState
+              illustration="settings"
+              size="sm"
+              heading={t("settings.knowledge.empty")}
+              description={t("settings.knowledge.description")}
+            />
           ) : (
             <ul className={styles.list}>
               {entries.map((entry) => (

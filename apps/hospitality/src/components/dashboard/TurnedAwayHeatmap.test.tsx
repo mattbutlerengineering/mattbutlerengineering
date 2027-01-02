@@ -15,6 +15,12 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   Text: ({ children, ...props }: { children?: React.ReactNode; color?: string }) => (
     <span {...props}>{children}</span>
   ),
+  EmptyState: ({ heading, description }: { heading?: string; description?: string }) => (
+    <div>
+      {heading ? <h2>{heading}</h2> : null}
+      {description ? <p>{description}</p> : null}
+    </div>
+  ),
   Skeleton: () => <div data-testid="skeleton" />,
   SkeletonGroup: ({ children }: { children?: React.ReactNode }) => (
     <div role="status">{children}</div>

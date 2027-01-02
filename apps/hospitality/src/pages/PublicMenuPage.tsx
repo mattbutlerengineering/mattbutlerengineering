@@ -80,6 +80,7 @@ function PublicMenuPageContent() {
       <main className={styles.page}>
         <div className={styles.center}>
           <EmptyState
+            illustration="menus"
             variant="elevated"
             headingLevel={1}
             heading={t("publicMenu.notFoundHeading")}

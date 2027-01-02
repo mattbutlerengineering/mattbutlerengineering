@@ -382,6 +382,7 @@ export function BriefingPage() {
         {/* Bookings may have come in since: only a refresh that worked can say there are none. */}
         {loaded && !queryError && displayEntries.length === 0 && (
           <EmptyState
+            illustration="briefing"
             variant="flat"
             heading={t("briefing.empty.heading", { date: dateLabel })}
             description={t("briefing.empty.description")}
@@ -398,7 +399,13 @@ export function BriefingPage() {
           displayEntries.length > 0 &&
           filtered.length === 0 &&
           timeSlot !== "all" && (
-            <EmptyState size="sm" variant="flat" heading={t(`briefing.noSeatings.${timeSlot}`)} />
+            <EmptyState
+              illustration="briefing"
+              size="sm"
+              variant="flat"
+              heading={t(`briefing.noSeatings.${timeSlot}`)}
+              description={t("briefing.empty.description")}
+            />
           )}
 
         {loaded && filtered.length > 0 && selectedDate >= today && (

@@ -121,6 +121,11 @@ export default [
     rules: { "mbe-local/prefer-rialto-components": "error" },
   },
   {
+    files: ["src/**/*.tsx"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: { "mbe-local/require-empty-state-anatomy": "error" },
+  },
+  {
     // The TonightNoteCard bug: `team.data?.members.some((m) => m.isViewer && m.isOwner)`
     // reads false for a platform admin, who has no membership row at a venue they
     // don't belong to, even though the team API's `viewerCanChangeOwners` already

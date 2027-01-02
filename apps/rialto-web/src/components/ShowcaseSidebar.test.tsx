@@ -435,7 +435,8 @@ describe("ShowcaseSidebar", () => {
     fireEvent.change(screen.getByLabelText("Filter components"), {
       target: { value: "zzzznonexistent" },
     });
-    expect(screen.getByRole("status")).toHaveTextContent(/No components match "zzzznonexistent"/);
+    expect(screen.getByRole("heading", { name: "No components match" })).toBeInTheDocument();
+    expect(screen.getByText(/Nothing in the list matches "zzzznonexistent"/)).toBeInTheDocument();
   });
 
   it("ignores non-string and corrupt localStorage entries when loading collapsed sections", () => {

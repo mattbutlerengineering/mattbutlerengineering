@@ -41,6 +41,12 @@ const lightSections = [
   "steps-default",
   "breadcrumb-default",
   "emptystate-default",
+  "emptystate-first-use",
+  "emptystate-cleared",
+  "emptystate-error",
+  "emptystate-no-permission",
+  "emptystate-offline",
+  "emptystate-gallery",
   "stat-variants",
   "tooltip-default",
   "pagination-default",
@@ -63,6 +69,11 @@ const darkSections = [
   "dark-banner",
   "dark-avatar",
   "dark-tape-chart",
+  "dark-emptystate-first-use",
+  "dark-emptystate-no-results",
+  "dark-emptystate-cleared",
+  "dark-emptystate-error",
+  "dark-emptystate-no-permission",
 ] as const;
 
 /* ── Shared /visual-test harness (loaded once, ADR-074) ── */
@@ -255,4 +266,31 @@ test.describe("telemetry HUD", () => {
       timeout: 15_000,
     });
   });
+});
+
+/* ── EmptyState at 375px (ADR-109) ─────────────── */
+
+test.describe("empty state 375", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  for (const scheme of ["light", "dark"] as const) {
+    for (const variant of [
+      "emptystate-first-use",
+      "emptystate-default",
+      "emptystate-cleared",
+      "emptystate-error",
+      "emptystate-no-permission",
+    ] as const) {
+      test(`${scheme} / ${variant}-375`, async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: "reduce", colorScheme: scheme });
+        await page.goto("visual-test", { waitUntil: "domcontentloaded" });
+        await page.evaluate(() => document.fonts.ready);
+        const section = page.getByTestId(variant);
+        await expect(section).toBeVisible();
+        await expect(section).toHaveScreenshot(`${scheme}-${variant}-375.png`, {
+          timeout: 15_000,
+        });
+      });
+    }
+  }
 });

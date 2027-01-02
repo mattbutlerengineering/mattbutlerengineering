@@ -312,6 +312,7 @@ export function TimeSlotPicker({
           : t("bookingWidget.timeSlot.pausedDefault");
       return (
         <EmptyState
+          illustration="booking"
           heading={t("bookingWidget.timeSlot.pausedHeading")}
           description={
             bookingPaused.phone
@@ -324,6 +325,7 @@ export function TimeSlotPicker({
     if (closure) {
       return (
         <EmptyState
+          illustration="booking"
           heading={t("bookingWidget.timeSlot.closedHeading", { date: formattedDate })}
           description={closure}
           action={
@@ -337,6 +339,7 @@ export function TimeSlotPicker({
     if (!hasOperatingHours) {
       return audience === "staff" ? (
         <EmptyState
+          illustration="booking"
           heading={t("bookingWidget.timeSlot.noHoursStaffHeading")}
           description={t("bookingWidget.timeSlot.noHoursStaffDescription")}
           action={
@@ -347,6 +350,7 @@ export function TimeSlotPicker({
         />
       ) : (
         <EmptyState
+          illustration="booking"
           heading={t("bookingWidget.timeSlot.noHoursGuestHeading")}
           description={
             phone
@@ -359,6 +363,7 @@ export function TimeSlotPicker({
     if (selectedSection && onSelectSection) {
       return (
         <EmptyState
+          illustration="booking"
           heading={t(
             onlyExperiences
               ? "bookingWidget.timeSlot.noOtherTimesInSectionHeading"
@@ -383,6 +388,7 @@ export function TimeSlotPicker({
       return (
         <div className={styles.noAvailabilityContainer}>
           <EmptyState
+            illustration="booking"
             heading={noTimesHeading}
             description={t("bookingWidget.timeSlot.tryDifferent")}
           />
@@ -405,6 +411,7 @@ export function TimeSlotPicker({
       return (
         <div className={styles.noAvailabilityContainer}>
           <EmptyState
+            illustration="booking"
             heading={noTimesHeading}
             description={
               estimatedWaitMinutes != null
@@ -423,6 +430,7 @@ export function TimeSlotPicker({
       return (
         <div className={styles.noAvailabilityContainer}>
           <EmptyState
+            illustration="booking"
             heading={noTimesHeading}
             description={t("bookingWidget.timeSlot.tryDifferent")}
           />
@@ -436,6 +444,7 @@ export function TimeSlotPicker({
     return (
       <div className={styles.noAvailabilityContainer}>
         <EmptyState
+          illustration="booking"
           heading={noTimesHeading}
           description={t("bookingWidget.timeSlot.tryDifferent")}
         />

@@ -763,6 +763,7 @@ export function WaitlistPage() {
           // tabIndex={-1}: the focus target after the last entry is seated or removed (rule (d)).
           <div tabIndex={-1} data-testid="waitlist-empty">
             <EmptyState
+              illustration="waitlist"
               heading={t("waitlist.empty.heading")}
               description={t("waitlist.empty.description")}
               action={

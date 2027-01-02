@@ -179,6 +179,7 @@ export function MenusPage() {
 
             {!isLoading && !error && menus.length === 0 && !creating && (
               <EmptyState
+                illustration="menus"
                 heading={t("menus.emptyHeading")}
                 description={t("menus.emptyDescription")}
               />

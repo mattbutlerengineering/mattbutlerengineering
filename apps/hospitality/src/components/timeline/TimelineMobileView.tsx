@@ -1,7 +1,16 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Reservation, Table } from "@mbe/types";
-import { Badge, Button, Card, Stack, StatusLED, Text, Tag } from "@mattbutlerengineering/rialto";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Stack,
+  StatusLED,
+  Text,
+  Tag,
+} from "@mattbutlerengineering/rialto";
 import { useNow } from "../../hooks/useNow.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { minutesOfDayIn } from "../../utils/service-day.js";
@@ -172,9 +181,12 @@ export function TimelineMobileView({
       {/* Time slot groups */}
       {slots.length === 0 ? (
         <Card variant="flat" className={styles.emptyCard}>
-          <Text variant="body" className={styles.emptyText}>
-            {t("timeline.mobile.empty")}
-          </Text>
+          <EmptyState
+            illustration="timeline"
+            size="sm"
+            heading={t("timeline.mobile.empty")}
+            description={t("timeline.emptyNight.todayDescription")}
+          />
         </Card>
       ) : (
         slots.map(([key, { label, reservations: slotReservations }]) => (

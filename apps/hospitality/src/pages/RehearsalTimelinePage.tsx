@@ -54,6 +54,7 @@ export function RehearsalTimelinePage() {
               <TimelineSkeleton />
             ) : tables.length === 0 ? (
               <EmptyState
+                illustration="timeline"
                 variant="flat"
                 heading={t("timeline.page.noTablesHeading")}
                 description={

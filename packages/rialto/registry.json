@@ -4119,14 +4119,61 @@
     },
     {
       "name": "EmptyState",
-      "description": "Props for the EmptyState component, a centered placeholder shown when a list, table,\nor content area has no items to display.\n\nIf no `icon` is provided a default open-box illustration is rendered automatically.",
+      "description": "Props for the EmptyState component, a centered placeholder shown when a list, table,\nor content area has no items to display.\n\nA complete empty state names an `illustration`, a `heading`, and either an `action`\nor a `description` (ADR-109).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
+        {
+          "name": "illustration",
+          "type": "\"error\" | \"offline\" | \"search\" | \"group\" | \"reservations\" | \"waitlist\" | \"guests\" | \"timeline\" | \"activity\" | \"availability-schedules\" | \"availability-exceptions\" | \"availability-blocks\" | \"menus\" | \"events\" | \"floor-plans\" | \"chat-history\" | \"recovery\" | \"host-stand\" | \"briefing\" | \"night-summary\" | \"dashboard\" | \"booking\" | \"settings\" | \"no-venue\" | \"not-found\" | \"permission\" | \"caught-up\" | \"gen-preview\" | \"gen-history\" | \"gen-templates\" | \"gen-json\" | \"gen-spec\" | \"rialto-demo\" | \"drivers\" | \"notifications\" | \"tape-chart\" | \"onboarding\" | \"invite\" | \"help\" | undefined",
+          "required": false,
+          "description": "Registered illustration for this page or feature. Decorative.",
+          "values": [
+            "activity",
+            "availability-blocks",
+            "availability-exceptions",
+            "availability-schedules",
+            "booking",
+            "briefing",
+            "caught-up",
+            "chat-history",
+            "dashboard",
+            "drivers",
+            "error",
+            "events",
+            "floor-plans",
+            "gen-history",
+            "gen-json",
+            "gen-preview",
+            "gen-spec",
+            "gen-templates",
+            "group",
+            "guests",
+            "help",
+            "host-stand",
+            "invite",
+            "menus",
+            "night-summary",
+            "no-venue",
+            "not-found",
+            "notifications",
+            "offline",
+            "onboarding",
+            "permission",
+            "recovery",
+            "reservations",
+            "rialto-demo",
+            "search",
+            "settings",
+            "tape-chart",
+            "timeline",
+            "waitlist"
+          ]
+        },
         {
           "name": "icon",
           "type": "ReactNode",
           "required": false,
-          "description": "Custom icon — rendered above the heading"
+          "description": "Custom icon — used when no illustration id is given"
         },
         {
           "name": "heading",
@@ -4162,6 +4209,26 @@
           "description": "Action slot — typically a Button"
         },
         {
+          "name": "secondaryAction",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Optional help or guide link under the primary action"
+        },
+        {
+          "name": "kind",
+          "type": "EmptyStateKind | undefined",
+          "required": false,
+          "description": "Empty-state variant from ADR-109",
+          "default": "\"first-use\"",
+          "values": [
+            "cleared",
+            "error",
+            "first-use",
+            "no-permission",
+            "no-results"
+          ]
+        },
+        {
           "name": "variant",
           "type": "\"elevated\" | \"flat\" | undefined",
           "required": false,
@@ -4176,7 +4243,7 @@
           "name": "size",
           "type": "\"sm\" | \"md\" | undefined",
           "required": false,
-          "description": "Size — affects icon size, spacing, and typography",
+          "description": "Size — affects illustration size, spacing, and typography",
           "default": "\"md\"",
           "values": [
             "md",

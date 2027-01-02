@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import type { ComponentProps, ReactNode } from "react";
+import { forwardRef, type ComponentProps, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { NotFoundPage } from "./NotFoundPage.js";
 
@@ -13,6 +13,26 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   Stack: ({ children, lang }: { children?: ReactNode; lang?: string }) => (
     <div lang={lang}>{children}</div>
   ),
+  Button: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+  EmptyState: forwardRef<
+    HTMLDivElement,
+    {
+      heading?: string;
+      headingLevel?: number;
+      description?: string;
+      action?: ReactNode;
+      lang?: string;
+    }
+  >(function EmptyState({ heading, headingLevel = 2, description, action, lang }, ref) {
+    const Tag = `h${headingLevel}` as "h1";
+    return (
+      <div ref={ref} lang={lang}>
+        {heading ? <Tag tabIndex={-1}>{heading}</Tag> : null}
+        {description ? <p>{description}</p> : null}
+        {action}
+      </div>
+    );
+  }),
   useTheme: () => ({ theme: "dark", toggleTheme: vi.fn() }),
   GlobalNav: () => (
     <nav aria-label="Global">

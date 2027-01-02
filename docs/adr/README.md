@@ -94,7 +94,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-086](ADR-086-dashboard-pages-share-one-rhythm-and-three-widths.md)                  | Dashboard Pages Share One Rhythm and Three Widths                                                | active                                          | 2026-12-30 |
 | [ADR-087](ADR-087-subheadings-are-smaller-than-the-page-title.md)                        | Subheadings Are Smaller Than the Page Title                                                      | active                                          | 2026-12-30 |
 | [ADR-088](ADR-088-a-destination-has-one-name.md)                                         | A Destination Has One Name                                                                       | active                                          | 2026-12-30 |
-| [ADR-089](ADR-089-each-figure-and-action-has-one-home.md)                                | Each Figure and Action Has One Home                                                              | active                                          | 2026-12-30 |
+| [ADR-089](ADR-089-each-figure-and-action-has-one-home.md)                                | Each Figure and Action Has One Home                                                              | amended (by ADR-109)                            | 2026-12-30 |
 | [ADR-090](ADR-090-stylesheets-are-linted-with-stylelint.md)                              | Stylesheets Are Linted With Stylelint                                                            | active                                          | 2026-12-31 |
 | [ADR-091](ADR-091-surfaces-share-one-outline-and-docked-chrome-one-row.md)               | Surfaces Share One Outline and Docked Chrome One Row                                             | active                                          | 2026-12-31 |
 | [ADR-092](ADR-092-one-status-has-one-tone-everywhere.md)                                 | One Status Has One Tone Everywhere                                                               | active                                          | 2027-01-01 |
@@ -113,6 +113,8 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-105](ADR-105-on-public-sites-the-page-title-is-the-largest-heading.md)              | On Public Sites the Page Title Is the Largest Heading                                            | active                                          | 2027-01-01 |
 | [ADR-106](ADR-106-reading-text-is-at-least-16px-and-about-65-characters-wide.md)         | Reading Text Is at Least 16px and About 65 Characters Wide                                       | active                                          | 2027-01-01 |
 | [ADR-107](ADR-107-list-pages-create-entries-in-a-header-triggered-dialog.md)             | List Pages Create Entries in a Header-Triggered Dialog                                           | active                                          | 2027-01-02 |
+| [ADR-108](ADR-108-form-controls-and-buttons-share-control-height-tokens.md)              | Form Controls and Buttons Share Control-Height Tokens                                            | active                                          | 2027-01-02 |
+| [ADR-109](ADR-109-empty-states-share-one-anatomy-and-a-unique-illustration.md)           | Empty States Share One Anatomy and a Unique Illustration                                         | active                                          | 2027-01-02 |
 
 ## Format
 

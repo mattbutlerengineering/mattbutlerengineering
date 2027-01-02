@@ -15,6 +15,11 @@ export default [
     },
   },
   {
+    files: ["src/**/*.tsx"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: { "mbe-local/require-empty-state-anatomy": "error" },
+  },
+  {
     // A fixed-delay wait races the app's render instead of waiting on it: pass
     // on a fast machine, flake under load. search.spec.ts used to sleep after
     // every keystroke though ShowcaseSidebar's filter has no debounce to wait

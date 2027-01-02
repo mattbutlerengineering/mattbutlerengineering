@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { EmptyState } from "@mattbutlerengineering/rialto";
 
 export interface NoVenueStateProps {
@@ -7,9 +8,10 @@ export interface NoVenueStateProps {
 
 /** The one "no venue chosen" state every dashboard page shows (ADR-049). */
 export function NoVenueState({ message }: NoVenueStateProps) {
+  const { t } = useTranslation();
   return (
     <div role="status" aria-live="polite">
-      <EmptyState description={message} />
+      <EmptyState illustration="no-venue" heading={t("noVenue.heading")} description={message} />
     </div>
   );
 }

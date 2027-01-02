@@ -127,6 +127,8 @@ export function RecoveryInbox({ venueId }: { venueId: string }) {
 
       {!isLoading && !errorDescription && allDone && (
         <EmptyState
+          illustration="caught-up"
+          kind="cleared"
           variant="flat"
           heading={t("recovery.empty.heading")}
           description={t("recovery.empty.description")}
@@ -134,7 +136,19 @@ export function RecoveryInbox({ venueId }: { venueId: string }) {
       )}
 
       {!isLoading && anyCase && !allDone && cases.length === 0 && (
-        <EmptyState size="sm" variant="flat" heading={t("recovery.empty.filtered")} />
+        <EmptyState
+          illustration="recovery"
+          kind="no-results"
+          size="sm"
+          variant="flat"
+          heading={t("recovery.empty.filtered")}
+          description={t("recovery.empty.filteredDescription")}
+          action={
+            <Button variant="secondary" size="sm" onClick={() => setFilter("all")}>
+              {t("recovery.empty.clearFilter")}
+            </Button>
+          }
+        />
       )}
 
       {cases.length > 0 && (

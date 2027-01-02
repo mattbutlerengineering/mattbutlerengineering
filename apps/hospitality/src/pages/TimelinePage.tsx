@@ -669,6 +669,8 @@ function LiveTimelinePage() {
     if (nothingLoaded && loadFailure) {
       return (
         <EmptyState
+          illustration="error"
+          kind="error"
           variant="flat"
           heading={t("timeline.page.loadFailedHeading")}
           description={loadFailure.detail}
@@ -683,6 +685,8 @@ function LiveTimelinePage() {
     if (tables.length === 0) {
       return (
         <EmptyState
+          illustration={isHost ? "permission" : "timeline"}
+          kind={isHost ? "no-permission" : "first-use"}
           variant="flat"
           heading={t("timeline.page.noTablesHeading")}
           description={isHost ? t("floorPlan.askManager") : t("timeline.page.noTablesDescription")}

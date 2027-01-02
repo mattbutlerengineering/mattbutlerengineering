@@ -1671,5 +1671,50 @@ export default {
         };
       },
     },
+    "require-empty-state-anatomy": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "EmptyState needs an illustration, a heading, and an action or description (ADR-109)",
+        },
+        schema: [],
+      },
+      create(context) {
+        function attrName(attr) {
+          return attr.type === "JSXAttribute" && attr.name.type === "JSXIdentifier"
+            ? attr.name.name
+            : null;
+        }
+        function hasAttr(node, name) {
+          return node.attributes.some((attr) => attrName(attr) === name);
+        }
+        return {
+          JSXOpeningElement(node) {
+            if (node.name.type !== "JSXIdentifier" || node.name.name !== "EmptyState") return;
+            if (!hasAttr(node, "illustration")) {
+              context.report({
+                node,
+                message:
+                  'EmptyState needs illustration="…" so the page has its own drawing (ADR-109).',
+              });
+            }
+            if (!hasAttr(node, "heading")) {
+              context.report({
+                node,
+                message: "EmptyState needs heading so the empty region has a title (ADR-109).",
+              });
+            }
+            if (!hasAttr(node, "action") && !hasAttr(node, "description")) {
+              context.report({
+                node,
+                message:
+                  "EmptyState needs action or description so the empty region has a next step or a reason (ADR-109).",
+              });
+            }
+          },
+        };
+      },
+    },
   },
 };

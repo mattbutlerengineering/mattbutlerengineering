@@ -14,6 +14,12 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     </div>
   ),
   Text: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
+  EmptyState: ({ heading, description }: { heading?: string; description?: string }) => (
+    <div>
+      {heading ? <h2>{heading}</h2> : null}
+      {description ? <p>{description}</p> : null}
+    </div>
+  ),
 }));
 
 function makeEvent(overrides: Partial<ReservationEvent> = {}): ReservationEvent {

@@ -620,7 +620,12 @@ export function AvailabilityBlocksPage() {
         )}
 
         {liveBlocks.length === 0 ? (
-          <EmptyState heading={t("availabilityV2.blocks.empty")} headingLevel={3} />
+          <EmptyState
+            illustration="availability-blocks"
+            heading={t("availabilityV2.blocks.empty")}
+            description={t("availabilityV2.blocks.emptyDescription")}
+            headingLevel={3}
+          />
         ) : (
           <RuleList rules={liveBlocks} serviceDate={scope.serviceDate ?? scope.today}>
             {(block) => {

@@ -444,6 +444,34 @@ ruleTester.run("require-selection-aware-paste-splice", requireSelectionAwarePast
   ],
 });
 
+const requireEmptyStateAnatomy = localRules.rules["require-empty-state-anatomy"];
+if (!requireEmptyStateAnatomy) throw new Error("require-empty-state-anatomy rule not found");
+
+ruleTester.run("require-empty-state-anatomy", requireEmptyStateAnatomy, {
+  valid: [
+    {
+      code: '<EmptyState illustration="reservations" heading="No reservations yet" description="New bookings will appear here." />',
+    },
+    {
+      code: '<EmptyState illustration="search" heading="No results" action={<Button>Clear filters</Button>} />',
+    },
+  ],
+  invalid: [
+    {
+      code: '<EmptyState heading="No reservations yet" description="New bookings will appear here." />',
+      errors: 1,
+    },
+    {
+      code: '<EmptyState illustration="reservations" description="New bookings will appear here." />',
+      errors: 1,
+    },
+    {
+      code: '<EmptyState illustration="reservations" heading="No reservations yet" />',
+      errors: 1,
+    },
+  ],
+});
+
 const noUnguardedUseQuery = localRules.rules["no-unguarded-use-query"];
 if (!noUnguardedUseQuery) throw new Error("no-unguarded-use-query rule not found");
 

@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Card, Text } from "@mattbutlerengineering/rialto";
+import { Card, EmptyState, Text } from "@mattbutlerengineering/rialto";
 import { BOOKING_CHANNELS, type BookingChannel, type BookingSourceCounts } from "@mbe/types";
 import styles from "./ChannelAttributionWidget.module.css";
 
@@ -22,7 +22,12 @@ export function ChannelAttributionWidget({ bySource }: ChannelAttributionWidgetP
   return (
     <Card title={t("home.channels.title")}>
       {!hasBookings ? (
-        <Text className={styles.label}>{t("home.channels.empty")}</Text>
+        <EmptyState
+          illustration="dashboard"
+          size="sm"
+          heading={t("home.channels.empty")}
+          description={t("home.reservations.emptyDescription")}
+        />
       ) : (
         <>
           <div className={styles.lead}>

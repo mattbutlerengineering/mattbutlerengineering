@@ -14,6 +14,8 @@ import { findTypeaheadMatch } from "../../utils/typeahead";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { Alert } from "../Alert";
+import { Button } from "../Button/Button";
+import { EmptyState } from "../EmptyState/EmptyState";
 import { Skeleton, SkeletonGroup } from "../Skeleton";
 import { VisuallyHidden } from "../VisuallyHidden";
 import { formatRelativeTime } from "./relative-time";
@@ -310,8 +312,32 @@ export const ChatHistory = forwardRef<HTMLElement, ChatHistoryProps>(function Ch
         </Alert>
       );
     }
-    if (conversations.length === 0) return <p className={styles.note}>{t.chatHistoryEmpty}</p>;
-    if (rows.length === 0) return <p className={styles.note}>{t.chatHistoryNoResults}</p>;
+    if (conversations.length === 0) {
+      return (
+        <EmptyState
+          illustration="chat-history"
+          size="sm"
+          heading={t.chatHistoryEmpty}
+          description={t.chatHistoryEmptyDescription}
+        />
+      );
+    }
+    if (rows.length === 0) {
+      return (
+        <EmptyState
+          illustration="search"
+          kind="no-results"
+          size="sm"
+          heading={t.chatHistoryNoResults}
+          description={t.chatHistoryNoResultsDescription}
+          action={
+            <Button variant="secondary" size="sm" onClick={() => setQuery("")}>
+              {t.chatHistoryClearSearch}
+            </Button>
+          }
+        />
+      );
+    }
     return (
       <>
         <VisuallyHidden id={hintId}>{t.chatHistoryDeleteHint}</VisuallyHidden>

@@ -53,12 +53,18 @@ export function SearchOrchestrator({
       {!isLoading && isEmpty && (
         <div aria-live="polite" role="status">
           <EmptyState
+            illustration="guests"
             heading={isSearchActive ? t("guests.search.noneFound") : t("guests.search.noneYet")}
             description={
               isSearchActive ? t("guests.search.tryAdjusting") : t("guests.search.getStarted")
             }
+            kind={isSearchActive ? "no-results" : "first-use"}
             action={
-              !isSearchActive && (
+              isSearchActive ? (
+                <Button variant="secondary" onClick={() => onSearchChange("")}>
+                  {t("guests.search.clear")}
+                </Button>
+              ) : (
                 <Button variant="primary" onClick={onAddGuest}>
                   {t("guests.addAGuest")}
                 </Button>

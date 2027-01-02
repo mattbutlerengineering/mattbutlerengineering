@@ -1,7 +1,14 @@
 import { memo, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useDelayedLoading } from "../../hooks/useDelayedLoading.js";
-import { Card, Text, Badge, Skeleton, SkeletonGroup } from "@mattbutlerengineering/rialto";
+import {
+  Card,
+  EmptyState,
+  Text,
+  Badge,
+  Skeleton,
+  SkeletonGroup,
+} from "@mattbutlerengineering/rialto";
 import type { Reservation } from "@mbe/types";
 import { RESERVATION_STATUS_KEYS } from "../timeline/status-keys.js";
 import { useVenueFormat, type VenueFormat } from "../../hooks/useVenueFormat.js";
@@ -50,9 +57,12 @@ export const ReservationList = memo(function ReservationList({
   if (sorted.length === 0) {
     return (
       <Card title={title}>
-        <Text variant="body" color="secondary">
-          {t("home.reservations.empty")}
-        </Text>
+        <EmptyState
+          illustration="reservations"
+          size="sm"
+          heading={t("home.reservations.empty")}
+          description={t("home.reservations.emptyDescription")}
+        />
       </Card>
     );
   }

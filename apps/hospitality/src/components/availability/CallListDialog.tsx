@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { Button, Dialog, Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/rialto";
+import { Button, Dialog, EmptyState, Skeleton, SkeletonGroup } from "@mattbutlerengineering/rialto";
 import type { ClosureCallListEntry } from "@mbe/types";
 import { useClosureCallList } from "../../hooks/useClosures.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
@@ -123,9 +123,13 @@ export function CallListDialog({ venueId, ruleId, onClose }: CallListDialogProps
             <Skeleton variant="text" lines={3} />
           </SkeletonGroup>
         ) : entries.length === 0 ? (
-          <Text variant="body" color="secondary">
-            {t("availabilitySpecial.callList.empty")}
-          </Text>
+          <EmptyState
+            illustration="caught-up"
+            kind="cleared"
+            size="sm"
+            heading={t("availabilitySpecial.callList.empty")}
+            description={t("availabilitySpecial.callList.description")}
+          />
         ) : (
           <CallListTable entries={entries} />
         )}

@@ -604,7 +604,13 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
   },
 
   EmptyState: {
-    element: <EmptyState heading="No results" />,
+    element: (
+      <EmptyState
+        illustration="search"
+        heading="No results"
+        description="Try adjusting your filters."
+      />
+    ),
   },
 
   ErrorBoundary: {

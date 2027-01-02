@@ -24,6 +24,11 @@ export default [
     },
   },
   {
+    files: ["src/**/*.tsx"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: { "mbe-local/require-empty-state-anatomy": "error" },
+  },
+  {
     // Localization gate (docs/features/localization): hardcoded UI text is an
     // error across the whole package. The showcase app and a11y fixtures are
     // demo content, not library UI, so they are exempt.

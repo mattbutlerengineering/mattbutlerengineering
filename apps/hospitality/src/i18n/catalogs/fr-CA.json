@@ -1,4 +1,7 @@
 {
+  "noVenue": {
+    "heading": "Choisissez un établissement"
+  },
   "guestBot": {
     "tooFast": "Patientez un moment, puis reposez votre question.",
     "dailyLimit": "Le clavardage a atteint sa limite pour aujourd’hui. Communiquez avec l’établissement ou réessayez plus tard.",
@@ -1075,7 +1078,8 @@
       "title": "Réservations du jour",
       "empty": "Aucune réservation aujourd'hui",
       "walkIn": "Sans réservation",
-      "partyOf": "Groupe de {{count}}"
+      "partyOf": "Groupe de {{count}}",
+      "emptyDescription": "Les nouvelles réservations d'aujourd'hui apparaîtront ici."
     },
     "activity": {
       "title": "Activité en direct",
@@ -1096,7 +1100,8 @@
         "guestLapsing": "Clients à reconquérir mis à jour",
         "tableStatusChanged": "Statut de la place mis à jour",
         "guestSignal": "Mise à jour du client reçue"
-      }
+      },
+      "emptyDescription": "Les mises à jour de réservations et de tables apparaîtront ici."
     },
     "lapsing": {
       "title": "Clients à reconquérir",
@@ -1115,7 +1120,8 @@
       "winBackTried": "Invitation de retour tentée le {{date}}, non confirmée",
       "autoWinBackLabel": "Reconquête automatique",
       "autoWinBackHint": "Contacte automatiquement les habitués inactifs abonnés avec un lien de réservation direct (respecte les désabonnements et un délai de 7 jours).",
-      "autoWinBackSaved": "Reconquête automatique mise à jour"
+      "autoWinBackSaved": "Reconquête automatique mise à jour",
+      "emptyDescription": "Les clients qui n'ont pas réservé depuis un moment apparaîtront ici."
     },
     "turnedAway": {
       "title": "Clients refusés",
@@ -1609,6 +1615,7 @@
     "none": {
       "heading": "Aucune réservation",
       "matching": "Aucune réservation ne correspond à « {{query}} ».",
+      "clear": "Effacer les filtres",
       "forStatus": {
         "all": "Aucune réservation trouvée pour le {{date}}.",
         "CONFIRMED": "Aucune réservation confirmée trouvée pour le {{date}}.",
@@ -1895,7 +1902,8 @@
       "noneFound": "Aucun client trouvé",
       "noneYet": "Aucun client pour l’instant",
       "tryAdjusting": "Essayez de modifier votre recherche.",
-      "getStarted": "Commencez par ajouter votre premier client."
+      "getStarted": "Commencez par ajouter votre premier client.",
+      "clear": "Effacer la recherche"
     },
     "segments": {
       "all": "Tous les clients",
@@ -5153,7 +5161,9 @@
     "empty": {
       "heading": "Aucun dossier à récupérer",
       "description": "Les mauvaises notes et les soirées signalées arrivent ici pour que vous en fassiez le suivi.",
-      "filtered": "Aucun dossier ne correspond à ce filtre."
+      "filtered": "Aucun dossier ne correspond à ce filtre.",
+      "filteredDescription": "Effacez le filtre pour voir tous les dossiers de récupération.",
+      "clearFilter": "Effacer le filtre"
     },
     "draft": {
       "opening": "Merci de nous avoir parlé de votre visite; nous sommes désolés qu'elle n'ait pas été à la hauteur.",
@@ -6240,6 +6250,7 @@
     "empty": {
       "filteredHeading": "Aucune demande avec ce statut",
       "filteredDescription": "Choisissez Toutes pour voir toutes les demandes.",
+      "clearFilter": "Voir toutes les demandes",
       "heading": "Aucune demande d'événement",
       "description": "Une demande d'événement vient d'un client qui souhaite une table pour un groupe plus grand que votre maximum de réservation. Quand elle arrive, elle apparaît ici et vous êtes avisé."
     },
@@ -6630,7 +6641,9 @@
       "hideComparison": "Masquer la comparaison",
       "backToSchedules": "Retour aux horaires",
       "compareEmpty": "Sélectionnez un service à comparer.",
-      "emptyVenue": "Aucun horaire hebdomadaire configuré."
+      "emptyVenue": "Aucun horaire hebdomadaire configuré.",
+      "compareEmptyDescription": "Choisissez un service pour voir comment chaque horaire couvre la semaine.",
+      "emptyVenueDescription": "Ajoutez un horaire hebdomadaire pour que les clients puissent réserver."
     },
     "exceptions": {
       "addsSeating": "Ajoute un service à {{time}}.",
@@ -6660,7 +6673,8 @@
       "saved": "Exception enregistrée",
       "inheritsHours": "Hérite de l’horaire de base",
       "reopenDateLabel": "Date à rouvrir",
-      "tellCancelled": "Aviser les invités annulés"
+      "tellCancelled": "Aviser les invités annulés",
+      "emptyDescription": "Ajoutez une exception de date pour un jour férié ou un changement ponctuel."
     },
     "blocks": {
       "add": "Ajouter un blocage",
@@ -6698,7 +6712,8 @@
       "pauseActive": "Réservations en ligne en pause",
       "resumePause": "Reprendre en ligne",
       "noTables": "Aucune table trouvée.",
-      "noSections": "Aucune section trouvée."
+      "noSections": "Aucune section trouvée.",
+      "emptyDescription": "Ajoutez un blocage pour suspendre la réservation en ligne ou retenir des tables."
     },
     "common": {
       "ruleChanged": "La disponibilité a changé depuis l’ouverture de cette fenêtre. Enregistrez de nouveau. Si c’est encore refusé, fermez puis rouvrez pour voir la modification.",

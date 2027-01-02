@@ -1,51 +1,90 @@
 import { Button, DataList, EmptyState, Stack, Text } from "@mattbutlerengineering/rialto";
 import { ComponentPageLayout, Section } from "../components/ComponentPageLayout";
 import { PropsTable } from "../components/PropsTable";
+import { EMPTY_ILLUSTRATION_GALLERY } from "./empty-illustration-gallery";
 import styles from "../components/ComponentPageLayout.module.css";
-
-// ---------------------------------------------------------------------------
-// Page
-// ---------------------------------------------------------------------------
 
 export function EmptyStatePage() {
   return (
     <ComponentPageLayout
       name="Empty State"
-      description="A centered composition for 'no data' moments — empty tables, blank dashboards, post-deletion confirmations. Icon + heading + description + optional action in a vertical stack."
+      description="Shared empty-state anatomy from ADR-109: a unique illustration, a title, one sentence of reason, and a next step."
     >
-      {/* ── Default ───────────────────────────────────────────────── */}
-      <Section title="Default with Action">
+      <Section title="First use">
         <EmptyState
-          heading="No sessions found"
-          description="You haven't recorded any telemetry sessions yet. Start a new session to begin collecting data."
-          action={
-            <Button variant="primary" size="sm">
-              New Session
-            </Button>
-          }
+          illustration="reservations"
+          kind="first-use"
+          heading="No reservations yet"
+          description="New bookings for this day will appear here."
+          action={<Button variant="primary">Add reservation</Button>}
+          secondaryAction={<a href="/hospitality/help">Read the reservations guide</a>}
         />
       </Section>
 
-      {/* ── Variants ──────────────────────────────────────────────── */}
-      <Section title="Variants">
+      <Section title="No results">
+        <EmptyState
+          illustration="search"
+          kind="no-results"
+          heading="No results found"
+          description="Try adjusting your search or filters."
+          action={<Button variant="secondary">Clear filters</Button>}
+        />
+      </Section>
+
+      <Section title="Cleared">
+        <EmptyState
+          illustration="caught-up"
+          kind="cleared"
+          heading="All caught up"
+          description="There are no pending notifications."
+        />
+      </Section>
+
+      <Section title="Error">
+        <EmptyState
+          illustration="error"
+          kind="error"
+          heading="This page could not load"
+          description="Try again, or go back to the previous page."
+          action={<Button variant="secondary">Try again</Button>}
+        />
+      </Section>
+
+      <Section title="No permission">
+        <EmptyState
+          illustration="permission"
+          kind="no-permission"
+          heading="You can't open this list"
+          description="Ask a manager for access."
+        />
+      </Section>
+
+      <Section title="Help">
+        <EmptyState
+          illustration="help"
+          heading="No matching help topics"
+          description="Try another word, or browse the guide from the start."
+        />
+      </Section>
+
+      <Section title="Illustration gallery">
         <div className={styles.stack}>
-          <EmptyState
-            variant="elevated"
-            heading="No lap data"
-            description="Complete a lap to see timing and sector analysis here."
-            action={
-              <Button variant="secondary" size="sm">
-                Go to Track
-              </Button>
-            }
-          />
+          {EMPTY_ILLUSTRATION_GALLERY.map((id) => (
+            <EmptyState
+              key={id}
+              illustration={id}
+              size="sm"
+              heading={id}
+              description="One drawing per page or feature."
+            />
+          ))}
         </div>
       </Section>
 
-      {/* ── Sizes ─────────────────────────────────────────────────── */}
       <Section title="Sizes">
         <div className={styles.stack}>
           <EmptyState
+            illustration="rialto-demo"
             size="sm"
             heading="No alerts"
             description="All systems nominal. Alerts will appear here when triggered."
@@ -53,38 +92,6 @@ export function EmptyStatePage() {
         </div>
       </Section>
 
-      {/* ── Custom Icon ───────────────────────────────────────────── */}
-      <Section title="Custom Icon">
-        <EmptyState
-          icon={
-            <svg
-              viewBox="0 0 40 40"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="20" cy="20" r="14" />
-              <path d="M20 12v8l5 3" />
-            </svg>
-          }
-          heading="Session expired"
-          description="Your telemetry session has timed out. Reconnect to continue live monitoring."
-          action={
-            <Button variant="primary" size="sm">
-              Reconnect
-            </Button>
-          }
-        />
-      </Section>
-
-      {/* ── Minimal ───────────────────────────────────────────────── */}
-      <Section title="Minimal (heading only)">
-        <EmptyState heading="No filters applied" />
-      </Section>
-
-      {/* ── Usage Example ─────────────────────────────────────────── */}
       <Section title="Usage Example">
         <Stack gap="md">
           <div
@@ -94,7 +101,6 @@ export function EmptyStatePage() {
               overflow: "hidden",
             }}
           >
-            {/* Simulated table header */}
             <div
               style={{
                 display: "flex",
@@ -118,9 +124,9 @@ export function EmptyStatePage() {
                 </Text>
               ))}
             </div>
-            {/* Empty body */}
             <div style={{ padding: "var(--rialto-space-xl)" }}>
               <EmptyState
+                illustration="rialto-demo"
                 size="sm"
                 heading="No lap times recorded"
                 description="Start a timing session to populate this table."
@@ -130,27 +136,28 @@ export function EmptyStatePage() {
         </Stack>
       </Section>
 
-      {/* ── Props Table ───────────────────────────────────────────── */}
       <Section title="Props">
         <PropsTable component="EmptyState" />
       </Section>
 
-      {/* ── Accessibility ─────────────────────────────────────────── */}
       <Section title="Accessibility">
         <DataList
           items={[
             {
               label: "Heading",
-              value: "Rendered as <p> with appropriate size — not a heading element",
+              value: "Rendered through Heading so it fits the page outline",
             },
             {
-              label: "Icon",
-              value: "aria-hidden=true — decorative, not conveying meaning",
+              label: "Illustration",
+              value: "aria-hidden=true — decorative; the heading and description carry the meaning",
             },
-            { label: "Action", value: "Action button is keyboard focusable" },
+            {
+              label: "Action",
+              value: "Action button and optional help link are keyboard focusable",
+            },
             {
               label: "Pattern",
-              value: "Replace table/list content with EmptyState — don't hide the region",
+              value: "Replace table or list content with EmptyState. Decision: ADR-109.",
             },
           ]}
         />

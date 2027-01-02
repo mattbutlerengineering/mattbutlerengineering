@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useMemo, type KeyboardEvent } from "react";
-import { Button, Text } from "@mattbutlerengineering/rialto";
+import { Button, EmptyState, Text } from "@mattbutlerengineering/rialto";
 import type { TableStatus, Reservation, Table, TableCombination, WaitlistEntry } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { canSeat } from "../../utils/seating.js";
@@ -138,9 +138,12 @@ export function HostStandPanel({
         <ul className={styles.rows} data-testid="host-stand-waitlist">
           {waiting.length === 0 && (
             <li className={styles.empty}>
-              <Text color="secondary">
-                {t(waitlist ? "hostStand.panel.waitlistEmpty" : "waitlist.loadFailed")}
-              </Text>
+              <EmptyState
+                illustration="waitlist"
+                size="sm"
+                heading={t(waitlist ? "hostStand.panel.waitlistEmpty" : "waitlist.loadFailed")}
+                description={t("waitlist.empty.description")}
+              />
             </li>
           )}
           {waiting.map((entry) => (
@@ -215,9 +218,14 @@ export function HostStandPanel({
         <ul className={styles.rows} data-testid="host-stand-arrivals">
           {arrivals.length === 0 && (
             <li className={styles.empty}>
-              <Text color="secondary">
-                {t(reservations ? "hostStand.panel.arrivalsEmpty" : "reservations.loadFailed")}
-              </Text>
+              <EmptyState
+                illustration="host-stand"
+                size="sm"
+                heading={t(
+                  reservations ? "hostStand.panel.arrivalsEmpty" : "reservations.loadFailed"
+                )}
+                description={t("home.reservations.emptyDescription")}
+              />
             </li>
           )}
           {arrivals.map((r) => {

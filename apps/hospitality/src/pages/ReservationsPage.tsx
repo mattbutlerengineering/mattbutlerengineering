@@ -433,6 +433,7 @@ export function ReservationsPage() {
 
         {dayIsEmpty && (
           <EmptyState
+            illustration="reservations"
             variant="flat"
             heading={t("reservations.emptyDay.heading", { date: dateLabel })}
             description={t("reservations.emptyDay.description")}
@@ -446,11 +447,25 @@ export function ReservationsPage() {
 
         {loaded && !dayIsEmpty && filteredReservations.length === 0 && (
           <EmptyState
+            illustration="reservations"
             heading={t("reservations.none.heading")}
             description={
               searchQuery.trim()
                 ? t("reservations.none.matching", { query: searchQuery.trim() })
                 : t(`reservations.none.forStatus.${statusFilter}`, { date: dateLabel })
+            }
+            kind="no-results"
+            announce
+            action={
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setSearchQuery("");
+                  setParam("status", "all");
+                }}
+              >
+                {t("reservations.none.clear")}
+              </Button>
             }
           />
         )}

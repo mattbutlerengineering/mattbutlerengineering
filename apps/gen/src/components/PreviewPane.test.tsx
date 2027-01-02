@@ -81,6 +81,12 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     </div>
   ),
   useToast: () => ({ toast: mockToast }),
+  EmptyState: ({ heading, description }: { heading?: string; description?: string }) => (
+    <div>
+      {heading ? <h2>{heading}</h2> : null}
+      {description ? <p>{description}</p> : null}
+    </div>
+  ),
 }));
 
 vi.mock("./PreviewPane.module.css", () => ({

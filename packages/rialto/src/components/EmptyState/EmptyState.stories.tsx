@@ -3,36 +3,6 @@ import { expect, userEvent, within } from "storybook/test";
 import { EmptyState } from "./EmptyState";
 import { Button } from "../Button/Button";
 
-const SearchIcon = (
-  <svg
-    viewBox="0 0 40 40"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <circle cx="18" cy="18" r="10" />
-    <path d="M26 26L36 36" />
-  </svg>
-);
-
-const InboxIcon = (
-  <svg
-    viewBox="0 0 40 40"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <rect x="4" y="10" width="32" height="22" rx="2" />
-    <path d="M4 22h8l4 6 4-6h16" />
-  </svg>
-);
-
 const meta: Meta<typeof EmptyState> = {
   title: "Feedback/EmptyState",
   component: EmptyState,
@@ -54,6 +24,7 @@ type Story = StoryObj<typeof EmptyState>;
 
 export const Default: Story = {
   args: {
+    illustration: "rialto-demo",
     heading: "No items yet",
     description: "Get started by creating your first item.",
     action: <Button>Create item</Button>,
@@ -62,7 +33,8 @@ export const Default: Story = {
 
 export const NoResults: Story = {
   args: {
-    icon: SearchIcon,
+    illustration: "search",
+    kind: "no-results",
     heading: "No results found",
     description: "Try adjusting your search terms or clearing your filters.",
     action: (
@@ -84,7 +56,8 @@ export const NoResults: Story = {
 
 export const EmptyInbox: Story = {
   args: {
-    icon: InboxIcon,
+    illustration: "caught-up",
+    kind: "cleared",
     heading: "Your inbox is empty",
     description: "When guests send messages, they'll appear here.",
   },
@@ -92,6 +65,7 @@ export const EmptyInbox: Story = {
 
 export const DefaultIcon: Story = {
   args: {
+    illustration: "reservations",
     heading: "No reservations",
     description: "Upcoming reservations will appear here once bookings are made.",
   },
@@ -99,6 +73,7 @@ export const DefaultIcon: Story = {
 
 export const Elevated: Story = {
   args: {
+    illustration: "rialto-demo",
     variant: "elevated",
     heading: "Nothing here yet",
     description: "Start by adding your first record.",
@@ -108,6 +83,7 @@ export const Elevated: Story = {
 
 export const Small: Story = {
   args: {
+    illustration: "rialto-demo",
     size: "sm",
     heading: "No items",
     description: "Add an item to get started.",
@@ -117,6 +93,8 @@ export const Small: Story = {
 
 export const NoAction: Story = {
   args: {
+    illustration: "caught-up",
+    kind: "cleared",
     heading: "All caught up",
     description: "There are no pending notifications at this time.",
   },

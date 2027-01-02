@@ -380,8 +380,14 @@ export interface RialtoMessages {
   readonly chatHistoryCount: (count: number) => string;
   /** ChatHistory empty state when there are no past chats. */
   readonly chatHistoryEmpty: string;
+  /** ChatHistory empty-state reason when there are no past chats. */
+  readonly chatHistoryEmptyDescription: string;
   /** ChatHistory state when the search matches no chat. */
   readonly chatHistoryNoResults: string;
+  /** ChatHistory empty-state reason when the search matches no chat. */
+  readonly chatHistoryNoResultsDescription: string;
+  /** ChatHistory button that clears a search with no matches. */
+  readonly chatHistoryClearSearch: string;
   /** ChatHistory error text when the list did not load. */
   readonly chatHistoryError: string;
   /** ChatHistory button that loads the list again. */
@@ -533,6 +539,8 @@ export interface RialtoMessages {
   readonly noOptions: string;
   /** Table and DataTable empty body. */
   readonly noData: string;
+  /** Table and DataTable empty-state reason under the empty heading. */
+  readonly emptyTableHint: string;
   /** CommandPalette search placeholder. */
   readonly searchCommandsPlaceholder: string;
   /** Accessible name of the Footer link columns. */
@@ -774,7 +782,10 @@ export const enUS: RialtoMessages = {
   chatHistoryNew: "New chat",
   chatHistoryCount: (count) => `${count} chat${count === 1 ? "" : "s"} found`,
   chatHistoryEmpty: "No past chats yet",
+  chatHistoryEmptyDescription: "Start a chat and it will appear here.",
   chatHistoryNoResults: "No chats match your search",
+  chatHistoryNoResultsDescription: "Try a different search, or start a new chat.",
+  chatHistoryClearSearch: "Clear search",
   chatHistoryError: "Couldn't load your chats",
   chatHistoryRetry: "Try again",
   chatHistoryPending: "Waiting for your answer",
@@ -860,6 +871,7 @@ export const enUS: RialtoMessages = {
   loadingEllipsis: "Loading…",
   noOptions: "No results",
   noData: "No data",
+  emptyTableHint: "Rows appear here when there is data to show.",
   searchCommandsPlaceholder: "Search commands…",
   footerLinks: "Footer links",
   switchToLightMode: "Switch to light mode",

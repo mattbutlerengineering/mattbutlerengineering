@@ -37,9 +37,18 @@ describe("EmptyState", () => {
       expect(screen.getByRole("button", { name: "Clear filters" })).toBeInTheDocument();
     });
 
-    it("renders the default icon when no icon prop is provided", () => {
+    it("renders a registered illustration when illustration is set", () => {
+      const { container } = render(
+        <EmptyState illustration="reservations" heading="No reservations yet" />
+      );
+      const art = container.querySelector("[data-empty-illustration]");
+      expect(art).toBeInTheDocument();
+      expect(art).toHaveAttribute("aria-hidden", "true");
+      expect(container.firstElementChild).toHaveAttribute("data-illustration", "reservations");
+    });
+
+    it("renders the default illustration when no icon prop is provided", () => {
       const { container } = render(<EmptyState heading="Empty" />);
-      // Default icon is an svg
       expect(container.querySelector("svg")).toBeInTheDocument();
     });
 
@@ -53,11 +62,20 @@ describe("EmptyState", () => {
       expect(container.querySelector("svg")).not.toBeInTheDocument();
     });
 
-    it("renders nothing for absent heading and description", () => {
-      render(<EmptyState />);
-      // Should not throw; default icon still renders
-      const { container } = render(<EmptyState />);
-      expect(container.querySelector("svg")).toBeInTheDocument();
+    it("renders secondaryAction when provided", () => {
+      render(
+        <EmptyState
+          heading="No menus yet"
+          description="Create a menu to publish dishes."
+          secondaryAction={<a href="/help">Read the menus guide</a>}
+        />
+      );
+      expect(screen.getByRole("link", { name: "Read the menus guide" })).toBeInTheDocument();
+    });
+
+    it("records the kind on the root", () => {
+      const { container } = render(<EmptyState kind="no-results" heading="No guests found" />);
+      expect(container.firstElementChild).toHaveAttribute("data-empty-kind", "no-results");
     });
   });
 
@@ -123,13 +141,12 @@ describe("EmptyState", () => {
           heading="No results"
           description="Try adjusting your filters."
           action={<button type="button">Reset</button>}
-          icon={<span data-testid="icon" />}
+          illustration="search"
         />
       );
       expect(screen.getByText("No results")).toBeInTheDocument();
       expect(screen.getByText("Try adjusting your filters.")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Reset" })).toBeInTheDocument();
-      expect(screen.getByTestId("icon")).toBeInTheDocument();
     });
 
     it("applies emptyState base CSS class", () => {
@@ -139,7 +156,6 @@ describe("EmptyState", () => {
 
     it("does not render heading paragraph when heading is absent", () => {
       const { container } = render(<EmptyState description="desc" />);
-      // Only one p element — the description
       expect(container.querySelectorAll("p")).toHaveLength(1);
     });
 

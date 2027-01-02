@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
-import { Text, Button, ConfirmDialog } from "@mattbutlerengineering/rialto";
+import { Text, Button, ConfirmDialog, EmptyState } from "@mattbutlerengineering/rialto";
 import { ApiClientError } from "@mbe/api-client";
 import type { CreateTableRequest } from "@mbe/types";
 import { FloorPlanCanvas, AddTableDialog } from "../floor-plan/index.js";
@@ -199,17 +199,19 @@ export function FloorPlanStep({
 
           {draft.templateId === null ? (
             <div className={styles.emptyState}>
-              <Text variant="label">{t("onboarding.floorPlan.emptyHeading")}</Text>
-              <Text variant="body" color="secondary">
-                {t("onboarding.floorPlan.emptyBody")}
-              </Text>
+              <EmptyState
+                illustration="onboarding"
+                heading={t("onboarding.floorPlan.emptyHeading")}
+                description={t("onboarding.floorPlan.emptyBody")}
+              />
             </div>
           ) : draft.tables.length === 0 ? (
             <div className={styles.emptyState}>
-              <Text variant="label">{t("onboarding.floorPlan.emptyFloorHeading")}</Text>
-              <Text variant="body" color="secondary">
-                {t("onboarding.floorPlan.emptyFloorBody")}
-              </Text>
+              <EmptyState
+                illustration="floor-plans"
+                heading={t("onboarding.floorPlan.emptyFloorHeading")}
+                description={t("onboarding.floorPlan.emptyFloorBody")}
+              />
             </div>
           ) : (
             <FloorPlanCanvas

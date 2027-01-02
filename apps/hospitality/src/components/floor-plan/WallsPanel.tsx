@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Heading, Input, Stack, Text } from "@mattbutlerengineering/rialto";
+import { Button, EmptyState, Heading, Input, Stack } from "@mattbutlerengineering/rialto";
 import type { WallLayout } from "@mbe/types";
 import {
   CANVAS_HEIGHT,
@@ -120,9 +120,12 @@ export function WallsPanel({
       </Stack>
 
       {walls.length === 0 ? (
-        <Text variant="caption" color="secondary">
-          {t("floorPlan.walls.empty")}
-        </Text>
+        <EmptyState
+          illustration="floor-plans"
+          size="sm"
+          heading={t("floorPlan.walls.empty")}
+          description={t("floorPlan.walls.title")}
+        />
       ) : (
         <Stack gap="xs">
           {walls.map((w, i) => (

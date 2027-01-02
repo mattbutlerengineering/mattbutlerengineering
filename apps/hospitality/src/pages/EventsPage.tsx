@@ -462,10 +462,25 @@ export function EventsPage() {
           </SkeletonGroup>
         ) : data && data.data.length === 0 ? (
           <EmptyState
+            illustration="events"
             heading={t(status ? "events.empty.filteredHeading" : "events.empty.heading")}
             description={t(
               status ? "events.empty.filteredDescription" : "events.empty.description"
             )}
+            kind={status ? "no-results" : "first-use"}
+            action={
+              status ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setStatus(undefined);
+                    setPage(1);
+                  }}
+                >
+                  {t("events.empty.clearFilter")}
+                </Button>
+              ) : undefined
+            }
           />
         ) : (
           data && (

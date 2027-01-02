@@ -58,6 +58,7 @@ function RecoveryState({
     <main className={styles.page}>
       <Stack align="center" justify="center" className={styles.centered}>
         <EmptyState
+          illustration="invite"
           variant="elevated"
           headingLevel={1}
           heading={heading}

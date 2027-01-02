@@ -589,6 +589,7 @@ export function ReservationsListExamplePage() {
     const filtersActive = search.trim() !== "" || statusValue !== "all";
     content = (
       <EmptyState
+        illustration="reservations"
         heading="No reservations found"
         description={
           filtersActive

@@ -78,7 +78,7 @@ export function DashboardExample() {
         <div className={styles.statePanels}>
           <StatePanel label="Empty state">
             <Card>
-              <EmptyState heading="No reservations" description="Reservations will appear here once guests book rooms." />
+              <EmptyState illustration="dashboard" heading="No reservations" description="Reservations will appear here once guests book rooms." />
             </Card>
           </StatePanel>
 
@@ -251,6 +251,7 @@ export function DashboardExamplePage() {
             <StatePanel label="Empty state">
               <Card>
                 <EmptyState
+                  illustration="dashboard"
                   heading="No reservations"
                   description="Reservations will appear here once guests book rooms."
                 />

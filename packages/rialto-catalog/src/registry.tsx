@@ -1451,7 +1451,11 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
       // EmptyState uses `heading`; the `title` alias is declared in
       // EmptyState.catalog.ts and normalized at the seam (see withAliasNormalization).
       EmptyState: ({ props, children }: any) => (
-        <EmptyState heading={props.heading} description={props.description}>
+        <EmptyState
+          illustration="rialto-demo"
+          heading={props.heading}
+          description={props.description}
+        >
           {children}
         </EmptyState>
       ),

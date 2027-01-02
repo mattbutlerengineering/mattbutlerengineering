@@ -1,5 +1,5 @@
 import { useRef, useEffect, useCallback, useState, useMemo, memo, type ReactNode } from "react";
-import { Button, IconSwap, Input, Text } from "@mattbutlerengineering/rialto";
+import { Button, EmptyState, IconSwap, Input, Text } from "@mattbutlerengineering/rialto";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard.js";
 import { downloadJson } from "../utils/downloadJson.js";
 import styles from "./JsonInspector.module.css";
@@ -292,9 +292,16 @@ export function JsonInspector({ rawLines, isStreaming, error = null }: JsonInspe
 
       <div className={styles.scrollArea} ref={scrollContainerRef} onScroll={handleScroll}>
         {rawLines.length === 0 ? (
-          <Text className={styles.empty}>
-            {error ? "Couldn't generate JSON" : isStreaming ? "Generating…" : "No data yet"}
-          </Text>
+          <EmptyState
+            illustration="gen-json"
+            size="sm"
+            heading={error ? "Couldn't generate JSON" : isStreaming ? "Generating…" : "No data yet"}
+            description={
+              error
+                ? "Generate a spec again to fill this inspector."
+                : "The generated spec will appear here."
+            }
+          />
         ) : (
           blocks.map((block, i) => {
             const isCollapsed = collapsed.has(i);

@@ -8,6 +8,7 @@ import {
   Card,
   Heading,
   Input,
+  EmptyState,
   Skeleton,
   SkeletonGroup,
   Stack,
@@ -200,7 +201,12 @@ export function RegularsClubPanel() {
             </SkeletonGroup>
           ) : null
         ) : !members ? null : members.length === 0 ? (
-          <Text color="secondary">{t("guests.regulars.empty")}</Text>
+          <EmptyState
+            illustration="guests"
+            size="sm"
+            heading={t("guests.regulars.empty")}
+            description={t("guests.regulars.description")}
+          />
         ) : (
           <ul className={styles.list}>
             {members.map((member) => (

@@ -114,6 +114,7 @@ export function TimeUpgradePilotReport({ venueId, date, locale }: TimeUpgradePil
 
           {isEmpty ? (
             <EmptyState
+              illustration="dashboard"
               variant="flat"
               heading={t("timeUpgrades.report.emptyHeading")}
               description={t("timeUpgrades.report.emptyDescription")}

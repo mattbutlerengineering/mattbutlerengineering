@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Card, Text } from "@mattbutlerengineering/rialto";
+import { Card, EmptyState, Text } from "@mattbutlerengineering/rialto";
 import type { ReservationEvent, ReservationEventType } from "../../hooks/useSSESync.js";
 import { useVenueFormat, type VenueFormat } from "../../hooks/useVenueFormat.js";
 import styles from "../../pages/HomePage.module.css";
@@ -75,9 +75,12 @@ export function ActivityFeed({ events, isConnected }: ActivityFeedProps) {
   if (events.length === 0) {
     return (
       <Card title={title}>
-        <Text variant="body" color="secondary">
-          {t("home.activity.empty")}
-        </Text>
+        <EmptyState
+          illustration="activity"
+          size="sm"
+          heading={t("home.activity.empty")}
+          description={t("home.activity.emptyDescription")}
+        />
       </Card>
     );
   }

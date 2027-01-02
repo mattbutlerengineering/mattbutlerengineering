@@ -1,5 +1,13 @@
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Card, Divider, Text, Toggle } from "@mattbutlerengineering/rialto";
+import {
+  Alert,
+  Button,
+  Card,
+  Divider,
+  EmptyState,
+  Text,
+  Toggle,
+} from "@mattbutlerengineering/rialto";
 import type { LapsingGuest } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import styles from "./LapsingGuestsWidget.module.css";
@@ -61,9 +69,12 @@ export function LapsingGuestsWidget({
         </div>
       )}
       {guests.length === 0 ? (
-        <Text variant="body" color="secondary">
-          {t("home.lapsing.empty")}
-        </Text>
+        <EmptyState
+          illustration="guests"
+          size="sm"
+          heading={t("home.lapsing.empty")}
+          description={t("home.lapsing.emptyDescription")}
+        />
       ) : (
         <ul className={styles.list} aria-label={t("home.lapsing.listLabel")}>
           {guests.map((guest) => (

@@ -128,6 +128,7 @@ function StatePage({
     <main>
       <Stack align="center" justify="center" style={{ minHeight: "100vh", padding: "2rem" }}>
         <EmptyState
+          illustration="events"
           variant="elevated"
           headingLevel={1}
           heading={heading}

@@ -7,4 +7,9 @@ export default [
     files: ["src/**/*.{ts,tsx}"],
     rules: { "mbe-local/no-uncaught-then-finally": "error" },
   },
+  {
+    files: ["src/**/*.tsx"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: { "mbe-local/require-empty-state-anatomy": "error" },
+  },
 ];

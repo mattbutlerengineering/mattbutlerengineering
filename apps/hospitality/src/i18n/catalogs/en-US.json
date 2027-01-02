@@ -1,4 +1,7 @@
 {
+  "noVenue": {
+    "heading": "Choose a venue"
+  },
   "guestBot": {
     "tooFast": "Wait a moment, then ask again.",
     "dailyLimit": "The chat has reached today’s limit. Contact the venue, or try again later.",
@@ -1051,7 +1054,8 @@
       "title": "Today's Reservations",
       "empty": "No reservations today",
       "walkIn": "Walk-in",
-      "partyOf": "Party of {{count}}"
+      "partyOf": "Party of {{count}}",
+      "emptyDescription": "New bookings for today will appear here."
     },
     "activity": {
       "title": "Live Activity",
@@ -1072,7 +1076,8 @@
         "guestLapsing": "Lapsing guests updated",
         "tableStatusChanged": "Seating status updated",
         "guestSignal": "Guest update received"
-      }
+      },
+      "emptyDescription": "Reservation and table updates will appear here."
     },
     "lapsing": {
       "title": "Lapsing Guests",
@@ -1089,7 +1094,8 @@
       "winBackTried": "Win-back tried {{date}}, not confirmed",
       "autoWinBackLabel": "Auto win-back",
       "autoWinBackHint": "Automatically reach out to opted-in lapsing regulars with a direct booking link (respects opt-outs and 7-day cooldown).",
-      "autoWinBackSaved": "Auto win-back updated"
+      "autoWinBackSaved": "Auto win-back updated",
+      "emptyDescription": "Guests who have not booked in a while will appear here."
     },
     "turnedAway": {
       "title": "Turned away",
@@ -1582,7 +1588,8 @@
         "CANCELLED": "No cancelled reservations found for {{date}}.",
         "NO_SHOW": "No no-shows for {{date}}.",
         "COMPLETED": "No completed reservations found for {{date}}."
-      }
+      },
+      "clear": "Clear filters"
     },
     "col": {
       "time": "Time",
@@ -1852,7 +1859,8 @@
       "noneFound": "No guests found",
       "noneYet": "No guests yet",
       "tryAdjusting": "Try adjusting your search query.",
-      "getStarted": "Get started by adding your first guest."
+      "getStarted": "Get started by adding your first guest.",
+      "clear": "Clear search"
     },
     "segments": {
       "all": "All Guests",
@@ -5051,7 +5059,9 @@
     "empty": {
       "heading": "No cases need recovery",
       "description": "Low guest ratings and flagged nights land here for you to follow up.",
-      "filtered": "No cases match this filter."
+      "filtered": "No cases match this filter.",
+      "filteredDescription": "Clear the filter to see every recovery case.",
+      "clearFilter": "Clear filter"
     },
     "draft": {
       "opening": "Thank you for telling us about your visit, and we are sorry it fell short.",
@@ -6135,6 +6145,7 @@
     "empty": {
       "filteredHeading": "No requests with this status",
       "filteredDescription": "Choose All to see every request.",
+      "clearFilter": "Show all requests",
       "heading": "No event requests yet",
       "description": "An event request is a guest asking for a table for a party larger than your booking maximum. When one arrives it shows up here, and you are notified."
     },
@@ -6513,7 +6524,9 @@
       "hideComparison": "Hide comparison",
       "backToSchedules": "Back to schedules",
       "compareEmpty": "Select a service to compare across schedules.",
-      "emptyVenue": "No weekly schedule configured yet."
+      "emptyVenue": "No weekly schedule configured yet.",
+      "compareEmptyDescription": "Pick a service to see how each schedule covers the week.",
+      "emptyVenueDescription": "Add a weekly schedule so guests can book this venue."
     },
     "exceptions": {
       "addsSeating": "Adds a seating at {{time}}.",
@@ -6543,7 +6556,8 @@
       "saved": "Date exception saved",
       "inheritsHours": "Inherits schedule hours",
       "reopenDateLabel": "Date to reopen",
-      "tellCancelled": "Notify cancelled guests"
+      "tellCancelled": "Notify cancelled guests",
+      "emptyDescription": "Add a date exception for a holiday or a one-off change."
     },
     "blocks": {
       "add": "Add block",
@@ -6580,7 +6594,8 @@
       "pauseActive": "Online booking paused",
       "resumePause": "Resume online",
       "noTables": "No tables found.",
-      "noSections": "No sections found."
+      "noSections": "No sections found.",
+      "emptyDescription": "Add a block to pause online booking or hold tables."
     },
     "common": {
       "ruleChanged": "Availability changed since you opened this. Try saving again. If that's refused too, close this and open it again to see the change.",

@@ -8,7 +8,6 @@ import { Steps } from "../../components/Steps/Steps";
 import { EmptyState } from "../../components/EmptyState/EmptyState";
 import { Button } from "../../components/Button/Button";
 import { Text } from "../../components/Text/Text";
-import { Inbox } from "lucide-react";
 import css from "../showcase.module.css";
 
 const STEP_ITEMS = [
@@ -171,8 +170,9 @@ export function FeedbackSection() {
           Empty State
         </Text>
         <EmptyState
-          icon={<Inbox size={48} />}
-          title="No messages"
+          illustration="caught-up"
+          kind="cleared"
+          heading="No messages"
           description="You're all caught up. New messages will appear here."
           action={
             <Button variant="primary" size="sm">

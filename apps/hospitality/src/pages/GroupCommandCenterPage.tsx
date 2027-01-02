@@ -322,6 +322,7 @@ export function GroupCommandCenterPage() {
       <PageBody data-testid="primary-content">
         {!groupId && (
           <EmptyState
+            illustration="group"
             heading={t("groupCommandCenter.emptyGroup.heading")}
             description={t("groupCommandCenter.emptyGroup.description")}
             action={
@@ -345,6 +346,7 @@ export function GroupCommandCenterPage() {
 
         {groupId && data && data.venues.length === 0 && (
           <EmptyState
+            illustration="group"
             heading={t("groupCommandCenter.emptyVenues.heading")}
             description={t("groupCommandCenter.emptyVenues.description")}
           />

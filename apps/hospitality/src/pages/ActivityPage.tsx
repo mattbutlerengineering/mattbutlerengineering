@@ -478,6 +478,7 @@ export function ActivityPage() {
 
         {!activity.isLoading && !loadFailure && items.length === 0 && (
           <EmptyState
+            illustration="activity"
             heading={
               activity.hasNextPage
                 ? t("activity.empty.moreHeading")

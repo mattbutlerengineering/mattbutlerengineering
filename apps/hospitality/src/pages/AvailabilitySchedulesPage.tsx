@@ -548,7 +548,12 @@ export function AvailabilitySchedulesPage() {
               onChange={setCompareServiceId}
             />
             {allSchedules.length === 0 ? (
-              <EmptyState heading={t("availabilityV2.schedules.compareEmpty")} headingLevel={3} />
+              <EmptyState
+                illustration="availability-schedules"
+                heading={t("availabilityV2.schedules.compareEmpty")}
+                description={t("availabilityV2.schedules.compareEmptyDescription")}
+                headingLevel={3}
+              />
             ) : (
               <div className={styles.matrixScroll}>
                 <table className={styles.matrix}>
@@ -625,7 +630,12 @@ export function AvailabilitySchedulesPage() {
               </div>
 
               {!activeSchedule || matrix.length === 0 ? (
-                <EmptyState heading={t("availabilityV2.schedules.emptyVenue")} headingLevel={3} />
+                <EmptyState
+                  illustration="availability-schedules"
+                  heading={t("availabilityV2.schedules.emptyVenue")}
+                  description={t("availabilityV2.schedules.emptyVenueDescription")}
+                  headingLevel={3}
+                />
               ) : (
                 <ul className={styles.cardList}>
                   {matrix.map((row) => (
@@ -697,7 +707,12 @@ export function AvailabilitySchedulesPage() {
                 {t("availabilityV2.schedules.alternatesHeading")}
               </Heading>
               {alternates.length === 0 ? (
-                <Text color="secondary">{t("availabilityV2.schedules.noAlternates")}</Text>
+                <EmptyState
+                  illustration="availability-schedules"
+                  size="sm"
+                  heading={t("availabilityV2.schedules.noAlternates")}
+                  description={t("availabilityV2.schedules.alternatesHeading")}
+                />
               ) : (
                 <ul className={styles.cardList}>
                   {alternates.map((alt) => {

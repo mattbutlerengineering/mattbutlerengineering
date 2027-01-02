@@ -1,4 +1,7 @@
 {
+  "noVenue": {
+    "heading": "Elige un local"
+  },
   "guestBot": {
     "tooFast": "Espera un momento y vuelve a preguntar.",
     "dailyLimit": "El chat alcanzó el límite de hoy. Comunícate con el lugar o inténtalo más tarde.",
@@ -1075,7 +1078,8 @@
       "title": "Reservaciones de hoy",
       "empty": "No hay reservaciones hoy",
       "walkIn": "Sin reservación",
-      "partyOf": "Grupo de {{count}}"
+      "partyOf": "Grupo de {{count}}",
+      "emptyDescription": "Las nuevas reservas de hoy aparecerán aquí."
     },
     "activity": {
       "title": "Actividad en vivo",
@@ -1096,7 +1100,8 @@
         "guestLapsing": "Se actualizaron los invitados inactivos",
         "tableStatusChanged": "Se actualizó el estado de la mesa",
         "guestSignal": "Se recibió una actualización del invitado"
-      }
+      },
+      "emptyDescription": "Las actualizaciones de reservas y mesas aparecerán aquí."
     },
     "lapsing": {
       "title": "Invitados inactivos",
@@ -1115,7 +1120,8 @@
       "winBackTried": "Invitación para volver intentada el {{date}}, sin confirmar",
       "autoWinBackLabel": "Reconquista automática",
       "autoWinBackHint": "Envía automáticamente un enlace directo de reserva a los habituales inactivos que aceptan mensajes (respeta bajas y un periodo de espera de 7 días).",
-      "autoWinBackSaved": "Reconquista automática actualizada"
+      "autoWinBackSaved": "Reconquista automática actualizada",
+      "emptyDescription": "Los clientes que no han reservado en un tiempo aparecerán aquí."
     },
     "turnedAway": {
       "title": "Sin mesa disponible",
@@ -1609,6 +1615,7 @@
     "none": {
       "heading": "Sin reservas",
       "matching": "No hay reservas que coincidan con “{{query}}”.",
+      "clear": "Quitar filtros",
       "forStatus": {
         "all": "No se encontraron reservas para el {{date}}.",
         "CONFIRMED": "No se encontraron reservas confirmadas para el {{date}}.",
@@ -1895,7 +1902,8 @@
       "noneFound": "No se encontraron clientes",
       "noneYet": "Aún no hay clientes",
       "tryAdjusting": "Prueba ajustar tu búsqueda.",
-      "getStarted": "Empieza agregando a tu primer cliente."
+      "getStarted": "Empieza agregando a tu primer cliente.",
+      "clear": "Borrar búsqueda"
     },
     "segments": {
       "all": "Todos los clientes",
@@ -5153,7 +5161,9 @@
     "empty": {
       "heading": "Ningún caso necesita recuperación",
       "description": "Las calificaciones bajas y las noches señaladas llegan aquí para que les des seguimiento.",
-      "filtered": "Ningún caso coincide con este filtro."
+      "filtered": "Ningún caso coincide con este filtro.",
+      "filteredDescription": "Quita el filtro para ver todos los casos de recuperación.",
+      "clearFilter": "Quitar filtro"
     },
     "draft": {
       "opening": "Gracias por contarnos sobre tu visita; lamentamos que no estuviera a la altura.",
@@ -6240,6 +6250,7 @@
     "empty": {
       "filteredHeading": "No hay solicitudes con este estado",
       "filteredDescription": "Elige Todas para ver todas las solicitudes.",
+      "clearFilter": "Ver todas las solicitudes",
       "heading": "Aún no hay solicitudes de evento",
       "description": "Una solicitud de evento es un cliente que pide una mesa para un grupo más grande que su máximo de reservación. Cuando llegue una, aparecerá aquí y se le avisará."
     },
@@ -6630,7 +6641,9 @@
       "hideComparison": "Ocultar comparación",
       "backToSchedules": "Volver a horarios",
       "compareEmpty": "Selecciona un servicio para comparar horarios.",
-      "emptyVenue": "Aún no hay un horario semanal configurado."
+      "emptyVenue": "Aún no hay un horario semanal configurado.",
+      "compareEmptyDescription": "Elige un servicio para ver cómo cubre la semana cada horario.",
+      "emptyVenueDescription": "Agrega un horario semanal para que los clientes puedan reservar."
     },
     "exceptions": {
       "addsSeating": "Turno agregado: {{time}}.",
@@ -6660,7 +6673,8 @@
       "saved": "Excepción guardada",
       "inheritsHours": "Hereda el horario base",
       "reopenDateLabel": "Fecha a reabrir",
-      "tellCancelled": "Avisar a huéspedes cancelados"
+      "tellCancelled": "Avisar a huéspedes cancelados",
+      "emptyDescription": "Agrega una excepción de fecha para un feriado o un cambio puntual."
     },
     "blocks": {
       "add": "Agregar bloqueo",
@@ -6698,7 +6712,8 @@
       "pauseActive": "Reservas en línea en pausa",
       "resumePause": "Reanudar en línea",
       "noTables": "No se encontraron mesas.",
-      "noSections": "No se encontraron secciones."
+      "noSections": "No se encontraron secciones.",
+      "emptyDescription": "Agrega un bloqueo para pausar reservas en línea o retener mesas."
     },
     "common": {
       "ruleChanged": "La disponibilidad cambió desde que abriste esto. Intenta guardar de nuevo. Si también se rechaza, cierra y vuelve a abrir para ver el cambio.",

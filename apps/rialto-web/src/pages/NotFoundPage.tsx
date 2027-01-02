@@ -45,6 +45,7 @@ export function NotFoundPage() {
   const copy = notFoundCopy();
   return (
     <EmptyState
+      illustration="not-found"
       ref={ref}
       lang={copy.locale}
       heading={copy.title}

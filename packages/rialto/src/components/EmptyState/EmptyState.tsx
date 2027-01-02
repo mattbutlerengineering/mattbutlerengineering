@@ -1,43 +1,32 @@
 import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
 import { cn } from "../../utils/class-composer";
 import { Heading, type HeadingLevel } from "../Heading/Heading";
+import { EmptyIllustration } from "./empty-illustrations";
+import type { EmptyIllustrationId } from "./empty-illustration-ids";
 import styles from "./EmptyState.module.css";
 
-/* ── Default icon — empty box line-art ── */
-const DefaultIcon = (
-  <svg
-    viewBox="0 0 40 40"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    {/* Open box with flaps */}
-    <path d="M8 16v14a2 2 0 0 0 2 2h20a2 2 0 0 0 2-2V16" />
-    <polyline points="4 16 20 8 36 16" />
-    <line x1="20" y1="8" x2="20" y2="22" />
-    <line x1="14" y1="22" x2="26" y2="22" strokeDasharray="2 2" />
-  </svg>
-);
+/** Why the region is empty (ADR-109). */
+type EmptyStateKind = "first-use" | "no-results" | "cleared" | "error" | "no-permission";
 
-/* ── Types ───────────────────────────────────── */
 /**
  * Props for the EmptyState component, a centered placeholder shown when a list, table,
  * or content area has no items to display.
  *
- * If no `icon` is provided a default open-box illustration is rendered automatically.
+ * A complete empty state names an `illustration`, a `heading`, and either an `action`
+ * or a `description` (ADR-109).
  *
  * @example
  * <EmptyState
- *   heading="No results"
- *   description="Try adjusting your filters."
- *   action={<Button>Clear filters</Button>}
+ *   illustration="reservations"
+ *   heading="No reservations yet"
+ *   description="New bookings for this day will appear here."
+ *   action={<Button>Add reservation</Button>}
  * />
  */
 export interface EmptyStateProps extends HTMLAttributes<HTMLDivElement> {
-  /** Custom icon — rendered above the heading */
+  /** Registered illustration for this page or feature. Decorative. */
+  illustration?: EmptyIllustrationId;
+  /** Custom icon — used when no illustration id is given */
   icon?: ReactNode;
   /** Heading text */
   heading?: string;
@@ -47,9 +36,13 @@ export interface EmptyStateProps extends HTMLAttributes<HTMLDivElement> {
   description?: string;
   /** Action slot — typically a Button */
   action?: ReactNode;
+  /** Optional help or guide link under the primary action */
+  secondaryAction?: ReactNode;
+  /** Empty-state variant from ADR-109 */
+  kind?: EmptyStateKind;
   /** Surface variant */
   variant?: "flat" | "elevated";
-  /** Size — affects icon size, spacing, and typography */
+  /** Size — affects illustration size, spacing, and typography */
   size?: "sm" | "md";
   /**
    * Announce the placeholder politely to screen readers. Opt in only where the
@@ -62,11 +55,14 @@ export interface EmptyStateProps extends HTMLAttributes<HTMLDivElement> {
 /* ── Component ──────────────────────────────── */
 export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(function EmptyState(
   {
+    illustration,
     icon,
     heading,
     headingLevel = 2,
     description,
     action,
+    secondaryAction,
+    kind = "first-use",
     variant = "flat",
     size = "md",
     announce,
@@ -75,7 +71,15 @@ export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(function E
   },
   ref
 ) {
-  const resolvedIcon = icon === undefined ? DefaultIcon : icon;
+  const showIllustration = illustration !== undefined || icon !== null;
+  const resolvedArt =
+    illustration !== undefined ? (
+      <EmptyIllustration id={illustration} />
+    ) : icon === undefined ? (
+      <EmptyIllustration id="rialto-demo" />
+    ) : (
+      icon
+    );
 
   const classes = cn(
     styles.emptyState,
@@ -88,11 +92,17 @@ export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(function E
     <div
       ref={ref}
       className={classes}
+      data-empty-kind={kind}
+      data-illustration={illustration}
       aria-live={announce ? "polite" : undefined}
       aria-atomic={announce ? true : undefined}
       {...rest}
     >
-      {resolvedIcon && <div className={styles.icon}>{resolvedIcon}</div>}
+      {showIllustration && resolvedArt && (
+        <div className={styles.icon} aria-hidden="true">
+          {resolvedArt}
+        </div>
+      )}
 
       {heading && (
         <Heading level={headingLevel} size={6} className={styles.heading}>
@@ -103,6 +113,8 @@ export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(function E
       {description && <p className={styles.description}>{description}</p>}
 
       {action && <div className={styles.action}>{action}</div>}
+
+      {secondaryAction && <div className={styles.secondary}>{secondaryAction}</div>}
     </div>
   );
 });

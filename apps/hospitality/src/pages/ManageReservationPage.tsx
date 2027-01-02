@@ -97,6 +97,7 @@ function DeadEndRescue({
     <main>
       <Stack align="center" justify="center" style={{ minHeight: "100vh", padding: "2rem" }}>
         <EmptyState
+          illustration="booking"
           variant="elevated"
           headingLevel={1}
           heading={heading}

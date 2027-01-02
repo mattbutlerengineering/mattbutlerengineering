@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   Checkbox,
+  EmptyState,
   Input,
   TapeChart,
   Text,
@@ -91,6 +92,64 @@ export function DarkModeSection() {
             <Avatar name="Alice" size="md" status="online" />
             <Avatar name="Bob" size="md" status="busy" />
             <Avatar name="Carol" size="md" />
+          </div>
+        </Section>
+
+        <Section id="dark-emptystate-first-use" title="Dark — EmptyState first use">
+          <div className={styles.card}>
+            <EmptyState
+              illustration="reservations"
+              kind="first-use"
+              heading="No reservations yet"
+              description="New bookings for this day will appear here."
+              action={<Button variant="primary">Add reservation</Button>}
+            />
+          </div>
+        </Section>
+
+        <Section id="dark-emptystate-no-results" title="Dark — EmptyState no results">
+          <div className={styles.card}>
+            <EmptyState
+              illustration="search"
+              kind="no-results"
+              heading="No results found"
+              description="Try adjusting your search or filters."
+              action={<Button variant="secondary">Clear filters</Button>}
+            />
+          </div>
+        </Section>
+
+        <Section id="dark-emptystate-cleared" title="Dark — EmptyState cleared">
+          <div className={styles.card}>
+            <EmptyState
+              illustration="caught-up"
+              kind="cleared"
+              heading="All caught up"
+              description="There are no pending notifications."
+            />
+          </div>
+        </Section>
+
+        <Section id="dark-emptystate-error" title="Dark — EmptyState error">
+          <div className={styles.card}>
+            <EmptyState
+              illustration="error"
+              kind="error"
+              heading="This page could not load"
+              description="Try again, or go back to the previous page."
+              action={<Button variant="secondary">Try again</Button>}
+            />
+          </div>
+        </Section>
+
+        <Section id="dark-emptystate-no-permission" title="Dark — EmptyState no permission">
+          <div className={styles.card}>
+            <EmptyState
+              illustration="permission"
+              kind="no-permission"
+              heading="You can't open this list"
+              description="Ask a manager for access."
+            />
           </div>
         </Section>
 

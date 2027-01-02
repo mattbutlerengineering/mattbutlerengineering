@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback, useId, useLayoutEffect, useMe
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Stage, Layer } from "react-konva";
 import { useTranslation } from "react-i18next";
-import { Text } from "@mattbutlerengineering/rialto";
+import { EmptyState, Text } from "@mattbutlerengineering/rialto";
 import type { KonvaEventObject } from "konva/lib/Node";
 import type { Table, FloorPlan, PresenceMarker, WallLayout } from "@mbe/types";
 import { TableShape } from "./TableShape";
@@ -612,10 +612,11 @@ export function FloorPlanCanvas({
         {/* Empty state */}
         {tables.length === 0 && (
           <div className={styles.emptyState}>
-            <div className={styles.emptyStateContent}>
-              <Text className={styles.emptyStateTitle}>{t("floorPlan.canvas.emptyTitle")}</Text>
-              <Text className={styles.emptyStateNote}>{t("floorPlan.canvas.emptyNote")}</Text>
-            </div>
+            <EmptyState
+              illustration="floor-plans"
+              heading={t("floorPlan.canvas.emptyTitle")}
+              description={t("floorPlan.canvas.emptyNote")}
+            />
           </div>
         )}
       </div>

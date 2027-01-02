@@ -158,6 +158,7 @@ export const TapeChart = forwardRef(function TapeChart(
       <div ref={setRefs} className={cn(styles.root, className)} data-density={density}>
         <div className={styles.stateWrapper}>
           <EmptyState
+            illustration="tape-chart"
             heading={resolved.emptyTitle}
             description={resolved.emptyBody}
             action={emptyAction}

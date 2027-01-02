@@ -178,7 +178,8 @@ export function DriverList() {
       {/* ── Table or empty state ─────────────── */}
       {filtered.length === 0 ? (
         <EmptyState
-          title="No drivers found"
+          illustration="drivers"
+          heading="No drivers found"
           description={
             drivers.length === 0
               ? "Add your first driver to get started."

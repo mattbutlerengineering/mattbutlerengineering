@@ -372,6 +372,7 @@ function PublicBookingCheckoutContent({
     <main className={styles.page}>
       <div className={styles.errorCenter}>
         <EmptyState
+          illustration="booking"
           variant="elevated"
           headingLevel={1}
           heading={heading}
@@ -564,6 +565,7 @@ function PublicBookingCheckoutContent({
               </Stack>
             ) : (
               <EmptyState
+                illustration="booking"
                 variant="elevated"
                 heading={t("publicBooking.checkout.unavailableHeading")}
                 description={

@@ -161,7 +161,10 @@ export const esMX: RialtoMessages = {
   chatHistoryCount: (count) =>
     `${count} chat${count === 1 ? "" : "s"} encontrado${count === 1 ? "" : "s"}`,
   chatHistoryEmpty: "Aún no hay chats",
+  chatHistoryEmptyDescription: "Inicia un chat y aparecerá aquí.",
   chatHistoryNoResults: "Ningún chat coincide con tu búsqueda",
+  chatHistoryNoResultsDescription: "Prueba otra búsqueda o inicia un chat nuevo.",
+  chatHistoryClearSearch: "Borrar búsqueda",
   chatHistoryError: "No pudimos cargar tus chats",
   chatHistoryRetry: "Reintentar",
   chatHistoryPending: "Espera tu respuesta",
@@ -247,6 +250,7 @@ export const esMX: RialtoMessages = {
   loadingEllipsis: "Cargando…",
   noOptions: "Sin resultados",
   noData: "Sin datos",
+  emptyTableHint: "Las filas aparecen aquí cuando hay datos que mostrar.",
   searchCommandsPlaceholder: "Buscar comandos…",
   footerLinks: "Enlaces del pie de página",
   switchToLightMode: "Cambiar a modo claro",

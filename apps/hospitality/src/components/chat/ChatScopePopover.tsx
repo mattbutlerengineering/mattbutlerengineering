@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Badge, Button, Text, useToast } from "@mattbutlerengineering/rialto";
+import { Badge, Button, EmptyState, Text, useToast } from "@mattbutlerengineering/rialto";
 import type { AgentAutonomyLevel, AgentAutonomyTaskType, AgentMemoryNote } from "@mbe/api-client";
 import { useVenue } from "../../contexts/VenueContext.js";
 import { useAgentAutonomy } from "../../hooks/useAgentAutonomy.js";
@@ -122,9 +122,12 @@ export function ChatScopePopover({ onOpenSettings }: ChatScopePopoverProps) {
             onRetry={() => void notesQuery.refetch()}
           />
         ) : notesQuery.isLoading ? null : notes.length === 0 ? (
-          <Text variant="caption" color="secondary">
-            {t("settings.memory.empty")}
-          </Text>
+          <EmptyState
+            illustration="settings"
+            size="sm"
+            heading={t("settings.memory.empty")}
+            description={t("settings.memory.description")}
+          />
         ) : (
           <ul className={styles.list}>
             {notes.map((note) => (

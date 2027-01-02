@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
-import { Heading, Stack, Text } from "@mattbutlerengineering/rialto";
+import { Button, EmptyState } from "@mattbutlerengineering/rialto";
 import { SiteChrome } from "../components/SiteChrome.js";
 import { mainContentProps } from "../main-content.js";
 import { notFoundCopy } from "./not-found-copy.js";
@@ -12,10 +12,10 @@ import styles from "./NotFoundPage.module.css";
  */
 export function NotFoundPage() {
   const copy = notFoundCopy();
-  const headingRef = useRef<HTMLHeadingElement>(null);
+  const headingRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    headingRef.current?.focus({ preventScroll: true });
+    headingRef.current?.querySelector("h1")?.focus({ preventScroll: true });
   }, []);
 
   useEffect(() => {
@@ -29,17 +29,20 @@ export function NotFoundPage() {
   return (
     <SiteChrome>
       <main {...mainContentProps} className={styles.main}>
-        <Stack gap="md" align="center" lang={copy.locale}>
-          <Heading ref={headingRef} level={1} tabIndex={-1} data-page-focus="">
-            {copy.title}
-          </Heading>
-          <Text variant="body" color="secondary">
-            {copy.message}
-          </Text>
-          <Link to="/" className={styles.homeLink}>
-            {copy.home}
-          </Link>
-        </Stack>
+        <EmptyState
+          ref={headingRef}
+          lang={copy.locale}
+          illustration="not-found"
+          kind="error"
+          heading={copy.title}
+          headingLevel={1}
+          description={copy.message}
+          action={
+            <Link to="/">
+              <Button variant="primary">{copy.home}</Button>
+            </Link>
+          }
+        />
       </main>
     </SiteChrome>
   );

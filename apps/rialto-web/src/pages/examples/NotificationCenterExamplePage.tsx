@@ -49,7 +49,7 @@ const visible = sortByRecency(filterNotifications(notifications, filter));
 <Button onClick={() => setNotifications((prev) => markAllRead(prev))}>Mark all read</Button>
 
 {visible.length === 0 ? (
-  <EmptyState heading="You're all caught up" description="No unread notifications." />
+  <EmptyState illustration="notifications" heading="You're all caught up" description="No unread notifications." />
 ) : (
   visible.map((n) => (
     <button onClick={() => setNotifications((prev) => markRead(prev, n.id))} data-read={n.read}>
@@ -218,6 +218,7 @@ export function NotificationCenterExamplePage() {
           <Card>
             {visible.length === 0 ? (
               <EmptyState
+                illustration="notifications"
                 ref={emptyRef}
                 tabIndex={-1}
                 className={styles.emptyTarget}

@@ -71,6 +71,7 @@ function EndedState({
     <main>
       <Stack align="center" justify="center" style={{ minHeight: "100vh", padding: "2rem" }}>
         <EmptyState
+          illustration="invite"
           variant="elevated"
           headingLevel={1}
           heading={heading}
@@ -286,9 +287,12 @@ function InvitePageContent() {
               {t("invite.rsvpTitle")}
             </Text>
             {data.rsvps.length === 0 ? (
-              <Text variant="body" color="secondary">
-                {t("invite.noReplies")}
-              </Text>
+              <EmptyState
+                illustration="invite"
+                size="sm"
+                heading={t("invite.noReplies")}
+                description={t("invite.rsvpTitle")}
+              />
             ) : (
               <ul className={styles.rsvpList}>
                 {data.rsvps.map((r, i) => (

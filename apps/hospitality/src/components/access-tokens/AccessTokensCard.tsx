@@ -7,6 +7,7 @@ import {
   Checkbox,
   ConfirmDialog,
   Divider,
+  EmptyState,
   Input,
   Select,
   Skeleton,
@@ -240,9 +241,12 @@ export function AccessTokensCard() {
     );
   } else if (tokens.length === 0) {
     list = (
-      <Text variant="body" color="secondary">
-        {t("settings.accessTokens.empty")}
-      </Text>
+      <EmptyState
+        illustration="settings"
+        size="sm"
+        heading={t("settings.accessTokens.empty")}
+        description={t("settings.accessTokens.description")}
+      />
     );
   } else {
     list = (

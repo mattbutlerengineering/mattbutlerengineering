@@ -1,0 +1,47 @@
+/**
+ * Registered empty-state illustrations (ADR-109). One id per page or feature.
+ * The inventory test fails when an id is unused or an empty-capable route has none.
+ */
+export const EMPTY_ILLUSTRATION_IDS = [
+  "reservations",
+  "waitlist",
+  "guests",
+  "timeline",
+  "activity",
+  "availability-schedules",
+  "availability-exceptions",
+  "availability-blocks",
+  "menus",
+  "events",
+  "floor-plans",
+  "chat-history",
+  "search",
+  "recovery",
+  "host-stand",
+  "briefing",
+  "night-summary",
+  "group",
+  "dashboard",
+  "booking",
+  "settings",
+  "no-venue",
+  "not-found",
+  "permission",
+  "caught-up",
+  "error",
+  "offline",
+  "gen-preview",
+  "gen-history",
+  "gen-templates",
+  "gen-json",
+  "gen-spec",
+  "rialto-demo",
+  "drivers",
+  "notifications",
+  "tape-chart",
+  "onboarding",
+  "invite",
+  "help",
+] as const;
+
+export type EmptyIllustrationId = (typeof EMPTY_ILLUSTRATION_IDS)[number];

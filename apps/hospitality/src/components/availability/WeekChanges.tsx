@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Text } from "@mattbutlerengineering/rialto";
+import { Button, EmptyState, Text } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfig } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useViewport } from "../../hooks/useViewport.js";
@@ -157,7 +157,7 @@ export function WeekChanges(props: WeekChangesProps) {
   const [acted, setActed] = useState(false);
   const headingRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-  const emptyRef = useRef<HTMLElement>(null);
+  const emptyRef = useRef<HTMLDivElement>(null);
   const { rows, first, more, decisions } = useWeekRows(venueId, config, isManager);
   const { statusOf, openAsUsual } = useOpenAsUsual(venueId, decisions);
   const visible = showAll ? rows : first;
@@ -231,15 +231,14 @@ export function WeekChanges(props: WeekChangesProps) {
         {title}
       </Text>
       {rows.length === 0 ? (
-        <Text
-          ref={emptyRef}
-          variant="caption"
-          color="secondary"
-          tabIndex={-1}
-          className={styles.target}
-        >
-          {t("availability.weekChanges.empty")}
-        </Text>
+        <div ref={emptyRef} tabIndex={-1} className={styles.target}>
+          <EmptyState
+            illustration="availability-exceptions"
+            size="sm"
+            heading={t("availability.weekChanges.empty")}
+            description={t("availability.weekChanges.title")}
+          />
+        </div>
       ) : (
         <ul ref={listRef} className={styles.list}>
           {visible.map(item)}

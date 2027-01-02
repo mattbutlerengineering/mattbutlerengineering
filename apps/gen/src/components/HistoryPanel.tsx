@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button, EmptyState } from "@mattbutlerengineering/rialto";
 import type { StoredSpec } from "../types.js";
 import { isFailedRefinement, resolveEntry } from "../lib/entry-kind.js";
 import { relativeTime } from "../utils/relative-time.js";
@@ -184,15 +185,15 @@ export function HistoryPanel({
   return (
     <aside className={styles.panel} aria-label="History">
       <div className={styles.filterBar}>
-        <button
+        <Button
           type="button"
           className={[styles.filterTab, filter === "all" ? styles.filterTabActive : ""].join(" ")}
           aria-pressed={filter === "all"}
           onClick={() => handleFilterChange("all")}
         >
           All
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           className={[styles.filterTab, filter === "favorites" ? styles.filterTabActive : ""].join(
             " "
@@ -201,7 +202,7 @@ export function HistoryPanel({
           onClick={() => handleFilterChange("favorites")}
         >
           Favorites
-        </button>
+        </Button>
       </div>
 
       <div className={styles.searchBar}>
@@ -214,14 +215,14 @@ export function HistoryPanel({
           onChange={(e) => handleSearchChange(e.target.value)}
         />
         {searchTerm && (
-          <button
+          <Button
             type="button"
             className={styles.searchClear}
             onClick={() => handleSearchChange("")}
             aria-label="Clear search"
           >
             {"\u00D7"}
-          </button>
+          </Button>
         )}
       </div>
 
@@ -233,19 +234,41 @@ export function HistoryPanel({
         <div className={styles.errorState} role="alert">
           <p className={styles.empty}>Couldn&apos;t load history</p>
           {onRetry && (
-            <button type="button" className={styles.retryButton} onClick={onRetry}>
+            <Button type="button" className={styles.retryButton} onClick={onRetry}>
               Try again
-            </button>
+            </Button>
           )}
         </div>
       ) : filteredEntries.length === 0 ? (
-        <p className={styles.empty}>
-          {searchTerm
-            ? "No matching prompts"
-            : filter === "favorites"
-              ? "No favorites yet"
-              : "No history yet"}
-        </p>
+        <EmptyState
+          illustration={searchTerm ? "search" : "gen-history"}
+          kind={searchTerm ? "no-results" : "first-use"}
+          size="sm"
+          heading={
+            searchTerm
+              ? "No matching prompts"
+              : filter === "favorites"
+                ? "No favorites yet"
+                : "No history yet"
+          }
+          description={
+            searchTerm
+              ? "Try a different search, or clear it to see every prompt."
+              : "Prompts you generate will appear here."
+          }
+          action={
+            searchTerm ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => handleSearchChange("")}
+              >
+                Clear search
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
         <ul
           ref={listRef}
@@ -281,7 +304,7 @@ export function HistoryPanel({
                 aria-selected={activeId === entry.id}
                 data-history-item
               >
-                <button
+                <Button
                   type="button"
                   className={[styles.item, activeId === entry.id ? styles.itemActive : ""].join(
                     " "
@@ -327,12 +350,12 @@ export function HistoryPanel({
                       </>
                     )}
                   </span>
-                </button>
+                </Button>
 
                 {isConfirmingDelete ? (
                   <div className={styles.deleteConfirm}>
                     <span className={styles.deleteConfirmLabel}>Delete?</span>
-                    <button
+                    <Button
                       type="button"
                       className={styles.deleteConfirmYes}
                       onClick={(e) => {
@@ -343,8 +366,8 @@ export function HistoryPanel({
                       title="Confirm delete"
                     >
                       {"\u2713"}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
                       className={styles.deleteConfirmNo}
                       onClick={(e) => {
@@ -355,7 +378,7 @@ export function HistoryPanel({
                       title="Cancel delete"
                     >
                       {"\u00D7"}
-                    </button>
+                    </Button>
                   </div>
                 ) : (
                   <div
@@ -364,7 +387,7 @@ export function HistoryPanel({
                       entry.isFavorite ? styles.itemActionsHasFavorite : "",
                     ].join(" ")}
                   >
-                    <button
+                    <Button
                       type="button"
                       className={[
                         styles.starButton,
@@ -379,8 +402,8 @@ export function HistoryPanel({
                       tabIndex={-1}
                     >
                       {entry.isFavorite ? "\u2605" : "\u2606"}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
                       className={styles.replayButton}
                       onClick={(e) => {
@@ -397,8 +420,8 @@ export function HistoryPanel({
                       tabIndex={-1}
                     >
                       Replay
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
                       className={styles.deleteButton}
                       onClick={(e) => {
@@ -410,7 +433,7 @@ export function HistoryPanel({
                       tabIndex={-1}
                     >
                       {"\u00D7"}
-                    </button>
+                    </Button>
                   </div>
                 )}
               </li>

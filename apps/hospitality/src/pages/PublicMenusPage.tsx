@@ -91,6 +91,7 @@ function PublicMenusPageContent() {
       <main className={styles.page}>
         <div className={styles.center}>
           <EmptyState
+            illustration="menus"
             variant="elevated"
             headingLevel={1}
             heading={t("publicMenu.notFoundHeading")}
@@ -182,6 +183,7 @@ function PublicMenusPageContent() {
         <div className={styles.content}>
           {menus.length === 0 ? (
             <EmptyState
+              illustration="menus"
               variant="elevated"
               heading={t("publicMenu.emptyHeading")}
               description={t("publicMenu.emptyDescription")}

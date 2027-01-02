@@ -16,6 +16,7 @@ import {
   Button,
 } from "@mattbutlerengineering/rialto";
 import { Section } from "./Section";
+import { EMPTY_ILLUSTRATION_GALLERY } from "../feedback/empty-illustration-gallery";
 import styles from "./VisualTest.module.css";
 
 /**
@@ -91,10 +92,84 @@ export function FeedbackOverlaySections() {
       <Section id="emptystate-default" title="EmptyState">
         <div className={styles.card}>
           <EmptyState
-            icon="search"
-            title="No results found"
+            illustration="search"
+            kind="no-results"
+            heading="No results found"
             description="Try adjusting your search or filters."
+            action={<Button variant="secondary">Clear filters</Button>}
           />
+        </div>
+      </Section>
+
+      <Section id="emptystate-first-use" title="EmptyState — first use">
+        <div className={styles.card}>
+          <EmptyState
+            illustration="reservations"
+            kind="first-use"
+            heading="No reservations yet"
+            description="New bookings for this day will appear here."
+            action={<Button variant="primary">Add reservation</Button>}
+          />
+        </div>
+      </Section>
+
+      <Section id="emptystate-cleared" title="EmptyState — cleared">
+        <div className={styles.card}>
+          <EmptyState
+            illustration="caught-up"
+            kind="cleared"
+            heading="All caught up"
+            description="There are no pending notifications."
+          />
+        </div>
+      </Section>
+
+      <Section id="emptystate-error" title="EmptyState — error">
+        <div className={styles.card}>
+          <EmptyState
+            illustration="error"
+            kind="error"
+            heading="This page could not load"
+            description="Try again, or go back to the previous page."
+            action={<Button variant="secondary">Try again</Button>}
+          />
+        </div>
+      </Section>
+
+      <Section id="emptystate-no-permission" title="EmptyState — no permission">
+        <div className={styles.card}>
+          <EmptyState
+            illustration="permission"
+            kind="no-permission"
+            heading="You can't open this list"
+            description="Ask a manager for access."
+          />
+        </div>
+      </Section>
+
+      <Section id="emptystate-offline" title="EmptyState — offline">
+        <div className={styles.card}>
+          <EmptyState
+            illustration="offline"
+            kind="error"
+            heading="You're offline"
+            description="Reconnect to load this list."
+            action={<Button variant="secondary">Try again</Button>}
+          />
+        </div>
+      </Section>
+
+      <Section id="emptystate-gallery" title="EmptyState — illustration gallery">
+        <div className={styles.card}>
+          {EMPTY_ILLUSTRATION_GALLERY.map((id) => (
+            <EmptyState
+              key={id}
+              illustration={id}
+              size="sm"
+              heading={id}
+              description="This drawing belongs to one page or feature."
+            />
+          ))}
         </div>
       </Section>
 

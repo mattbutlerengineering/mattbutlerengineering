@@ -221,6 +221,7 @@ export function SlotAlertManageView({
     return (
       <div className={styles.container}>
         <EmptyState
+          illustration="booking"
           variant="elevated"
           headingLevel={1}
           heading={t("bookingWidget.slotAlert.manage.invalidHeading")}
@@ -247,6 +248,7 @@ export function SlotAlertManageView({
       return (
         <div className={styles.container}>
           <EmptyState
+            illustration="booking"
             variant="elevated"
             headingLevel={1}
             heading={t("bookingWidget.slotAlert.manage.errorHeading")}
@@ -263,6 +265,7 @@ export function SlotAlertManageView({
     return (
       <div className={styles.container}>
         <EmptyState
+          illustration="booking"
           variant="elevated"
           headingLevel={1}
           heading={t("bookingWidget.slotAlert.manage.invalidHeading")}

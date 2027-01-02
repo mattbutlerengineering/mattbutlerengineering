@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import { NavLink } from "react-router";
+import { EmptyState } from "@mattbutlerengineering/rialto";
 import type { NavSection, NavItem } from "../data/nav-sections";
 import styles from "./ShowcaseSidebar.module.css";
 
@@ -284,9 +285,13 @@ export function ShowcaseSidebar({
         {/* ── Sections ───────────────────────── */}
         <div className={styles.sections}>
           {visibleSections.length === 0 && (
-            <div role="status" className={styles.emptyState}>
-              No components match &quot;{filter}&quot;
-            </div>
+            <EmptyState
+              illustration="search"
+              kind="no-results"
+              size="sm"
+              heading="No components match"
+              description={`Nothing in the list matches "${filter}".`}
+            />
           )}
 
           {visibleSections.map((section) => {

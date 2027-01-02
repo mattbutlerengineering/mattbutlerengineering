@@ -245,6 +245,7 @@ function PublicBookingPageContent() {
       >
         <div className={styles.errorCenter}>
           <EmptyState
+            illustration="booking"
             variant="elevated"
             headingLevel={1}
             heading={t("publicBooking.notFoundHeading")}

@@ -29,7 +29,8 @@ export function DriverUpdate() {
         ]}
       >
         <EmptyState
-          title="Driver not found"
+          illustration="drivers"
+          heading="Driver not found"
           description="This driver may have been removed or the link is invalid."
           action={
             <Button variant="primary" size="sm" onClick={() => navigate(DEMO_ROUTES.drivers)}>

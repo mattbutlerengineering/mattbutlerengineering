@@ -80,6 +80,7 @@ export function PublicMenuDocument({
         <div className={styles.content}>
           {sections.length === 0 ? (
             <EmptyState
+              illustration="menus"
               variant="elevated"
               heading={t("publicMenu.emptyMenuHeading")}
               description={t("publicMenu.emptyMenuDescription")}

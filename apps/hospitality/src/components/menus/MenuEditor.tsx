@@ -133,7 +133,11 @@ export function MenuEditor({
   if (blocksPage(error, menu)) return loadBanner;
   if (!menu) {
     return (
-      <EmptyState heading={t("menus.notFound")} description={t("menus.notFoundDescription")} />
+      <EmptyState
+        illustration="menus"
+        heading={t("menus.notFound")}
+        description={t("menus.notFoundDescription")}
+      />
     );
   }
 
@@ -194,9 +198,12 @@ export function MenuEditor({
         </Text>
 
         {sections.length === 0 && (
-          <Text variant="body" color="secondary">
-            {t("menus.editor.sectionsEmpty")}
-          </Text>
+          <EmptyState
+            illustration="menus"
+            size="sm"
+            heading={t("menus.editor.sectionsEmpty")}
+            description={t("menus.editor.sections")}
+          />
         )}
 
         {sections.map((section, sectionIndex) => (
@@ -564,9 +571,12 @@ function SectionCard(props: SectionCardProps) {
       </div>
 
       {section.items.length === 0 ? (
-        <Text variant="caption" color="secondary">
-          {t("menus.editor.itemsEmpty")}
-        </Text>
+        <EmptyState
+          illustration="menus"
+          size="sm"
+          heading={t("menus.editor.itemsEmpty")}
+          description={t("menus.editor.sections")}
+        />
       ) : (
         <ul className={styles.items}>
           {section.items.map((item, itemIndex) => (

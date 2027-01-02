@@ -201,7 +201,7 @@ export const catalogMeta: Record<string, CatalogMeta> = {
   EmptyState: {
     name: "EmptyState",
     description:
-      "Centered placeholder for empty lists, tables, or content areas. Show when a collection has no items. Use heading for the main message, description to explain what to do next. Optionally add an action button.",
+      "Centered placeholder for empty lists, tables, or content areas. Show when a collection has no items. Pass illustration for the page drawing, heading for the main message, description to explain what to do next. Optionally add an action button.",
     slots: ["default"],
     charLimits: { heading: 50, description: 300 },
     aliases: { title: "heading" },

@@ -220,6 +220,7 @@ export function SharedSpecPage() {
         <div className={styles.container}>
           <div className={styles.center}>
             <EmptyState
+              illustration="gen-spec"
               variant="elevated"
               heading="Spec not found"
               description={errorMessage ?? "This shared spec could not be loaded."}

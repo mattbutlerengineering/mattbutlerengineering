@@ -1,6 +1,14 @@
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Badge, Button, Heading, Input, Stack, Text } from "@mattbutlerengineering/rialto";
+import {
+  Badge,
+  Button,
+  EmptyState,
+  Heading,
+  Input,
+  Stack,
+  Text,
+} from "@mattbutlerengineering/rialto";
 import { tableMaxCovers, type Table } from "@mbe/types";
 import {
   useCreateTableCombination,
@@ -137,9 +145,12 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
           onRetry={() => void combinationsQuery.refetch()}
         />
       ) : combinationsQuery.isLoading ? null : combinations.length === 0 ? (
-        <Text variant="caption" color="secondary">
-          {t("floorPlan.combinations.empty")}
-        </Text>
+        <EmptyState
+          illustration="floor-plans"
+          size="sm"
+          heading={t("floorPlan.combinations.empty")}
+          description={t("floorPlan.combinations.title")}
+        />
       ) : (
         <ul className={styles.list}>
           {combinations.map((combo) => (

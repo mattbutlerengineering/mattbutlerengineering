@@ -17,6 +17,33 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     </span>
   ),
   Shortcut: ({ keys }: { keys: string[] }) => <span data-testid="shortcut">{keys.join("+")}</span>,
+  Button: ({
+    children,
+    onClick,
+    ...props
+  }: {
+    children?: React.ReactNode;
+    onClick?: () => void;
+  }) => (
+    <button type="button" onClick={onClick} {...props}>
+      {children}
+    </button>
+  ),
+  EmptyState: ({
+    heading,
+    description,
+    action,
+  }: {
+    heading?: string;
+    description?: string;
+    action?: React.ReactNode;
+  }) => (
+    <div>
+      {heading ? <h2>{heading}</h2> : null}
+      {description ? <p>{description}</p> : null}
+      {action}
+    </div>
+  ),
 }));
 
 vi.mock("./TemplateGallery.module.css", () => ({

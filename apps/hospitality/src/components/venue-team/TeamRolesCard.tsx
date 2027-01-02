@@ -4,6 +4,7 @@ import {
   Badge,
   Card,
   Divider,
+  EmptyState,
   Select,
   Skeleton,
   SkeletonGroup,
@@ -113,9 +114,12 @@ function TeamBody({ venueId, team, saving }: TeamBodyProps) {
         </Alert>
       )}
       {team.members.length === 0 ? (
-        <Text variant="body" color="secondary">
-          {t("settings.team.empty")}
-        </Text>
+        <EmptyState
+          illustration="settings"
+          size="sm"
+          heading={t("settings.team.empty")}
+          description={t("settings.team.description")}
+        />
       ) : (
         <ul className={styles.members}>
           {team.members.map((member) => (

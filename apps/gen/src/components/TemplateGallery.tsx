@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { Badge, Shortcut } from "@mattbutlerengineering/rialto";
+import { Badge, Button, EmptyState, Shortcut } from "@mattbutlerengineering/rialto";
 import styles from "./TemplateGallery.module.css";
 import { shortcutKeys } from "../lib/shortcuts.js";
 
@@ -620,7 +620,7 @@ function TemplateGalleryDialog({ onClose, onSelect }: Omit<TemplateGalleryProps,
             <h2 className={styles.title}>Templates</h2>
             <Shortcut keys={shortcutKeys("templates")} className={styles.shortcutHint} />
           </div>
-          <button
+          <Button
             type="button"
             className={styles.closeButton}
             onClick={onClose}
@@ -638,7 +638,7 @@ function TemplateGalleryDialog({ onClose, onSelect }: Omit<TemplateGalleryProps,
             >
               <path d="M1 1l12 12M13 1L1 13" />
             </svg>
-          </button>
+          </Button>
         </div>
 
         {/* Body: sidebar + main */}
@@ -646,7 +646,7 @@ function TemplateGalleryDialog({ onClose, onSelect }: Omit<TemplateGalleryProps,
           {/* Category sidebar */}
           <nav className={styles.sidebar} aria-label="Template categories">
             {(["All", ...ALL_CATEGORIES] as const).map((cat) => (
-              <button
+              <Button
                 key={cat}
                 type="button"
                 className={`${styles.categoryButton} ${activeCategory === cat ? styles.categoryButtonActive : ""}`}
@@ -655,7 +655,7 @@ function TemplateGalleryDialog({ onClose, onSelect }: Omit<TemplateGalleryProps,
               >
                 <span>{cat}</span>
                 <span className={styles.categoryCount}>{categoryCounts[cat] ?? 0}</span>
-              </button>
+              </Button>
             ))}
           </nav>
 
@@ -677,15 +677,21 @@ function TemplateGalleryDialog({ onClose, onSelect }: Omit<TemplateGalleryProps,
             {/* Template grid */}
             <div className={styles.templateGrid}>
               {filteredTemplates.length === 0 ? (
-                <div className={styles.empty}>
-                  <span className={styles.emptyIcon} aria-hidden="true">
-                    &#128269;
-                  </span>
-                  <span className={styles.emptyText}>No templates match your search</span>
-                </div>
+                <EmptyState
+                  illustration="gen-templates"
+                  kind="no-results"
+                  size="sm"
+                  heading="No templates match your search"
+                  description="Try a different search, or clear it to see every template."
+                  action={
+                    <Button type="button" onClick={() => setSearch("")}>
+                      Clear search
+                    </Button>
+                  }
+                />
               ) : (
                 filteredTemplates.map((template, index) => (
-                  <button
+                  <Button
                     key={template.id}
                     type="button"
                     className={`${styles.card} ${styles.cardEnter}`}
@@ -701,7 +707,7 @@ function TemplateGalleryDialog({ onClose, onSelect }: Omit<TemplateGalleryProps,
                         {template.category}
                       </Badge>
                     </div>
-                  </button>
+                  </Button>
                 ))
               )}
             </div>

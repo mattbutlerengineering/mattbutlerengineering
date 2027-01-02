@@ -255,6 +255,7 @@ export function FloorPlansPage() {
 
         {!isLoading && !error && floorPlans.length === 0 && (
           <EmptyState
+            illustration="floor-plans"
             heading={t("floorPlan.list.emptyHeading")}
             description={t("floorPlan.list.emptyDescription")}
             action={
