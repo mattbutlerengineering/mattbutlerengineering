@@ -112,6 +112,9 @@ const config = defineVitestConfig({
 
 config.test = {
   ...config.test,
+  // Vitest reads the VM recycle threshold from the root, not the six-worker
+  // projects. Leave room on a 15 GB runner for transforms and coverage (#15731).
+  vmMemoryLimit: "1500MB",
   sequence: {
     ...config.test?.sequence,
     sequencer: BalancedShardSequencer,

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+// Load the actual Vitest config without pulling it into the app's src-only TS project.
 const configPath = fileURLToPath(new URL("../../vitest.config.ts", import.meta.url));
+const { default: config } = await import(configPath);
 
 /**
  * Vitest's default worker budget is `availableParallelism() - 1`, which is 3 on the 4-vCPU
@@ -19,13 +20,16 @@ const configPath = fileURLToPath(new URL("../../vitest.config.ts", import.meta.u
  * agree: vitest throws when two projects in the same `sequence.groupOrder` carry different
  * `maxWorkers`. Nothing is skipped or loosened — the same 9,773 assertions run (#10009).
  */
-const MAX_WORKERS = /^\s*maxWorkers:\s*(\d+),$/m;
+describe("hospitality runner budgets", () => {
+  it("bounds VM worker growth across the full suite on a 15 GB runner", () => {
+    expect(config.test?.vmMemoryLimit).toBe("1500MB");
+  });
 
-describe("the hospitality suite does not leave runner cores idle", () => {
   it("sets maxWorkers above vitest's default budget for a 4-vCPU runner", () => {
-    const match = MAX_WORKERS.exec(readFileSync(configPath, "utf8"));
-
-    expect(match?.[1]).toBeDefined();
-    expect(Number(match?.[1])).toBeGreaterThan(3);
+    const projects = config.test?.projects ?? [];
+    expect(projects.length).toBeGreaterThan(0);
+    for (const project of projects) {
+      expect(project).toMatchObject({ test: { maxWorkers: 6 } });
+    }
   });
 });
