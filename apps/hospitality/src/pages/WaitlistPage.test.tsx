@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { identityOf } from "../resource-identity/registry.js";
-import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useNavigate } from "react-router";
 import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { WaitlistPage } from "./WaitlistPage.js";
@@ -77,12 +77,12 @@ vi.mock("../hooks/useRefreshAvailability.js", () => ({
 vi.mock("../components/PageHeader", () => ({
   // tabIndex={-1} like the real one: useFocusAfter's pageHeading target lands here.
   PageHeader: ({ title, aside }: { title: string; aside?: React.ReactNode }) => (
-    <>
+    <div>
       <h1 tabIndex={-1} data-testid="page-header">
         {title}
       </h1>
       {aside}
-    </>
+    </div>
   ),
 }));
 
@@ -132,6 +132,7 @@ vi.mock("@mattbutlerengineering/rialto", async () => {
     getIcon: () => undefined,
     // The real dialog: what it asks, and which button removes, is the behaviour under test.
     ConfirmDialog: ActualRialto.ConfirmDialog,
+    Dialog: ActualRialto.Dialog,
     Alert: ({ children }: { children: React.ReactNode }) => (
       <div data-testid="alert">{children}</div>
     ),
@@ -277,6 +278,13 @@ function renderPage() {
     </MemoryRouter>,
     { wrapper: apiWrapper() }
   );
+}
+
+/** ADR-107: the add form lives in a dialog opened from the header. */
+function openAddDialog() {
+  if (screen.queryByRole("dialog", { name: "Add to waitlist" })) return;
+  const trigger = screen.queryAllByRole("button", { name: "Add to waitlist" })[0];
+  if (trigger) fireEvent.click(trigger);
 }
 
 /**
@@ -457,6 +465,7 @@ describe("WaitlistPage", () => {
   it("does not carry a half-typed party over to another venue", () => {
     mockQueue([]);
     const { rerender } = renderPage();
+    openAddDialog();
     fireEvent.change(screen.getByLabelText(/guest name/i), { target: { value: "Rivera" } });
 
     // A venue whose queue is already cached renders without a loading state in between.
@@ -467,6 +476,7 @@ describe("WaitlistPage", () => {
       </MemoryRouter>
     );
 
+    openAddDialog();
     expect(screen.getByLabelText(/guest name/i)).toHaveValue("");
   });
 
@@ -657,7 +667,7 @@ describe("WaitlistPage", () => {
       renderPage();
 
       expect(screen.queryByTestId("waitlist-closed")).not.toBeInTheDocument();
-      expect(screen.getByLabelText("Guest Name")).toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: "Add to waitlist" }).length).toBeGreaterThan(0);
     });
 
     it("takes the add-to-waitlist phone placeholder from the locale catalog, not a hardcoded US example", () => {
@@ -668,6 +678,7 @@ describe("WaitlistPage", () => {
         refetch: vi.fn(),
       });
       renderPage();
+      openAddDialog();
 
       expect(screen.getByLabelText(/guest phone/i).getAttribute("placeholder")).toBe(
         enUS.waitlist.form.phonePlaceholder
@@ -757,8 +768,9 @@ describe("WaitlistPage", () => {
   it("doesn't repeat the add form's button in the empty message", () => {
     mockQueue([]);
     renderPage();
-    expect(within(screen.getByTestId("empty-state")).queryByRole("button")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Add a Guest" })).toBeNull();
+    expect(
+      within(screen.getByTestId("empty-state")).getByRole("button", { name: "Add to waitlist" })
+    ).toBeInTheDocument();
   });
 
   describe("on a phone", () => {
@@ -769,65 +781,31 @@ describe("WaitlistPage", () => {
       vi.mocked(useViewport).mockReturnValue("desktop");
     });
 
-    const addButton = () => screen.getByRole("button", { name: "Add a Guest" });
-    const guestName = () => screen.getByLabelText(/guest name/i);
-
-    it("keeps the add form closed until it's asked for, so the queue comes first", () => {
+    it("keeps the add form closed until the header action opens the dialog", () => {
       mockQueue([makeEntry({ id: "w1" })]);
       renderPage();
 
-      expect(guestName()).not.toBeVisible();
-      expect(addButton()).toHaveAttribute("aria-expanded", "false");
-      fireEvent.click(addButton());
-
-      expect(guestName()).toBeVisible();
-      expect(guestName()).toHaveFocus();
-      expect(addButton()).toHaveAttribute("aria-expanded", "true");
+      expect(screen.queryByRole("dialog", { name: "Add to waitlist" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Add to waitlist" }));
+      expect(screen.getByRole("dialog", { name: "Add to waitlist" })).toBeInTheDocument();
+      expect(screen.getByLabelText(/guest name/i)).toBeVisible();
     });
 
-    it("opens the form above the queue, where a live update can't move it", () => {
-      mockQueue([makeEntry({ id: "w1" })]);
-      renderPage();
-      fireEvent.click(addButton());
-
-      expect(guestName().compareDocumentPosition(screen.getByTestId("waitlist-entry-w1"))).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING
-      );
-    });
-
-    it("keeps a half-typed party when the form is closed and opened again", () => {
+    it("asks before discarding a half-typed party", () => {
       mockQueue([]);
       renderPage();
-      fireEvent.click(addButton());
-      fireEvent.change(guestName(), { target: { value: "Rivera" } });
-      fireEvent.click(addButton());
-      expect(guestName()).not.toBeVisible();
-
-      fireEvent.click(addButton());
-      expect(guestName()).toHaveValue("Rivera");
-    });
-
-    it("keeps the form open when the phone is turned upright while someone is typing", () => {
-      vi.mocked(useViewport).mockReturnValue("tablet");
-      mockQueue([]);
-      const { rerender } = renderPage();
-      act(() => guestName().focus());
-
-      vi.mocked(useViewport).mockReturnValue("phone");
-      rerender(
-        <MemoryRouter>
-          <WaitlistPage />
-        </MemoryRouter>
-      );
-      expect(guestName()).toBeVisible();
-      expect(guestName()).toHaveFocus();
+      openAddDialog();
+      fireEvent.change(screen.getByLabelText(/guest name/i), { target: { value: "Rivera" } });
+      fireEvent.keyDown(screen.getByRole("dialog", { name: "Add to waitlist" }), { key: "Escape" });
+      expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+      expect(screen.getByLabelText(/guest name/i)).toHaveValue("Rivera");
     });
 
     it("offers no add button while the waitlist is closed, and says it is closed", () => {
       vi.mocked(useStaffTonight).mockReturnValue({ ...OPEN_TONIGHT, waitlistClosed: true });
       mockQueue([]);
       renderPage();
-      expect(screen.queryByRole("button", { name: "Add a Guest" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Add to waitlist" })).toBeNull();
       expect(screen.getByTestId("waitlist-closed")).toBeVisible();
     });
   });
@@ -982,6 +960,7 @@ describe("WaitlistPage", () => {
     });
 
     function fillForm({ name = "Smith", phone = "555-123-4567" } = {}) {
+      openAddDialog();
       fireEvent.change(screen.getByLabelText(/guest name/i), { target: { value: name } });
       fireEvent.change(screen.getByLabelText(/guest phone/i), { target: { value: phone } });
     }
@@ -1075,6 +1054,7 @@ describe("WaitlistPage", () => {
 
     it("disables Add to Waitlist while the other-size field holds an invalid size", () => {
       renderPage();
+      openAddDialog();
 
       fireEvent.change(screen.getByLabelText("Other party size"), { target: { value: "0" } });
 
@@ -1099,6 +1079,7 @@ describe("WaitlistPage", () => {
       const mutateAsync = vi.fn().mockResolvedValue(makeEntry());
       mockMutationHooks({ create: { mutateAsync } });
       renderPage();
+      openAddDialog();
 
       fireEvent.change(screen.getByLabelText(/guest phone/i), {
         target: { value: "555-123-4567" },
@@ -1170,6 +1151,7 @@ describe("WaitlistPage", () => {
 
     /** Type the known phone, tap the Alice row, then let the lookup go quiet again. */
     function pickAlice() {
+      openAddDialog();
       mockUseGuestLookup.mockReturnValue(aliceRows);
       fireEvent.change(guestNameField(), { target: { value: "555123" } });
       fireEvent.mouseDown(screen.getByRole("option", { name: /Alice Johnson/ }));
@@ -1178,6 +1160,7 @@ describe("WaitlistPage", () => {
 
     it("swaps the field for the lookup, keeping the test id and the label", () => {
       renderPage();
+      openAddDialog();
       expect(guestNameField()).toHaveAttribute("role", "combobox");
       expect(screen.getByLabelText("Guest Name")).toBe(guestNameField());
       expect(
@@ -1188,6 +1171,7 @@ describe("WaitlistPage", () => {
 
     it("typing a known phone lists Alice; picking fills the phone, shows 'Recognised' and speaks through the page's region", () => {
       renderPage();
+      openAddDialog();
       mockUseGuestLookup.mockReturnValue(aliceRows);
       fireEvent.change(guestNameField(), { target: { value: "555123" } });
 
@@ -1276,6 +1260,7 @@ describe("WaitlistPage", () => {
       mockMutationHooks({ create: { mutateAsync } });
       mockUseGuestLookup.mockReturnValue({ ...idleLookup, failed: true, query: "smi" });
       renderPage();
+      openAddDialog();
       expect(
         screen.getAllByText("Can't look up guests right now — type the details as usual.").length
       ).toBeGreaterThan(0);
@@ -2162,6 +2147,47 @@ describe("WaitlistPage", () => {
       await waitFor(() => {
         expect(walkIn).toHaveBeenCalledWith(expect.objectContaining({ tableId: "table-2" }));
       });
+    });
+  });
+
+  describe("create-entry pattern (ADR-107)", () => {
+    it("puts Add to waitlist in the page header and keeps the form off the page until it opens", () => {
+      mockQueue([]);
+      renderPage();
+
+      const header = screen.getByTestId("page-header").parentElement!;
+      const trigger = within(header).getByRole("button", { name: "Add to waitlist" });
+      expect(trigger).toBeEnabled();
+      expect(screen.queryByRole("dialog", { name: "Add to waitlist" })).toBeNull();
+      expect(screen.queryByLabelText(/guest name/i)).toBeNull();
+
+      fireEvent.click(trigger);
+      expect(screen.getByRole("dialog", { name: "Add to waitlist" })).toBeInTheDocument();
+      expect(screen.getByLabelText(/guest name/i)).toBeVisible();
+    });
+
+    it("offers the same create action in the empty state", () => {
+      mockQueue([]);
+      renderPage();
+
+      const empty = screen.getByTestId("empty-state");
+      fireEvent.click(within(empty).getByRole("button", { name: "Add to waitlist" }));
+      expect(screen.getByRole("dialog", { name: "Add to waitlist" })).toBeInTheDocument();
+    });
+
+    it("on a phone, the header action opens the same dialog", () => {
+      vi.mocked(useViewport).mockReturnValue("phone");
+      mockQueue([makeEntry({ id: "w1" })]);
+      renderPage();
+
+      expect(screen.queryByLabelText(/guest name/i)).toBeNull();
+      fireEvent.click(
+        within(screen.getByTestId("page-header").parentElement!).getByRole("button", {
+          name: "Add to waitlist",
+        })
+      );
+      expect(screen.getByRole("dialog", { name: "Add to waitlist" })).toBeInTheDocument();
+      expect(screen.getByLabelText(/guest name/i)).toBeVisible();
     });
   });
 });

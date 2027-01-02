@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -36,8 +36,10 @@ import { useNow } from "../hooks/useNow.js";
 import { usePausedTableIds } from "../hooks/usePausedTableIds.js";
 import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
-import { useViewport } from "../hooks/useViewport.js";
 import { useIsManager } from "../hooks/useIsManager.js";
+import { useCreateEntry } from "../hooks/useCreateEntry.js";
+import { useUnsavedChanges } from "../hooks/useUnsavedChanges.js";
+import { CreateEntryDialog } from "../components/CreateEntryDialog.js";
 import { WaitlistClosedNotice } from "../components/waitlist/WaitlistClosedNotice.js";
 import { isTonightOnlyWaitlistClosure, waitlistClosingRule } from "../utils/tonight-blocks.js";
 import { isOtherPartySizeInvalid, parseOtherPartySize } from "../utils/party-size.js";
@@ -112,12 +114,16 @@ interface WaitlistFormData {
 }
 
 function AddToWaitlistForm({
+  open,
   venueId,
   onAdded,
+  onClose,
   announce,
 }: {
+  open: boolean;
   venueId: string;
   onAdded: (entry: WaitlistEntry) => void;
+  onClose: () => void;
   /** The page's polite region: pick and Clear are spoken there, like every other outcome. */
   announce: (text: string) => void;
 }) {
@@ -143,6 +149,12 @@ function AddToWaitlistForm({
     defaultValues: { guestName: "", guestPhone: "", guestEmail: "" },
   });
   const guestName = watch("guestName");
+  const guestPhone = watch("guestPhone");
+  const guestEmail = watch("guestEmail");
+  const hasUnsavedChanges = useUnsavedChanges(
+    { guestName, guestPhone, guestEmail, partySize, otherPartySize },
+    open
+  );
 
   const handlePick = (guest: Guest) => {
     setValue("guestName", guest.name);
@@ -199,127 +211,131 @@ function AddToWaitlistForm({
   const validationMessage =
     errors.guestName?.message ?? errors.guestPhone?.message ?? errors.guestEmail?.message;
 
+  const closeAndReset = () => {
+    if (isPending) return;
+    reset();
+    setPartySize(2);
+    setOtherPartySize("");
+    setRecognised(null);
+    setSubmitFailure(null);
+    onClose();
+  };
+
   return (
-    <Card>
-      <form noValidate onSubmit={handleSubmit(onSubmit)}>
+    <CreateEntryDialog
+      open={open}
+      onClose={closeAndReset}
+      title={t("waitlist.form.heading")}
+      hasUnsavedChanges={hasUnsavedChanges}
+      pending={isPending}
+      submitLabel={t("waitlist.form.submit")}
+      cancelLabel={t("waitlist.form.cancel")}
+      submitDisabled={otherSizeInvalid}
+      loadingText={t("waitlist.form.adding")}
+      onSubmit={() => void handleSubmit(onSubmit)()}
+    >
+      <Stack gap="md">
+        {validationMessage && (
+          <Alert variant="error" title={t("alertTitle.formCheck")}>
+            {validationMessage}
+          </Alert>
+        )}
+        {submitFailure && (
+          <ErrorRetryBanner
+            title={submitFailure.title}
+            error={submitFailure.detail}
+            details={submitFailure.raw}
+          />
+        )}
+
         <Stack gap="md">
-          <Text variant="label" color="secondary">
-            {t("waitlist.form.heading")}
+          <GuestLookup
+            venueId={venueId}
+            label={t("waitlist.form.guestName")}
+            hint={t("waitlist.form.nameHint")}
+            placeholder={t("waitlist.form.namePlaceholder")}
+            query={guestName}
+            picked={recognised?.guest ?? null}
+            onPick={handlePick}
+            onClear={handleClear}
+            announce={announce}
+            disabled={isPending}
+            data-testid="waitlist-guest-name"
+            {...register("guestName", { required: t("waitlist.form.nameRequired") })}
+          />
+          <Input
+            label={t("waitlist.form.guestPhone")}
+            type="tel"
+            placeholder={t("waitlist.form.phonePlaceholder")}
+            disabled={isPending}
+            {...register("guestPhone", {
+              required: t("waitlist.form.phoneRequired"),
+              validate: (value) => isValidGuestPhone(value) || t("waitlist.form.phoneInvalid"),
+            })}
+          />
+          <Input
+            label={t("waitlist.form.guestEmail")}
+            type="email"
+            placeholder={t("waitlist.form.emailPlaceholder")}
+            hint={t("waitlist.form.emailHint")}
+            maxLength={SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH}
+            disabled={isPending}
+            {...register("guestEmail", {
+              validate: (value) => {
+                const trimmed = value.trim();
+                return !trimmed || isValidGuestEmail(trimmed) || t("waitlist.form.emailInvalid");
+              },
+            })}
+          />
+        </Stack>
+        {recognised && (
+          <GuestHistoryStrip guest={recognised.guest} mode="recognised" onClear={handleClear} />
+        )}
+
+        <div>
+          <Text variant="label" color="secondary" className={styles.fieldLabel}>
+            {t("waitlist.form.partySize")}
           </Text>
-
-          {validationMessage && (
-            <Alert variant="error" title={t("alertTitle.formCheck")}>
-              {validationMessage}
-            </Alert>
-          )}
-          {submitFailure && (
-            <ErrorRetryBanner
-              title={submitFailure.title}
-              error={submitFailure.detail}
-              details={submitFailure.raw}
-            />
-          )}
-
-          <div className={styles.fieldRow}>
-            <GuestLookup
-              venueId={venueId}
-              label={t("waitlist.form.guestName")}
-              hint={t("waitlist.form.nameHint")}
-              placeholder={t("waitlist.form.namePlaceholder")}
-              query={guestName}
-              picked={recognised?.guest ?? null}
-              onPick={handlePick}
-              onClear={handleClear}
-              announce={announce}
-              disabled={isPending}
-              data-testid="waitlist-guest-name"
-              {...register("guestName", { required: t("waitlist.form.nameRequired") })}
-            />
-            <Input
-              label={t("waitlist.form.guestPhone")}
-              type="tel"
-              placeholder={t("waitlist.form.phonePlaceholder")}
-              disabled={isPending}
-              {...register("guestPhone", {
-                required: t("waitlist.form.phoneRequired"),
-                validate: (value) => isValidGuestPhone(value) || t("waitlist.form.phoneInvalid"),
-              })}
-            />
-            <Input
-              label={t("waitlist.form.guestEmail")}
-              type="email"
-              placeholder={t("waitlist.form.emailPlaceholder")}
-              hint={t("waitlist.form.emailHint")}
-              maxLength={SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH}
-              disabled={isPending}
-              {...register("guestEmail", {
-                validate: (value) => {
-                  const trimmed = value.trim();
-                  return !trimmed || isValidGuestEmail(trimmed) || t("waitlist.form.emailInvalid");
-                },
-              })}
-            />
-          </div>
-          {recognised && (
-            <GuestHistoryStrip guest={recognised.guest} mode="recognised" onClear={handleClear} />
-          )}
-
-          <div>
-            <Text variant="label" color="secondary" className={styles.fieldLabel}>
-              {t("waitlist.form.partySize")}
-            </Text>
-            <div className={styles.partySizeRow}>
-              {PARTY_SIZE_OPTIONS.map((size) => (
-                <Button
-                  key={size}
-                  variant={partySize === size ? "primary" : "secondary"}
-                  size="sm"
-                  type="button"
-                  onClick={() => {
-                    setOtherPartySize("");
-                    setPartySize(size);
-                  }}
-                  disabled={isPending}
-                  aria-pressed={partySize === size && otherPartySize === ""}
-                >
-                  {size}
-                </Button>
-              ))}
-              <Input
-                type="number"
-                min={1}
-                inputMode="numeric"
-                aria-label={t("waitlist.form.partySizeOther")}
-                placeholder={t("waitlist.form.partySizeOther")}
-                value={otherPartySize}
-                onChange={(e) => {
-                  const raw = e.target.value;
-                  setOtherPartySize(raw);
-                  if (raw === "") setPartySize(2);
-                  else {
-                    const parsed = parseOtherPartySize(raw);
-                    if (parsed !== null) setPartySize(parsed);
-                  }
+          <div className={styles.partySizeRow}>
+            {PARTY_SIZE_OPTIONS.map((size) => (
+              <Button
+                key={size}
+                variant={partySize === size ? "primary" : "secondary"}
+                size="sm"
+                type="button"
+                onClick={() => {
+                  setOtherPartySize("");
+                  setPartySize(size);
                 }}
                 disabled={isPending}
-                className={styles.partySizeOther}
-              />
-            </div>
+                aria-pressed={partySize === size && otherPartySize === ""}
+              >
+                {size}
+              </Button>
+            ))}
+            <Input
+              type="number"
+              min={1}
+              inputMode="numeric"
+              aria-label={t("waitlist.form.partySizeOther")}
+              placeholder={t("waitlist.form.partySizeOther")}
+              value={otherPartySize}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setOtherPartySize(raw);
+                if (raw === "") setPartySize(2);
+                else {
+                  const parsed = parseOtherPartySize(raw);
+                  if (parsed !== null) setPartySize(parsed);
+                }
+              }}
+              disabled={isPending}
+              className={styles.partySizeOther}
+            />
           </div>
-
-          <Button
-            variant="primary"
-            type="submit"
-            isLoading={isPending}
-            disabled={otherSizeInvalid}
-            loadingText={t("waitlist.form.adding")}
-            className={styles.submit}
-          >
-            {t("waitlist.form.submit")}
-          </Button>
-        </Stack>
-      </form>
-    </Card>
+        </div>
+      </Stack>
+    </CreateEntryDialog>
   );
 }
 
@@ -577,14 +593,7 @@ export function WaitlistPage() {
   const { toast } = useToast();
   const { status, announce } = useStatusMessage();
   const { focusAfter } = useFocusAfter();
-  /** A phone keeps the add form closed until asked, so the queue is what a host sees first. */
-  const onPhone = useViewport() === "phone";
-  const [addOpen, setAddOpen] = useState(false);
-  const addFormId = useId();
-  const toggleAddForm = () => {
-    setAddOpen(!addOpen);
-    if (!addOpen) focusAfter({ kind: "testId", testId: "waitlist-guest-name" });
-  };
+  const { open: addOpen, openCreate, closeCreate, triggerRef } = useCreateEntry();
   const {
     data: entries,
     isLoading,
@@ -697,16 +706,10 @@ export function WaitlistPage() {
       <PageHeader
         title={t("waitlist.title")}
         description={t("waitlist.description")}
-        asideBesideTitle
         aside={
-          onPhone && selectedVenueId && !tonight.waitlistClosed ? (
-            <Button
-              variant="secondary"
-              aria-expanded={addOpen}
-              aria-controls={addFormId}
-              onClick={toggleAddForm}
-            >
-              {t("waitlist.empty.add")}
+          selectedVenueId && !tonight.waitlistClosed ? (
+            <Button ref={triggerRef} variant="primary" onClick={openCreate}>
+              {t("waitlist.form.heading")}
             </Button>
           ) : undefined
         }
@@ -732,35 +735,28 @@ export function WaitlistPage() {
           />
         )}
 
-        {selectedVenueId && (
-          <div
-            id={addFormId}
-            hidden={onPhone && !addOpen && !tonight.waitlistClosed}
-            // Turning a phone upright keeps a form that is in use.
-            onFocus={() => setAddOpen(true)}
-          >
-            {tonight.waitlistClosed ? (
-              <WaitlistClosedNotice
-                venueId={selectedVenueId}
-                note={closingBlock?.staffNote?.trim() || null}
-                block={closingBlock}
-                canReopen={
-                  isManager && !!closingBlock && isTonightOnlyWaitlistClosure(closingBlock)
-                }
-                manageInAvailability={
-                  isManager && !!closingBlock && !isTonightOnlyWaitlistClosure(closingBlock)
-                }
-              />
-            ) : (
-              <AddToWaitlistForm
-                // A draft never crosses venues.
-                key={selectedVenueId}
-                venueId={selectedVenueId}
-                onAdded={handleAdded}
-                announce={announce}
-              />
-            )}
-          </div>
+        {selectedVenueId && tonight.waitlistClosed && (
+          <WaitlistClosedNotice
+            venueId={selectedVenueId}
+            note={closingBlock?.staffNote?.trim() || null}
+            block={closingBlock}
+            canReopen={isManager && !!closingBlock && isTonightOnlyWaitlistClosure(closingBlock)}
+            manageInAvailability={
+              isManager && !!closingBlock && !isTonightOnlyWaitlistClosure(closingBlock)
+            }
+          />
+        )}
+
+        {selectedVenueId && !tonight.waitlistClosed && (
+          <AddToWaitlistForm
+            // A draft never crosses venues.
+            key={selectedVenueId}
+            open={addOpen}
+            venueId={selectedVenueId}
+            onAdded={handleAdded}
+            onClose={closeCreate}
+            announce={announce}
+          />
         )}
 
         {!isLoading && !loadFailure && displayEntries.length === 0 && (
@@ -769,6 +765,13 @@ export function WaitlistPage() {
             <EmptyState
               heading={t("waitlist.empty.heading")}
               description={t("waitlist.empty.description")}
+              action={
+                selectedVenueId && !tonight.waitlistClosed ? (
+                  <Button variant="secondary" onClick={openCreate}>
+                    {t("waitlist.form.heading")}
+                  </Button>
+                ) : undefined
+              }
             />
           </div>
         )}

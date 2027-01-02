@@ -242,7 +242,10 @@ describe("MenusPage", () => {
     await user.type(screen.getByLabelText("Name"), "Brunch");
     await user.click(screen.getByRole("button", { name: "Create menu" }));
 
-    expect(screen.getByRole("button", { name: "Create menu" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Create menu" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
 
     mockedUseVenue.mockReturnValue({
@@ -262,7 +265,7 @@ describe("MenusPage", () => {
     );
 
     await waitFor(() =>
-      expect(screen.queryByRole("form", { name: "New menu" })).not.toBeInTheDocument()
+      expect(screen.queryByRole("dialog", { name: "New menu" })).not.toBeInTheDocument()
     );
     resolveCreate(menu("m9", "Brunch", "brunch", "DRAFT"));
   });
@@ -332,5 +335,16 @@ describe("MenusPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete Dinner" }));
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
     await waitFor(() => expect(api.delete).toHaveBeenCalledTimes(2));
+  });
+
+  it("opens New menu in a dialog, not an inline panel (ADR-107)", async () => {
+    const user = userEvent.setup();
+    renderAt("/menus");
+    await screen.findByText("Dinner");
+
+    expect(screen.queryByRole("dialog", { name: "New menu" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "New menu" }));
+    expect(screen.getByRole("dialog", { name: "New menu" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Name")).toBeVisible();
   });
 });

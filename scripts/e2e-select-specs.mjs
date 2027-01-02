@@ -126,6 +126,7 @@ export const HOSPITALITY_SPEC_REGISTRY = Object.freeze({
   "chat-scripted-stream.spec.ts": { domains: ["chat"], tests: 7 },
   "chat-theme-a11y.spec.ts": { domains: ["chat"], tests: 4 },
   "chat-viewport-fit.spec.ts": { domains: ["chat"], tests: 7 },
+  "create-entry.spec.ts": { domains: ["waitlist", "reservations", "menus"], tests: 6 },
   "create-reservation.spec.ts": { domains: ["timeline", "reservations"], tests: 4 },
   "dashboard.spec.ts": { domains: ["briefing-dashboard"], tests: 6 },
   "deposit-enabled-config.spec.ts": { domains: ["booking-widget", "timeline"], tests: 2 },
@@ -363,6 +364,13 @@ const HOSPITALITY_NARROW_RULES = [
     pattern:
       /^apps\/hospitality\/src\/(components\/waitlist\/|pages\/WaitlistPage[^/]*$|hooks\/useWaitlist[^/]*$)/,
     domains: ["waitlist"],
+  },
+
+  // Shared create-entry overlay (ADR-107)
+  {
+    pattern:
+      /^apps\/hospitality\/src\/(components\/CreateEntryDialog[^/]*$|hooks\/useCreateEntry[^/]*$|create-entry-pattern\.test\.ts$)/,
+    domains: ["waitlist", "reservations", "menus"],
   },
 
   // Onboarding
