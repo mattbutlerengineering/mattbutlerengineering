@@ -236,7 +236,7 @@ test("chat page welcome and streaming turn in dark mode", async ({
   await expect(page.getByText("How can I help tonight?")).toBeVisible();
   await expect(
     page.getByRole("main").getByTestId("resource-sticker-chat").filter({ visible: true })
-  ).toHaveCount(2);
+  ).toHaveCount(1);
   await page.evaluate(() => document.fonts.ready);
   await prepareVisualCapture(page, { route: "chat", viewport: { width: 1280, height: 720 } });
   expect(unmockedApi, "dark chat welcome reached API requests no mock answered").toEqual([]);

@@ -27,7 +27,6 @@ import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { useChatFeedback } from "../hooks/useChatFeedback.js";
 import { useChatUndo } from "../hooks/useChatUndo.js";
 import { chatResourceIcon } from "../resource-identity/chat-resource-icon.js";
-import { ResourceChip } from "../resource-identity/ResourceChip.js";
 import { LoadingPage } from "./LoadingPage.js";
 import styles from "./ChatPage.module.css";
 
@@ -98,8 +97,8 @@ export function ChatPage() {
             describeAction={describeAction}
             describeDenial={describeDenial}
             resourceIcon={chatResourceIcon}
-            headerIcon={<ResourceChip resource="chat" size={24} />}
-            headerTitle={t("chat.title")}
+            // The page's own header names it.
+            showHeader={false}
             welcome={welcome}
             describeTool={describeTool}
             toolSkeleton={hospitalityToolSkeleton}

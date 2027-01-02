@@ -13,6 +13,7 @@ import { FormChatPanel } from "../form-chat/FormChatPanel.js";
 import { FormChatToggle } from "../form-chat/FormChatToggle.js";
 import { useFormChat } from "../form-chat/useFormChat.js";
 import layoutStyles from "../form-chat/FormChatPageLayout.module.css";
+import chatStyles from "../form-chat/FormChatPanel.module.css";
 import { createBookingRulesChatAdapter } from "./booking-rules-chat-adapter.js";
 import {
   invalidBookingRules,
@@ -150,12 +151,14 @@ export function BookingRulesPage({ onClose }: BookingRulesPageProps) {
       <PageBody width={width} data-testid="booking-rules-page">
         <div className={showChat ? layoutStyles.twoColumn : undefined}>
           {selectedVenueId !== null && (
-            <FormChatPanel
-              chat={chat}
-              adapter={chatAdapter}
-              venueId={selectedVenueId}
-              tables={[]}
-            />
+            <div className={showChat ? chatStyles.column : undefined}>
+              <FormChatPanel
+                chat={chat}
+                adapter={chatAdapter}
+                venueId={selectedVenueId}
+                tables={[]}
+              />
+            </div>
           )}
           <Stack gap="md">
             {failure && (

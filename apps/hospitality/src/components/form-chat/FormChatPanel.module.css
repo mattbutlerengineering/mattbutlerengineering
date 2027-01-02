@@ -20,16 +20,53 @@
   gap: var(--rialto-space-sm);
 }
 
-/* A bounded box so the log scrolls inside it: on a phone the form stays directly below. */
+/* Above the form: grows with its content up to a share of the viewport, then the log scrolls inside
+   it, so the form stays close below (#15810). */
 .panel {
   display: flex;
   flex-direction: column;
-  height: 22rem;
-  max-height: 60dvh;
-  min-height: 0;
+  min-height: min(22rem, 75dvh);
+  max-height: 75dvh;
   overflow: hidden;
   background: var(--rialto-surface-elevated);
   border-radius: var(--rialto-radius-soft);
   border: 1px solid var(--rialto-border-subtle);
   box-shadow: var(--rialto-shadow-md);
+}
+
+.panel > * {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/*
+ * The column a layout gives the chat beside its form (#15810). The chat is as tall as the form, or
+ * as the room on screen when the form is longer, and stays in view while the form scrolls. Size
+ * containment keeps a long conversation from stretching the form's row: the log scrolls instead.
+ * 16rem is the room a dialog or drawer keeps for its title, its buttons and its margins.
+ */
+@media (min-width: 768px) {
+  .column {
+    --form-chat-room: calc(100dvh - 16rem);
+
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    contain: size;
+    min-block-size: min(30rem, var(--form-chat-room));
+  }
+
+  .column > .chat {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    max-block-size: var(--form-chat-room);
+    position: sticky;
+    inset-block-start: var(--rialto-space-xs);
+  }
+
+  .column .panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+  }
 }

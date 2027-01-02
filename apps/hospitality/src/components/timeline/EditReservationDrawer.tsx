@@ -31,6 +31,7 @@ import { serviceDayCalendarDate } from "../../utils/service-day-start.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
 import { FilledField } from "../form-chat/FilledField.js";
 import drawerLayout from "../form-chat/FormChatDrawerLayout.module.css";
+import chatStyles from "../form-chat/FormChatPanel.module.css";
 import { FormChatPanel } from "../form-chat/FormChatPanel.js";
 import { FormChatToggle } from "../form-chat/FormChatToggle.js";
 import { useFormChat } from "../form-chat/useFormChat.js";
@@ -350,7 +351,9 @@ export function EditReservationDrawer({
       >
         {/* The chat sits outside the <form>: its Send button must not submit (save) the edit. */}
         {chat.available && (
-          <div className={styles.chatBlock}>
+          <div
+            className={chat.open ? `${styles.chatBlock} ${chatStyles.column}` : styles.chatBlock}
+          >
             <div className={styles.chatToggleRow}>
               <FormChatToggle chat={chat} />
             </div>

@@ -34,6 +34,7 @@ import { useApiClient } from "../../hooks/useApiClient.js";
 import { FilledField } from "../form-chat/FilledField.js";
 import { FormChatPanel } from "../form-chat/FormChatPanel.js";
 import { FormChatToggle } from "../form-chat/FormChatToggle.js";
+import chatStyles from "../form-chat/FormChatPanel.module.css";
 import { useFormChat } from "../form-chat/useFormChat.js";
 import { useFormOffer } from "../form-chat/useFormOffer.js";
 import { createNewReservationChatAdapter } from "./new-reservation-chat-adapter.js";
@@ -454,7 +455,7 @@ export function NewReservationDialog({
     >
       <div className={chat.open ? `${styles.body} ${styles.withChat}` : styles.body}>
         {showChat && (
-          <div className={styles.chatColumn}>
+          <div className={chat.open ? chatStyles.column : undefined}>
             <FormChatPanel
               chat={chat}
               adapter={chatAdapter}

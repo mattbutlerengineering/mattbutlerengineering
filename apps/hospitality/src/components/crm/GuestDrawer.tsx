@@ -26,6 +26,7 @@ import { useFormState } from "../../hooks/use-form-state.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { FilledField } from "../form-chat/FilledField.js";
 import drawerLayout from "../form-chat/FormChatDrawerLayout.module.css";
+import chatStyles from "../form-chat/FormChatPanel.module.css";
 import { FormChatPanel } from "../form-chat/FormChatPanel.js";
 import { FormChatToggle } from "../form-chat/FormChatToggle.js";
 import { RESERVATION_STATUS_KEYS } from "../timeline/status-keys.js";
@@ -370,7 +371,7 @@ export function GuestDrawer({
     >
       <div className={chatOpen ? drawerLayout.twoColumn : undefined}>
         {chat.available && (
-          <Stack gap="sm">
+          <Stack gap="sm" className={chatOpen ? chatStyles.column : undefined}>
             <Stack direction="row" justify="end">
               <FormChatToggle chat={chatToggle} />
             </Stack>

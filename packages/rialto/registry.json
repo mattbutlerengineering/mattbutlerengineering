@@ -1865,6 +1865,13 @@
           "description": "Called when staff click Manage on a \"Memory updated\" pill (#12055)."
         },
         {
+          "name": "showHeader",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Whether a `standalone` panel shows its own header. Turn off on a page that already titles the\nchat: the status moves to the start of the toolbar. Ignored by the drawer. Default true.",
+          "default": "true"
+        },
+        {
           "name": "headerIcon",
           "type": "ReactNode",
           "required": false,
