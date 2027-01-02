@@ -112,6 +112,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-104](ADR-104-links-in-running-text-are-underlined.md)                               | Links in Running Text Are Underlined                                                             | active                                          | 2027-01-01 |
 | [ADR-105](ADR-105-on-public-sites-the-page-title-is-the-largest-heading.md)              | On Public Sites the Page Title Is the Largest Heading                                            | active                                          | 2027-01-01 |
 | [ADR-106](ADR-106-reading-text-is-at-least-16px-and-about-65-characters-wide.md)         | Reading Text Is at Least 16px and About 65 Characters Wide                                       | active                                          | 2027-01-01 |
+| [ADR-107](ADR-107-list-pages-create-entries-in-a-header-triggered-dialog.md)             | List Pages Create Entries in a Header-Triggered Dialog                                           | active                                          | 2027-01-02 |
 
 ## Format
 

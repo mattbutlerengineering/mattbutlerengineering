@@ -12,6 +12,7 @@ import {
   Select,
   Skeleton,
   SkeletonGroup,
+  Stack,
   Text,
 } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../contexts/VenueContext.js";
@@ -24,6 +25,8 @@ import { describeApiError } from "../lib/describe-api-error.js";
 import { blocksPage } from "../lib/blocks-page.js";
 import { appUrl } from "../lib/host-brand.js";
 import { useCreateMenu, useDeleteMenu, useMenu, useMenus } from "../hooks/useMenus.js";
+import { useUnsavedChanges } from "../hooks/useUnsavedChanges.js";
+import { CreateEntryDialog } from "../components/CreateEntryDialog.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import styles from "./MenusPage.module.css";
 
@@ -136,8 +139,10 @@ export function MenusPage() {
 
         {!menuId && (
           <>
-            {creating && selectedVenueId && (
+            {selectedVenueId && (
               <NewMenuForm
+                key={selectedVenueId}
+                open={creating}
                 isSubmitting={createMenu.isPending}
                 onCancel={() => setCreating(false)}
                 onCreate={async (data) => {
@@ -250,6 +255,7 @@ export function MenusPage() {
 /* ── Create form ─────────────────────────────── */
 
 function NewMenuForm(props: {
+  open: boolean;
   isSubmitting: boolean;
   onCancel: () => void;
   onCreate: (data: { name: string; slug: string; status: MenuStatus }) => Promise<void>;
@@ -262,57 +268,73 @@ function NewMenuForm(props: {
   const effectiveSlug = slugEdited ? slug : slugify(name);
   const slugValid = SLUG_PATTERN.test(effectiveSlug);
   const canCreate = name.trim().length > 0 && slugValid;
+  const hasUnsavedChanges = useUnsavedChanges({ name, slug, slugEdited, status }, props.open);
+  const [wasOpen, setWasOpen] = useState(props.open);
+  if (wasOpen !== props.open) {
+    setWasOpen(props.open);
+    if (!props.open) {
+      setName("");
+      setSlug("");
+      setSlugEdited(false);
+      setStatus("DRAFT");
+    }
+  }
+
+  const closeAndReset = () => {
+    if (props.isSubmitting) return;
+    setName("");
+    setSlug("");
+    setSlugEdited(false);
+    setStatus("DRAFT");
+    props.onCancel();
+  };
 
   return (
-    <form
-      className={styles.panel}
-      aria-label={t("menus.newButton")}
-      onSubmit={(event) => {
-        event.preventDefault();
+    <CreateEntryDialog
+      open={props.open}
+      onClose={closeAndReset}
+      title={t("menus.newButton")}
+      hasUnsavedChanges={hasUnsavedChanges}
+      pending={props.isSubmitting}
+      submitLabel={t("menus.form.create")}
+      cancelLabel={t("menus.form.cancel")}
+      submitDisabled={!canCreate}
+      onSubmit={() => {
         if (canCreate && !props.isSubmitting) {
           void props.onCreate({ name: name.trim(), slug: effectiveSlug, status });
         }
       }}
     >
-      <Input
-        label={t("menus.form.name")}
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-      />
-      <Input
-        label={t("menus.form.slug")}
-        value={effectiveSlug}
-        error={effectiveSlug !== "" && !slugValid}
-        hint={
-          effectiveSlug === "" || slugValid ? t("menus.form.slugHint") : t("menus.form.slugInvalid")
-        }
-        onChange={(event) => {
-          setSlug(event.target.value);
-          setSlugEdited(true);
-        }}
-      />
-      <Select
-        label={t("menus.status.label")}
-        value={status}
-        options={(["DRAFT", "ACTIVE", "INACTIVE"] as const).map((value) => ({
-          value,
-          label: t(`menus.status.${value}`),
-        }))}
-        onChange={(value) => setStatus(value as MenuStatus)}
-      />
-      <div className={styles.actions}>
-        <Button type="submit" variant="primary" disabled={!canCreate || props.isSubmitting}>
-          {t("menus.form.create")}
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={props.onCancel}
-          disabled={props.isSubmitting}
-        >
-          {t("menus.form.cancel")}
-        </Button>
-      </div>
-    </form>
+      <Stack gap="md">
+        <Input
+          label={t("menus.form.name")}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <Input
+          label={t("menus.form.slug")}
+          value={effectiveSlug}
+          error={effectiveSlug !== "" && !slugValid}
+          hint={
+            effectiveSlug === "" || slugValid
+              ? t("menus.form.slugHint")
+              : t("menus.form.slugInvalid")
+          }
+          onChange={(event) => {
+            setSlug(event.target.value);
+            setSlugEdited(true);
+          }}
+        />
+        <Select
+          label={t("menus.status.label")}
+          value={status}
+          options={(["DRAFT", "ACTIVE", "INACTIVE"] as const).map((value) => ({
+            value,
+            label: t(`menus.status.${value}`),
+          }))}
+          onChange={(value) => setStatus(value as MenuStatus)}
+        />
+      </Stack>
+    </CreateEntryDialog>
   );
 }

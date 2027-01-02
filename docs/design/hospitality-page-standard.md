@@ -18,6 +18,7 @@ How a dashboard page is built. The decisions are [ADR-046](../adr/ADR-046-every-
 ```
 
 - `aside`: at most one primary button, no "Back to" link. The breadcrumb is the way back.
+- A list page creates a record from that header button into a dialog ([ADR-107](../adr/ADR-107-list-pages-create-entries-in-a-header-triggered-dialog.md)).
 - `PageBody`: owns the gap between sections. The page root adds no padding, width or margin.
 
 ## Spacing
@@ -72,6 +73,7 @@ Page `PageHeader`, section `level={2} size={5}`, subsection `level={3} size={6}`
 
 - [ ] No existing page does this job ([ADR-089](../adr/ADR-089-each-figure-and-action-has-one-home.md)).
 - [ ] `PageHeader` and `PageBody`, with a width from the table.
+- [ ] A create action opens `CreateEntryDialog` (or a Drawer for long availability config), not an inline form (ADR-107).
 - [ ] One name, listed in `src/pages/page-names.test.ts`, in all four catalogs.
 - [ ] Added to the table above.
 - [ ] `pnpm --dir apps/hospitality responsive:check` adds no finding.
