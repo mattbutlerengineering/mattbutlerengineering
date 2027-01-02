@@ -1,17 +1,15 @@
 ---
-id: ADR-108
+id: ADR-109
 title: Public Hospitality Demo Is a Per-Session Sandbox
 status: active
 date: 2027-01-02
 ---
 
-# ADR-108: Public Hospitality Demo Is a Per-Session Sandbox
+# ADR-109: Public Hospitality Demo Is a Per-Session Sandbox
 
 ## Context
 
 Every staff Hospitality route sits behind Auth0, so a visitor cannot try the product. A shared demo venue would let one visitor deface it for everyone, and a demo login that reused staff JWTs could reach real venues. Demo traffic must also never send email, SMS, payments, or webhooks, and must not spend the live chat budget.
-
-`main` already has ADR-107 (header-triggered create dialogs, #15740). Open PR #15746 claims ADR-108. Issue #15753 has no open PR yet and may claim the next free id. This file uses ADR-108 because that is the next free number on `main`, and `check-adr` requires a gap-free sequence. If #15746 merges first, renumber this ADR to the next free id.
 
 ## Decision
 
@@ -26,7 +24,6 @@ Every staff Hospitality route sits behind Auth0, so a visitor cannot try the pro
 
 - One visitor cannot change another visitor's demo, and a demo token cannot read or write a real venue.
 - Clone-on-start costs a bounded set of rows per session; the sweeper keeps the table from growing without bound.
-- Merge order: if ADR-108 is taken on `main` before this lands, renumber to the next free id and keep the sequence gap-free.
 
 ## Alternatives
 

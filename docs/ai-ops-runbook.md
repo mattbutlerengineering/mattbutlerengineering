@@ -68,12 +68,12 @@ The system favors human override at every layer:
 
 ## Trace observability
 
-| Signal             | Where                                   | Notes                                                                  |
-| ------------------ | --------------------------------------- | ---------------------------------------------------------------------- |
-| LLM session traces | Langfuse Cloud                          | `LANGFUSE_PUBLIC_KEY`-gated; one trace per `runSession()` call         |
-| ACMM trend         | `.claude/acmm/state.json` history array | Each run appended; `node plugins/acmm/scripts/audit.js --trend` prints |
-| Agent metrics      | `metrics/*.jsonl`                       | Per-PR success rate, cost, turn count                                  |
-| ACMM PR metrics    | `metrics/pr-acceptance.json`            | Backfilled from PR history                                             |
+| Signal             | Where                                              | Notes                                                                  |
+| ------------------ | -------------------------------------------------- | ---------------------------------------------------------------------- |
+| LLM session traces | Langfuse Cloud                                     | `LANGFUSE_PUBLIC_KEY`-gated; one trace per `runSession()` call         |
+| ACMM trend         | `acmm/state.json` on `metrics-data`, history array | Each run appended; `node plugins/acmm/scripts/audit.js --trend` prints |
+| Agent metrics      | `metrics/*.jsonl`                                  | Per-PR success rate, cost, turn count                                  |
+| ACMM PR metrics    | `metrics/pr-acceptance.json`                       | Backfilled from PR history                                             |
 
 ## Incident severity classification
 

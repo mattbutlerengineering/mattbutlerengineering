@@ -141,6 +141,15 @@ describe("parseVenueProfileForm", () => {
     expect(result).toEqual({ ok: false, errors: { description: "tooLong" } });
   });
 
+  it.each([
+    ["one cuisine over the per-entry cap", "x".repeat(51)],
+    ["more cuisines than the list cap", Array.from({ length: 21 }, (_, i) => `c${i}`).join(",")],
+  ])("marks the cuisines field for %s", (_name, cuisines) => {
+    const result = parseVenueProfileForm(form({ cuisines }));
+
+    expect(result).toEqual({ ok: false, errors: { cuisines: "tooLong" } });
+  });
+
   it("rejects a country code that is not two letters", () => {
     const result = parseVenueProfileForm(
       form({

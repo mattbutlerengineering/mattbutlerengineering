@@ -1,8 +1,12 @@
--- Public Hospitality demo sandboxes (ADR-107). Additive.
+-- Public Hospitality demo sandboxes (ADR-109). Additive.
+-- Fail fast instead of queueing behind long transactions and stalling the table.
+SET lock_timeout = '5s';
 
 ALTER TABLE "venues" ADD COLUMN "is_demo" BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE "venues" ADD COLUMN "demo_template" BOOLEAN NOT NULL DEFAULT false;
+-- UNSAFE-OK: Prisma runs migrations in a transaction, which rules out CONCURRENTLY. The ALTERs above already hold the table's lock, so reads and writes wait while the index builds; lock_timeout bounds only the wait for that lock. venues holds one row per venue, so the build is short (production row count not verified).
 CREATE INDEX "venues_is_demo_idx" ON "venues"("is_demo");
+RESET lock_timeout;
 
 CREATE TABLE "demo_sessions" (
     "id" TEXT NOT NULL,

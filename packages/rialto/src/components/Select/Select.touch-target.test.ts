@@ -24,14 +24,14 @@ describe("Select coarse-pointer touch target", () => {
     ).not.toBeNull();
 
     const blockBody = coarsePointerBlock?.[1] ?? "";
-    expect(blockBody).toMatch(/\.trigger\s*\{[^}]*min-block-size:\s*44px[^}]*\}/);
+    expect(blockBody).toMatch(/\.trigger[\s\S]*min-block-size:\s*44px/);
   });
 
-  it("does not change the base .trigger rule outside the coarse-pointer query", () => {
+  it("sizes the base .trigger from the shared md token outside the coarse-pointer query", () => {
     const css = readFileSync(CSS_PATH, "utf-8");
     const withoutMediaQueries = css.replace(/@media[^{]*\{[\s\S]*?\n\}/g, "");
 
     const triggerRule = withoutMediaQueries.match(/^\.trigger\s*\{([^}]*)\}/m);
-    expect(triggerRule?.[1] ?? "").not.toMatch(/min-block-size/);
+    expect(triggerRule?.[1] ?? "").toMatch(/--rialto-control-md-height/);
   });
 });

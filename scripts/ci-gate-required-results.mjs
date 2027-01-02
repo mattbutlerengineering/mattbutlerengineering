@@ -50,7 +50,7 @@ export const PASSING_RESULTS = new Set(["success", "skipped"]);
 const ROOT_JOB = "prepare";
 
 /** ci.yml jobs gated only on `needs.prepare.outputs.has_code == 'true'`. */
-export const BUILD_CHAIN_JOBS = ["static-checks", "build", "test"];
+export const BUILD_CHAIN_JOBS = ["static-checks", "build", "test", "csp-sweep"];
 
 function isPlainObject(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);

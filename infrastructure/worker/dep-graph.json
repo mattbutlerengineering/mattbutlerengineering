@@ -172,6 +172,11 @@
       "path": "scripts"
     },
     {
+      "name": "@mbe/csp-sweep",
+      "type": "package",
+      "path": "tests/csp-sweep"
+    },
+    {
       "name": "@mbe/smoke",
       "type": "package",
       "path": "tests/smoke"
@@ -737,6 +742,16 @@
       "from": "@mbe/scripts",
       "to": "@mbe/gh-client",
       "type": "dependency"
+    },
+    {
+      "from": "@mbe/csp-sweep",
+      "to": "@mbe/config",
+      "type": "devDependency"
+    },
+    {
+      "from": "@mbe/csp-sweep",
+      "to": "@mbe/edge-worker",
+      "type": "devDependency"
     },
     {
       "from": "@mbe/smoke",

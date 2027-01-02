@@ -19,11 +19,14 @@
 
 .slot {
   position: relative;
-  display: inline-block;
+  display: inline-grid;
   overflow: clip;
   vertical-align: baseline;
 }
 
 .glyph {
   display: inline-block;
+  /* The old and new digit share one cell while they cross-fade. popLayout would
+     do this with an injected <style>, which the CSP blocks (#15758). */
+  grid-area: 1 / 1;
 }

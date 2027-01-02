@@ -163,7 +163,7 @@ the charter, and stop.
   `.metrics-data/pr-acceptance.json`,
   `.metrics-data/queue-telemetry.jsonl`,
   `.metrics-data/audit-coverage.jsonl` (per-surface sweep status; zones with no row are
-  "never recorded" — `.audit-state/` is gitignored and invisible to you), `.claude/acmm/state.json`,
+  "never recorded" — `.audit-state/` is gitignored and invisible to you), `.metrics-data/acmm/state.json`,
   `docs/incidents/` (if present).
 - `metrics/ui-quality-findings.json` (if consulted): only records with
   `state: "open"` are signals — a `closed` seed (`closed_at`, `state_reason`)

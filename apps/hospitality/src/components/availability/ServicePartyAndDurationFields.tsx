@@ -203,6 +203,7 @@ export function ServicePartyAndDurationFields({
             {durationRules.map((rule, index) => (
               <div key={`${idScope}-rule-${index}`} className={styles.ruleRow}>
                 <Input
+                  size="sm"
                   id={`${idScope}-dur-${index}-min`}
                   label={t("availabilityV2.serviceRules.durationMinParty")}
                   inputMode="numeric"
@@ -211,6 +212,7 @@ export function ServicePartyAndDurationFields({
                   onChange={(e) => updateRule(index, { minPartySize: digitsOnly(e.target.value) })}
                 />
                 <Input
+                  size="sm"
                   id={`${idScope}-dur-${index}-max`}
                   label={t("availabilityV2.serviceRules.durationMaxParty")}
                   inputMode="numeric"
@@ -219,6 +221,7 @@ export function ServicePartyAndDurationFields({
                   onChange={(e) => updateRule(index, { maxPartySize: digitsOnly(e.target.value) })}
                 />
                 <Input
+                  size="sm"
                   id={`${idScope}-dur-${index}-minutes`}
                   label={t("availabilityV2.serviceRules.durationMinutes")}
                   inputMode="numeric"

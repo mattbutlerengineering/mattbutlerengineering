@@ -61,7 +61,9 @@ class MockHTMLRewriter {
         }
         const decoder = new TextDecoder();
         const text = chunks.map((c) => decoder.decode(c, { stream: true })).join("");
-        const rewritten = text.replace(/<script/g, `<script nonce="${nonce}"`);
+        const rewritten = text
+          .replace(/<script/g, `<script nonce="${nonce}"`)
+          .replace(/<style/g, `<style nonce="${nonce}"`);
         controller.enqueue(new TextEncoder().encode(rewritten));
         controller.close();
       },
@@ -641,8 +643,9 @@ describe("Edge Router", () => {
       // Nonce-based CSP for scripts — no unsafe-inline
       expect(csp).not.toContain("script-src 'self' 'unsafe-inline'");
       expect(csp).toMatch(/script-src 'nonce-[a-f0-9]{32}' 'self'/);
-      // Style-src still allows unsafe-inline (CSS nonces are less critical)
-      expect(csp).toContain("style-src 'self' 'unsafe-inline'");
+      // Style-src is nonce-based too — no unsafe-inline (#15758)
+      expect(csp).not.toMatch(/style-src[^;]*'unsafe-inline'/);
+      expect(csp).toMatch(/style-src 'nonce-[a-f0-9]{32}' 'self'/);
     });
 
     it("adds X-XSS-Protection: 0 (disable legacy XSS auditor)", async () => {

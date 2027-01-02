@@ -2,6 +2,7 @@
 id: ADR-054
 title: Controls in a Row Use One Size Token and Meet a Touch Floor
 status: active
+amended_by: ADR-108
 date: 2026-12-12
 ---
 
@@ -21,18 +22,18 @@ The Owner reported uneven element sizes in rows and weak responsive behavior. A 
 
 ## Decision
 
-1. **Mouse density is unchanged.** Rialto `Button` and `Input` set no desktop `min-block-size`. A first attempt read the 40px size tokens as a desktop floor; it grew every default Button from 34px and every Input from 39px, which pushed the availability pages past their height budgets (Hospitality E2E, #11937). The size tokens stay the target for new controls that sit in a row with them, but a literal control height in app CSS is a review finding.
-2. **Touch floor.** Under `@media (pointer: coarse)`, `Button` and `Input` of every size are at least 44px tall (WCAG 2.5.8). Mouse density is unchanged.
+1. **Mouse density was unchanged (superseded).** This ADR first left Rialto `Button` and `Input` with no desktop `min-block-size`. A first attempt read the 40px size tokens as a desktop floor; it grew every default Button from 34px and every Input from 39px, which pushed the availability pages past their height budgets (Hospitality E2E, #11937). The size tokens stay the target for new controls that sit in a row with them, but a literal control height in app CSS is a review finding. **Amended by [ADR-108](ADR-108-form-controls-and-buttons-share-control-height-tokens.md):** desktop controls now take their height from `--rialto-control-{sm,md,lg}-height`.
+2. **Touch floor.** Under `@media (pointer: coarse)`, `Button` and `Input` of every size are at least 44px tall (WCAG 2.5.8).
 3. **One row, one size.** Controls on one visual row use the same size token. A row mixing sizes needs a comment saying why.
 4. **Text floor.** Rendered UI text is at least 12px, except keycap hints (`Kbd`). `--rialto-text-xs` is the floor; do not set a smaller size.
 5. **Two menu buttons are one family.** A control that opens navigation is flat, 44px square, and uses `--rialto-text-secondary`. The phone sidebar toggle follows the site header's menu button.
 6. **A card line is one thing.** A time, a name and a status do not share a wrapping line; each gets its own line or its own cell.
 
-`packages/rialto/src/components/control-heights.test.ts` enforces rules 1 and 2 (no desktop floor, 44px on touch). The responsive audit ([ADR-055](ADR-055-ui-polish-is-measured-at-four-widths-and-ratcheted.md)) measures rules 3 and 4 on rendered pages.
+`packages/rialto/src/components/control-heights.test.ts` enforces ADR-108's shared height tokens and rule 2 (44px on touch). The responsive audit ([ADR-055](ADR-055-ui-polish-is-measured-at-four-widths-and-ratcheted.md)) measures rules 3 and 4 on rendered pages.
 
 ## Consequences
 
-- Desktop (mouse) heights do not change: Buttons and Inputs keep their current density, so desktop visual baselines do not move from this rule.
+- Desktop (mouse) heights did not change under this ADR. ADR-108 later moved them onto the size tokens.
 - On touch devices (`(pointer: coarse)`) all Buttons and Inputs become at least 44px. Dense toolbars on phones get taller. That is the intent.
 - Rialto source changed, so a patch changeset ships with it.
 - `IconButton` (28/36/44) and `Segmented` keep their own sizes for now. They are the next candidates once the audit shows their rows uneven.

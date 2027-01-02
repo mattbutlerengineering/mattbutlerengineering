@@ -55,7 +55,9 @@ class MockHTMLRewriter {
         }
         const decoder = new TextDecoder();
         const text = chunks.map((c) => decoder.decode(c, { stream: true })).join("");
-        const rewritten = text.replace(/<script/g, `<script nonce="${nonce}"`);
+        const rewritten = text
+          .replace(/<script/g, `<script nonce="${nonce}"`)
+          .replace(/<style/g, `<style nonce="${nonce}"`);
         controller.enqueue(new TextEncoder().encode(rewritten));
         controller.close();
       },
@@ -285,6 +287,12 @@ describe("response-formatter", () => {
       const nonce = "deadbeef1234567890abcdef01234567";
       const response = brandedErrorPage(503, "Error", "req-id", nonce, null);
       expect(response.headers.get("X-Frame-Options")).toBe("DENY");
+    });
+
+    it("nonces the error page <style> so style-src can allow it (#15758)", async () => {
+      const nonce = "deadbeef1234567890abcdef01234567";
+      const body = await brandedErrorPage(503, "Error", "req-id", nonce, null).text();
+      expect(body).toContain(`<style nonce="${nonce}">`);
     });
 
     it("does not add security headers when nonce is empty string", () => {

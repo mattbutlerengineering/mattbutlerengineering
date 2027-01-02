@@ -1,5 +1,5 @@
 /**
- * Anonymous Hospitality demo sessions (ADR-108). Unauthenticated: starting a
+ * Anonymous Hospitality demo sessions (ADR-109). Unauthenticated: starting a
  * session mints a sandbox bearer; reset and analytics require that bearer.
  */
 import { z } from "zod";

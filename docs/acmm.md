@@ -94,9 +94,9 @@ The README carries no ACMM badge (removed in #6872 — it kept showing a stale
 level). The audit's `--badge` flag is a no-op here because the README has no
 `<!-- acmm:begin -->` / `<!-- acmm:end -->` markers.
 
-Live state lives at `.claude/acmm/state.json` and the human-readable
-scorecard at `.claude/acmm/report.md` (both gitignored — they're
-locally-derived from the source tree).
+A local run reads and writes `.claude/acmm/state.json` (tracked) and the
+scorecard at `.claude/acmm/report.md` (gitignored). The daily run keeps its
+copy of the state on the `metrics-data` branch as `acmm/state.json`.
 
 ## How the audit works
 
@@ -255,7 +255,7 @@ SKILL.md, etc.) so future sessions start smarter than the last one.
 | `plugins/acmm/scripts/sources/upstream-parity.js`                                              | `DROPPED_UPSTREAM_IDS`, `LOCAL_GATING_EXTENSIONS`, `findUpstreamParityIssues()`        |
 | `plugins/acmm/scripts/computeLevel.js`                                                         | Threshold walk + missing-for-next-level computation                                    |
 | `plugins/acmm/scripts/outputs/{report,badge,issues}.js`                                        | Output renderers                                                                       |
-| `.claude/acmm/state.json`                                                                      | Last run state (gitignored, locally derived)                                           |
+| `.claude/acmm/state.json`                                                                      | Last run state; daily copy is on `metrics-data`                                        |
 | `.claude/acmm/report.md`                                                                       | Scorecard (gitignored, locally derived)                                                |
 | `metrics/pr-acceptance.json`                                                                   | PR-history backfill for trend analysis                                                 |
 | `docs/reflections/`                                                                            | Lessons-learned committed log                                                          |

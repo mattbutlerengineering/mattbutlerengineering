@@ -23,6 +23,7 @@ Guard invariants across the monorepo. Run by CI on every PR.
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `generate-dep-graph.js`        | Generate Mermaid dependency graph (`docs/architecture/dependency-graph.md`)                                                                          |
 | `generate-dep-graph.mjs`       | Generate JSON dependency graph (`infrastructure/worker/dep-graph.json`)                                                                              |
+| `acmm-data.mjs`                | Copy the daily ACMM files to and from the `metrics-data` branch (`restore`, `save`, `prune-docs`)                                                    |
 | `generate-acmm-report.mjs`     | Build ACMM report JSON for the marketing dashboard                                                                                                   |
 | `generate-audit-inventory.mjs` | Generate audit inventory from the surface registry                                                                                                   |
 | `generate-metrics-json.mjs`    | Build ACMM state → `apps/marketing/public/metrics.json` for the quality dashboard                                                                    |

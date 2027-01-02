@@ -13,8 +13,12 @@ name: ACMM Regression Detection
 # auto-merge) was already tested and `scripts/__tests__` reference its branch
 # name.
 #
-# Compares the level committed at `HEAD` *before* this run's audit
-# overwrites `.claude/acmm/state.json` against the freshly computed level --
+# The generated files (state.json and the marketing snapshots) live on the
+# orphan metrics-data branch, not main (scripts/acmm-data.mjs, #15791). A PR
+# opens only for the README badge or an ageing work log.
+#
+# Compares the level saved by the previous run, read *before* this run's audit
+# overwrites `.claude/acmm/state.json`, against the freshly computed level --
 # never `currentLevel` against its own `history[-1]`, which come from the
 # same computation and can never disagree. If the level dropped, it
 # auto-opens an issue (labels `acmm` + `ready`) naming the regressed
@@ -23,9 +27,7 @@ name: ACMM Regression Detection
 # gate) reports `unmeasurable`, never a regression.
 #
 # The comparison/dedup logic lives in `scripts/acmm-regression-check.mjs`
-# (unit-tested); this workflow just wires inputs and runs it. Once the
-# audit's write-on-change policy lands (#5852), a day with no detected
-# change produces no diff and therefore no PR.
+# (unit-tested); this workflow just wires inputs and runs it.
 
 on:
   schedule:
@@ -89,7 +91,15 @@ jobs:
         id: date
         run: echo "today=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
 
-      - name: Snapshot committed ACMM level
+      - name: Check out metrics-data
+        # Telemetry lives on the orphan metrics-data branch, not main
+        # (scripts/metrics-data.mjs). metrics-store reads and writes it in .metrics-data/.
+        run: node scripts/metrics-data.mjs pull
+
+      - name: Restore ACMM data
+        run: node scripts/acmm-data.mjs restore
+
+      - name: Snapshot previous ACMM level
         id: snapshot
         # Read BEFORE the audit below overwrites state.json, so this and the
         # freshly computed level are two independent readings -- comparing
@@ -97,32 +107,8 @@ jobs:
         # could never disagree, since both come from the same computation.
         run: |
           set -o pipefail
-          LEVEL=$(git show HEAD:.claude/acmm/state.json | jq -r '.currentLevel // empty')
+          LEVEL=$(jq -r '.currentLevel // empty' .claude/acmm/state.json)
           echo "level=$LEVEL" >> "$GITHUB_OUTPUT"
-
-      - name: Merge issuesCreated and history from a stale daily-audit branch
-        # A prior day's automation/acmm-regression PR may still be open (its
-        # ledger and history row only reach `main` when that PR merges).
-        # Without this, audit.js --apply below reads state missing that PR's
-        # entries and can both refile an issue it already filed (#5854) and
-        # drop that day's /metrics history row entirely (#9544). `git
-        # ls-remote` is a plain remote query (no local fetch needed to check
-        # existence).
-        run: |
-          set -o pipefail
-          if git ls-remote --exit-code --heads origin automation/acmm-regression > /dev/null 2>&1; then
-            git fetch origin automation/acmm-regression
-            git show FETCH_HEAD:.claude/acmm/state.json > /tmp/branch-acmm-state.json
-            node scripts/acmm-merge-issues-created.mjs --branch-state-file /tmp/branch-acmm-state.json
-            echo "Merged issuesCreated and history from the still-open automation/acmm-regression branch."
-          else
-            echo "No open automation/acmm-regression branch -- nothing to merge."
-          fi
-
-      - name: Check out metrics-data
-        # Telemetry lives on the orphan metrics-data branch, not main
-        # (scripts/metrics-data.mjs). metrics-store reads and writes it in .metrics-data/.
-        run: node scripts/metrics-data.mjs pull
 
       - name: Collect evidence for ACMM
         run: node scripts/refresh-acmm-evidence.mjs
@@ -184,7 +170,7 @@ jobs:
             fi
           fi
 
-      - name: Persist sensor report history
+      - name: Persist sensor report history and ACMM data
         env:
           GIT_AUTHOR_NAME: "github-actions[bot]"
           GIT_AUTHOR_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
@@ -193,9 +179,20 @@ jobs:
           GIT_CONFIG_COUNT: "1"
           GIT_CONFIG_KEY_0: credential.https://github.com.helper
           GIT_CONFIG_VALUE_0: "!gh auth git-credential"
-        run: 'node scripts/metrics-data.mjs push -m "chore(metrics): sensor report history"'
+        run: |
+          set -euo pipefail
+          node scripts/acmm-data.mjs save
+          node scripts/metrics-data.mjs push -m "chore(metrics): sensor report history"
 
-      - name: Open PR with updated ACMM state
+      # A push to metrics-data triggers no workflow, so ask for the deploy.
+      # deploy-static restores these files before it builds marketing.
+      - name: Redeploy marketing with the new data
+        run: gh workflow run deploy-static.yml --ref main -f only=marketing
+
+      - name: Keep the work log off the PR until it ages
+        run: node scripts/acmm-data.mjs prune-docs
+
+      - name: Open PR with updated ACMM docs
         id: create-pr
         # `main` is protected and requires the CI Gate status check, which a
         # bare `git push` can never produce -- every direct push was rejected
@@ -212,22 +209,17 @@ jobs:
           # AUTOMATION_PAT is set as a repo secret, this silently falls back
           # to the broken GITHUB_TOKEN behavior -- see docs/SECRETS.md.
           token: ${{ secrets.AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
-          commit-message: "chore(acmm): daily audit ${{ steps.date.outputs.today }}"
-          title: "chore(acmm): daily audit ${{ steps.date.outputs.today }}"
+          commit-message: "chore(acmm): audit docs ${{ steps.date.outputs.today }}"
+          title: "chore(acmm): audit docs ${{ steps.date.outputs.today }}"
           body: |
-            Automated daily ACMM audit.
+            Automated ACMM badge and work-log refresh.
 
             Generated by `.github/workflows/acmm-regression.yml`.
           branch: automation/acmm-regression
           delete-branch: true
           add-paths: |
-            .claude/acmm/state.json
             README.md
             docs/autonomous-work-log.md
-            apps/marketing/public/acmm-report.json
-            apps/marketing/public/metrics.json
-            apps/marketing/public/sensor-report.json
-            apps/marketing/public/ai-health-trends.json
           labels: auto-merge
 
       - name: Dispatch CI on the automation branch

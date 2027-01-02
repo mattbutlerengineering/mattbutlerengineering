@@ -207,6 +207,11 @@ export const REPO_AUDIT_CHECKS = [
   },
   { name: "check-stylelint", command: "node", args: ["scripts/check-stylelint.mjs"] },
   {
+    name: "check-control-heights",
+    command: "node",
+    args: ["scripts/check-control-heights.mjs"],
+  },
+  {
     name: "check-rialto-changeset",
     command: "node",
     args: ["scripts/check-rialto-changeset.mjs"],
@@ -293,6 +298,11 @@ export const REPO_AUDIT_CHECKS = [
     name: "check-security-headers",
     command: "node",
     args: ["scripts/check-security-headers.mjs"],
+  },
+  {
+    name: "check-inline-style-csp",
+    command: "node",
+    args: ["scripts/check-inline-style-csp.mjs"],
   },
   {
     name: "check-workflow-permissions",

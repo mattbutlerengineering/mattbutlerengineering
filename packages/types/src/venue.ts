@@ -61,7 +61,7 @@ export interface Venue {
   freeCancellationHours?: number | null;
   lateCancellationFeePercent?: number | null;
   noShowFeePercent?: number | null;
-  /** True for the public demo template and per-session clones (ADR-108). */
+  /** True for the public demo template and per-session clones (ADR-109). */
   isDemo?: boolean;
   createdAt: string;
   updatedAt: string;

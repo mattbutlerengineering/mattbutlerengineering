@@ -59,6 +59,10 @@ jobs:
         # (scripts/metrics-data.mjs). metrics-store reads and writes it in .metrics-data/.
         run: node scripts/metrics-data.mjs pull
 
+      - name: Restore ACMM data
+        # The freshness self-check reads the published metrics.json (#15791).
+        run: node scripts/acmm-data.mjs restore
+
       - name: Collect review-burden metrics
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
