@@ -131,7 +131,8 @@ export function parseVenueProfileForm(form: VenueProfileForm): VenueProfileFormR
 
   const errors: VenueProfileFormErrors = {};
   for (const issue of parsed.error.issues) {
-    const field = issue.path.at(-1);
+    // A list entry reports at `["cuisines", 0]`: the field is the last name, not the index.
+    const field = issue.path.filter((segment) => typeof segment === "string").at(-1);
     if (typeof field !== "string" || field === "showFloorPlan") continue;
     if (!(field in EMPTY_VENUE_PROFILE_FORM)) continue;
     const key = field as VenueProfileTextField;
