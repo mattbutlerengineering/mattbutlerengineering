@@ -33,8 +33,12 @@ The daily `.github/workflows/metrics-collectors.yml` job now runs this reconcile
 Run the sensor-report to collect the `queueEfficiency` sub-report:
 
 ```bash
+node scripts/acmm-data.mjs restore
 node scripts/sensor-report.mjs --json | jq '.sensors.queueEfficiency'
 ```
+
+`restore` overwrites the ACMM state and public snapshots with today's copies
+from `metrics-data` (#15791). Never commit those files.
 
 Or capture the whole report for later regression detection:
 

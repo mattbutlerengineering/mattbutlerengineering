@@ -4,9 +4,18 @@
  * audit and the marketing build read.
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+  rmSync,
+  existsSync,
+  readdirSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { durableManifest } from "../metrics-store.mjs";
 import { ACMM_FILES, restoreAcmmData, saveAcmmData, workLogDue } from "../acmm-data.mjs";
 
@@ -128,5 +137,23 @@ describe("no routine PRs a file that metrics-data owns", () => {
   it("keeps the ACMM files out of the durable manifest", () => {
     const owned = ACMM_FILES.map((f) => f.path);
     expect(durableManifest().filter((path) => owned.includes(path))).toEqual([]);
+  });
+});
+
+describe("every skill that runs the sensor report reads the live ACMM files", () => {
+  const skills = fileURLToPath(new URL("../../.claude/skills", import.meta.url));
+  const runners = readdirSync(skills)
+    .map((name) => join(skills, name, "SKILL.md"))
+    .filter((file) => existsSync(file))
+    .map((file) => readFileSync(file, "utf8"))
+    .filter((text) => text.includes("node scripts/sensor-report.mjs"));
+
+  it("restores before the first sensor report", () => {
+    expect(runners.length).toBeGreaterThan(0);
+    for (const text of runners) {
+      const restoreAt = text.indexOf("node scripts/acmm-data.mjs restore");
+      expect(restoreAt).toBeGreaterThan(-1);
+      expect(restoreAt).toBeLessThan(text.indexOf("node scripts/sensor-report.mjs"));
+    }
   });
 });

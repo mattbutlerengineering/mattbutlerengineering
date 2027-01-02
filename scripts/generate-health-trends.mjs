@@ -11,9 +11,8 @@
  *
  * Written next to `apps/marketing/public/sensor-report.json` by the same
  * `scripts/sensor-report.mjs` run, so the page's trend panels can never be
- * fresher or staler than its snapshot panels. The output path is declared in
- * `metrics-store.mjs`'s `DURABLE_OUTSIDE`, which is what makes
- * `persist-metrics.mjs` stage it on the daily routines.
+ * fresher or staler than its snapshot panels. Both are kept on the metrics-data
+ * branch (`scripts/acmm-data.mjs`), not PR'd to main.
  *
  * A day the collector could not measure is published as an explicit hole
  * (`value: null` plus the recorded `note`), never dropped and never
