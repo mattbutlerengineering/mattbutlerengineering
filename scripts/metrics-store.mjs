@@ -150,10 +150,6 @@ export const DURABLE_OUTSIDE = {
   ".claude/improvement-loop/log.md": "human-readable loop audit narrative, merge=union",
   ".claude/improvement-loop/revert-log.md":
     "historical revert log; its writer (revert-rca-detection.yml) was retired",
-  "apps/marketing/public/sensor-report.json":
-    "public AI-health page copy, written by scripts/sensor-report.mjs",
-  "apps/marketing/public/ai-health-trends.json":
-    "public AI-health page trend series, written by scripts/generate-health-trends.mjs",
   ".github/auto-qa-tuning.json":
     "sensor threshold adjustments, written by verify-fixes.mjs's auto-tuner",
   ".github/regression-tunables.json":

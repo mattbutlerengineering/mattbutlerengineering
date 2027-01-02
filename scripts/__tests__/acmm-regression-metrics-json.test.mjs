@@ -153,3 +153,10 @@ describe("deploy-static can be dispatched for marketing alone (#15791)", () => {
     expect(deploy.on.workflow_dispatch.inputs.only.options).toEqual(["all", "marketing"]);
   });
 });
+
+describe("a marketing data deploy never cancels a queued code deploy (#15791)", () => {
+  it("puts the data deploy in its own concurrency group", () => {
+    const deploy = loadWorkflow(resolve(ROOT, ".github/workflows/deploy-static.yml"));
+    expect(deploy.concurrency.group).toContain("inputs.only");
+  });
+});

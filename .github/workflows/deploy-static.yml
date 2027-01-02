@@ -59,7 +59,9 @@ on:
         default: all
 
 concurrency:
-  group: deploy-static-${{ github.ref }}
+  # The daily ACMM data deploy (#15791) has its own group: in the shared one it
+  # would replace a queued push run and drop that push's other apps.
+  group: deploy-static-${{ github.ref }}-${{ inputs.only || 'all' }}
   cancel-in-progress: false
 
 permissions:
