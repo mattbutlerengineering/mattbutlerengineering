@@ -45,6 +45,21 @@ describe("AnimatedNumber", () => {
     );
   });
 
+  it("adds no style element when a digit changes, which the CSP would block (#15758)", () => {
+    // framer-motion's popLayout injects its rule only for a child with a computed size.
+    const sizing = document.createElement("style");
+    sizing.textContent = "span { width: 10px; height: 16px; }";
+    document.head.append(sizing);
+    const { rerender } = render(<AnimatedNumber value={1} />);
+    const append = vi.spyOn(document.head, "appendChild");
+
+    rerender(<AnimatedNumber value={2} />);
+
+    expect(append.mock.calls.map(([node]) => node.nodeName)).not.toContain("STYLE");
+    append.mockRestore();
+    sizing.remove();
+  });
+
   it("supports custom formatting", () => {
     render(<AnimatedNumber value={1250} format={(v) => `${v.toLocaleString("en-US")} covers`} />);
     expect(screen.getByText("1,250 covers")).toBeInTheDocument();
