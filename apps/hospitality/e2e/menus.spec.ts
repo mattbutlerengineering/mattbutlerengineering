@@ -9,7 +9,7 @@ async function buildDinnerMenu(page: Page): Promise<void> {
   await page.goto("menus");
   await page.getByRole("button", { name: "New menu" }).click();
 
-  const newMenu = page.getByRole("form", { name: "New menu" });
+  const newMenu = page.getByRole("dialog", { name: "New menu" });
   await newMenu.getByLabel("Name", { exact: true }).fill("Dinner");
   await newMenu.getByRole("button", { name: "Create menu" }).click();
 

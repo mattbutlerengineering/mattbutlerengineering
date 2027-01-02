@@ -1957,8 +1957,7 @@
     "loadFailed": "Impossible de charger la liste d’attente.",
     "empty": {
       "heading": "Personne en attente",
-      "description": "La liste d’attente est vide pour le moment.",
-      "add": "Ajouter un client"
+      "description": "La liste d’attente est vide pour le moment."
     },
     "form": {
       "heading": "Ajouter à la liste d’attente",
@@ -1979,7 +1978,8 @@
       "submit": "Ajouter à la liste d’attente",
       "adding": "Ajout…",
       "notAdded": "Non ajouté.",
-      "guestCleared": "Client retiré."
+      "guestCleared": "Client retiré.",
+      "cancel": "Annuler"
     },
     "row": {
       "party": "Groupe de {{size}}",

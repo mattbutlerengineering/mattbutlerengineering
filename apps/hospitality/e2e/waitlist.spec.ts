@@ -17,10 +17,24 @@ const entryCard = (page: Page, guestName: string): Locator =>
   page.getByTestId(/^waitlist-entry-/).filter({ hasText: guestName });
 
 async function addGuest(page: Page, guestName: string, phone: string, partySize: number) {
+  if ((await page.getByRole("dialog", { name: "Add to waitlist" }).count()) === 0) {
+    await page.getByRole("button", { name: "Add to waitlist", exact: true }).first().click();
+  }
   await page.getByLabel(/guest name/i).fill(guestName);
   await page.getByLabel(/guest phone/i).fill(phone);
   await page.getByRole("button", { name: String(partySize), exact: true }).click();
-  await page.getByRole("button", { name: /add to waitlist/i }).click();
+  await page
+    .getByRole("dialog", { name: "Add to waitlist" })
+    .getByRole("button", { name: "Add to Waitlist", exact: true })
+    .click();
+}
+
+/** The add dialog stays open after a successful add (ADR-107). Close it before using the queue. */
+async function closeAddDialog(page: Page) {
+  const dialog = page.getByRole("dialog", { name: "Add to waitlist" });
+  if ((await dialog.count()) === 0) return;
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
 }
 
 // What the page computes for the toast's "View on Timeline" link (`deviceDate(new Date())`),
@@ -73,6 +87,7 @@ test.describe("Hospitality waitlist [6/6]: add -> list -> seat", () => {
       1,
       { timeout: 1000 }
     );
+    await closeAddDialog(mockedPage);
 
     // Remove the last entry while others remain: no next card, so focus goes to the page heading.
     await removeParty(mockedPage, entryCard(mockedPage, "Dana Ortiz"));
@@ -165,6 +180,7 @@ test.describe("Hospitality waitlist — row controls at 1024 × 768 (NF INCLUSIV
   test("Seat, Notify and Remove are each at least 44 × 44", async ({ mockedPage }) => {
     await mockedPage.goto("waitlist");
     await addGuest(mockedPage, "Priya Shah", "(555) 234-5678", 2);
+    await closeAddDialog(mockedPage);
     const card = entryCard(mockedPage, "Priya Shah");
     await expect(card).toBeVisible();
 
@@ -189,12 +205,11 @@ for (const width of [375, 768]) {
     }) => {
       await mockedPage.goto("waitlist");
       if (width === 375) {
-        // A phone opens on the queue; the form waits behind this button (#15370).
-        await expect(mockedPage.getByLabel(/guest name/i)).toBeHidden();
-        await mockedPage.getByRole("button", { name: "Add a Guest" }).click();
-        await expect(mockedPage.getByLabel(/guest name/i)).toBeFocused();
+        // The queue is first; the create form waits in the dialog (ADR-107).
+        await expect(mockedPage.getByLabel(/guest name/i)).toHaveCount(0);
       }
       await addGuest(mockedPage, "Priya Shah", "(555) 234-5678", 4);
+      await closeAddDialog(mockedPage);
       const card = entryCard(mockedPage, "Priya Shah");
       await expect(card).toBeVisible();
 

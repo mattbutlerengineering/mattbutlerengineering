@@ -1957,8 +1957,7 @@
     "loadFailed": "No se pudo cargar la lista de espera.",
     "empty": {
       "heading": "Nadie en espera",
-      "description": "La lista de espera está vacía por ahora.",
-      "add": "Agregar un cliente"
+      "description": "La lista de espera está vacía por ahora."
     },
     "form": {
       "heading": "Agregar a la lista de espera",
@@ -1979,7 +1978,8 @@
       "submit": "Agregar a la lista de espera",
       "adding": "Agregando…",
       "notAdded": "No se agregó.",
-      "guestCleared": "Cliente quitado."
+      "guestCleared": "Cliente quitado.",
+      "cancel": "Cancelar"
     },
     "row": {
       "party": "Grupo de {{size}}",
