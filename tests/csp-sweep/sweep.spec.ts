@@ -4,8 +4,8 @@
  */
 
 import { test, expect } from "@playwright/test";
-import { buildCspDirectives } from "../../infrastructure/worker/csp.js";
-import { applyEdgeCsp, isCspConsoleMessage } from "./apply-edge-csp";
+import { buildCspDirectives } from "@mbe/edge-worker/csp.js";
+import { applyEdgeCsp, isCspConsoleMessage } from "./apply-edge-csp.js";
 
 const ROUTES = [
   { app: "marketing", url: "http://localhost:4174/" },

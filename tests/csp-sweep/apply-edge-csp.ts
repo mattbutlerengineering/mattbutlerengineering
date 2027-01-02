@@ -4,7 +4,7 @@
  */
 
 import type { BrowserContext, Page } from "@playwright/test";
-import { buildCspDirectives, injectNonceIntoHtml } from "../../infrastructure/worker/csp.js";
+import { buildCspDirectives, injectNonceIntoHtml } from "@mbe/edge-worker/csp.js";
 
 export type CspViolation = {
   effectiveDirective: string;

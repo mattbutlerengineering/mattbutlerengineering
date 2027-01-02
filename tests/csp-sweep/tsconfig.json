@@ -1,0 +1,10 @@
+{
+  "extends": "@mbe/config/typescript/node",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"],
+    "lib": ["ES2022", "DOM"]
+  },
+  "include": ["*.ts", "*.d.ts"],
+  "exclude": []
+}

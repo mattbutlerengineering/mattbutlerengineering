@@ -2123,7 +2123,7 @@ jobs:
       - name: Install Playwright
         run: bash scripts/playwright-install-with-retry.sh
       - name: Sweep main routes under the production CSP
-        run: pnpm test:csp-sweep
+        run: pnpm --dir tests/csp-sweep test:e2e
 
   ci-gate:
     name: CI Gate
