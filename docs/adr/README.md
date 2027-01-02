@@ -114,6 +114,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-106](ADR-106-reading-text-is-at-least-16px-and-about-65-characters-wide.md)         | Reading Text Is at Least 16px and About 65 Characters Wide                                       | active                                          | 2027-01-01 |
 | [ADR-107](ADR-107-list-pages-create-entries-in-a-header-triggered-dialog.md)             | List Pages Create Entries in a Header-Triggered Dialog                                           | active                                          | 2027-01-02 |
 | [ADR-108](ADR-108-form-controls-and-buttons-share-control-height-tokens.md)              | Form Controls and Buttons Share Control-Height Tokens                                            | active                                          | 2027-01-02 |
+| [ADR-109](ADR-109-public-hospitality-demo-is-a-per-session-sandbox.md)                   | Public Hospitality Demo Is a Per-Session Sandbox                                                 | active                                          | 2027-01-02 |
 
 ## Format
 

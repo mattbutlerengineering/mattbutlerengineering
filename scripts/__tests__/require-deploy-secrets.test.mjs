@@ -27,6 +27,7 @@ const FAIL_CLOSED_SECRETS = [
   ...SERVICE_DSN_SECRETS,
   "MANAGE_TOKEN_SECRET",
   "UNSUBSCRIBE_TOKEN_SECRET",
+  "DEMO_SESSION_SECRET",
 ];
 
 describe("classifyRequiredSecret", () => {

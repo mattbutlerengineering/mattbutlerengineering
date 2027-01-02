@@ -5,6 +5,7 @@ import { buildTimeWaitlistClaimUrl } from "../notifications/manage-url.js";
 import { waitlistService } from "./waitlist.js";
 import { JobQueueUnavailableError } from "./notifier-runtime.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
+import { isDemoVenueId } from "./demo-venue.js";
 import type { NotifierRuntime, NotifierScheduler } from "./notifier-runtime.js";
 
 export interface WaitlistNotifierLogger {
@@ -193,6 +194,7 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
   }
 
   async function notifyAdded(input: NotifyAddedInput): Promise<void> {
+    if (isDemoVenueId(getCurrentVenueId() ?? "")) return;
     if (!smsAdapter) return;
     try {
       await smsAdapter.sendWaitlistAdded({
@@ -209,6 +211,7 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
   }
 
   async function notifyPositionUpdate(input: NotifyPositionUpdateInput): Promise<void> {
+    if (isDemoVenueId(getCurrentVenueId() ?? "")) return;
     const improvement = input.previousPosition - input.newPosition;
     if (improvement < POSITION_UPDATE_THRESHOLD) return;
     if (!smsAdapter) return;
@@ -227,6 +230,10 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
   }
 
   async function notifyTableReady(input: NotifyTableReadyInput): Promise<boolean> {
+    if (isDemoVenueId(input.venueId)) {
+      const marked = await markNotified(input.id);
+      return Boolean(marked);
+    }
     const hasSms = Boolean(smsAdapter);
     const guestEmail = input.guestEmail?.trim() || null;
     const hasEmail = Boolean(
@@ -363,6 +370,7 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
   }
 
   async function notifyTimeWaitlistOffer(input: NotifyTimeWaitlistOfferInput): Promise<void> {
+    if (isDemoVenueId(input.venueId)) return;
     if (!smsAdapter) return;
     const claimUrl = buildTimeWaitlistClaimUrl(
       input.claimBaseUrl ?? "",

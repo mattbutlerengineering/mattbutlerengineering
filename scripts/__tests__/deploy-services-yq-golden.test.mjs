@@ -97,9 +97,9 @@ function serviceByName(spec, name) {
 }
 
 describe("deploy-services.yml yq upsert block extraction", () => {
-  it("extracts all 8 yq upsert invocations from the Inject step", () => {
+  it("extracts all 10 yq upsert invocations from the Inject step", () => {
     const matches = YQ_UPSERT_BLOCK.match(/\byq\s+-i\b/g) ?? [];
-    expect(matches).toHaveLength(8);
+    expect(matches).toHaveLength(10);
   });
 });
 
@@ -112,6 +112,7 @@ describeWithYq("deploy-services.yml yq upserts executed on sanitized DO app spec
     DEPLOY_AUTHOR: "bot\"with'special\\chars$HOME",
     MANAGE_TOKEN_SECRET: 'm"a\\n$a`g$(echo pwn)e" + [{"key":"PWNED","value":"1"}] + "',
     UNSUBSCRIBE_TOKEN_SECRET: "unsub\\with\"quotes'and$DOLLAR",
+    DEMO_SESSION_SECRET: "demo\\with\"quotes'and$DOLLAR",
     SENTRY_DSN_USERS_API: 'https://users"\\$KEY@example.invalid/1001',
     SENTRY_DSN_RESERVATIONS_API: "https://res\\'$KEY@example.invalid/1002",
     SENTRY_DSN_AGENT_API: 'https://agent"\\$KEY@example.invalid/1003',
@@ -163,10 +164,15 @@ describeWithYq("deploy-services.yml yq upserts executed on sanitized DO app spec
         "DEPLOY_AUTHOR",
         "SENTRY_DSN",
         ...(svcName === "reservations-api"
-          ? ["MANAGE_TOKEN_SECRET", "UNSUBSCRIBE_TOKEN_SECRET"]
+          ? ["MANAGE_TOKEN_SECRET", "UNSUBSCRIBE_TOKEN_SECRET", "DEMO_SESSION_SECRET"]
           : []),
         ...(svcName === "agent-api"
-          ? ["LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL"]
+          ? [
+              "LANGFUSE_PUBLIC_KEY",
+              "LANGFUSE_SECRET_KEY",
+              "LANGFUSE_BASE_URL",
+              "DEMO_SESSION_SECRET",
+            ]
           : []),
       ]);
       for (const [k, v] of Object.entries(beforeEnvs)) {
@@ -205,6 +211,11 @@ describeWithYq("deploy-services.yml yq upserts executed on sanitized DO app spec
       value: SPECIAL_ENVS.UNSUBSCRIBE_TOKEN_SECRET,
       type: "SECRET",
     });
+    expect(resEnvs.DEMO_SESSION_SECRET).toEqual({
+      key: "DEMO_SESSION_SECRET",
+      value: SPECIAL_ENVS.DEMO_SESSION_SECRET,
+      type: "SECRET",
+    });
 
     // Agent Langfuse keys with SECRET typing; base URL plain.
     const agentEnvs = envMap(serviceByName(out, "agent-api"));
@@ -229,6 +240,12 @@ describeWithYq("deploy-services.yml yq upserts executed on sanitized DO app spec
     expect(usersEnvs.LANGFUSE_SECRET_KEY).toBeUndefined();
     expect(resEnvs.LANGFUSE_SECRET_KEY).toBeUndefined();
     expect(agentEnvs.MANAGE_TOKEN_SECRET).toBeUndefined();
+    expect(agentEnvs.DEMO_SESSION_SECRET).toEqual({
+      key: "DEMO_SESSION_SECRET",
+      value: SPECIAL_ENVS.DEMO_SESSION_SECRET,
+      type: "SECRET",
+    });
+    expect(usersEnvs.DEMO_SESSION_SECRET).toBeUndefined();
   });
 
   it("leaves optional Langfuse envs untouched when Langfuse secrets are empty", () => {

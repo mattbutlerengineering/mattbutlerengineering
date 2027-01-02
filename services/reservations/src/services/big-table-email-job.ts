@@ -23,6 +23,7 @@ import {
 } from "./accepted-event-terms.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
+import { runWithVenueContext } from "./venue-context-store.js";
 
 /** The anchor reservation a reminder job targets, as the job worker holds it. */
 export interface ReminderTarget {
@@ -194,10 +195,12 @@ export function createBigTableEmailJobs(mailer: BigTableMailer): BigTableEmailJo
       const mail = await compose(payload);
       if (!mail) return;
       // The provider drops a repeat of this key, so a retry after a lost receipt sends once.
-      await deliver({
-        ...mail,
-        idempotencyKey: bigTableJobId(payload.emailKind, payload.id, payload.round),
-      });
+      await runWithVenueContext(payload.venueId, () =>
+        deliver({
+          ...mail,
+          idempotencyKey: bigTableJobId(payload.emailKind, payload.id, payload.round),
+        })
+      );
     },
 
     async sendEventReminder(reservation, venueSettings, kind) {

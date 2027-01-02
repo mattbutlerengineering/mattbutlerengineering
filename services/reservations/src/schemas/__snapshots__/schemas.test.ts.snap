@@ -1468,6 +1468,9 @@ exports[`Reservation service schemas > VenueSchema matches snapshot 1`] = `
     "id": {
       "type": "string",
     },
+    "isDemo": {
+      "type": "boolean",
+    },
     "lateCancellationFeePercent": {
       "anyOf": [
         {

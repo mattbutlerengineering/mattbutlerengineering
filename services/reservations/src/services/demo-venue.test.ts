@@ -8,7 +8,10 @@ function fakePrisma(existingSchedules = 0, existingPlan = false, existingMenus =
     $executeRaw: vi.fn().mockResolvedValue(1),
     $executeRawUnsafe: vi.fn().mockResolvedValue(0),
     venueGroup: { upsert: vi.fn().mockResolvedValue({ id: "g1" }) },
-    venue: { upsert: vi.fn().mockResolvedValue({ id: DEMO_VENUE_ID }), update: vi.fn() },
+    venue: {
+      upsert: vi.fn().mockResolvedValue({ id: DEMO_VENUE_ID, isDemo: true, demoTemplate: true }),
+      update: vi.fn(),
+    },
     weeklySchedule: {
       count: vi.fn().mockResolvedValue(existingSchedules),
       create: vi.fn().mockResolvedValue({ id: "ws" }),
@@ -72,7 +75,12 @@ describe("ensureDemoVenue", () => {
 
   it("leaves a phone an operator already set on the demo venue untouched", async () => {
     const { prisma, tx } = fakePrisma();
-    tx.venue.upsert.mockResolvedValue({ id: DEMO_VENUE_ID, settings: { phone: "(206) 555-0199" } });
+    tx.venue.upsert.mockResolvedValue({
+      id: DEMO_VENUE_ID,
+      settings: { phone: "(206) 555-0199" },
+      isDemo: true,
+      demoTemplate: true,
+    });
     await ensureDemoVenue(prisma);
     expect(tx.venue.update).not.toHaveBeenCalled();
   });

@@ -14,6 +14,7 @@ vi.mock("./in-venue-transaction.js", () => ({
 }));
 
 import { createBigTableEmailJobs } from "./big-table-email-job.js";
+import { getCurrentVenueId } from "./venue-context-store.js";
 import { InvalidRecipientError } from "../notifications/provider-rejected-error.js";
 
 const venue = {
@@ -63,6 +64,17 @@ beforeEach(() => {
 });
 
 describe("Big Table email job", () => {
+  it("sends inside the venue's context, where the demo send guard reads it", async () => {
+    let sentFor: string | null = null;
+    send.mockImplementationOnce(async () => {
+      sentFor = getCurrentVenueId();
+    });
+
+    await run("confirmation");
+
+    expect(sentFor).toBe("v1");
+  });
+
   it("confirms to the guest, with a stable provider key and the venue-local time", async () => {
     await run("confirmation");
 

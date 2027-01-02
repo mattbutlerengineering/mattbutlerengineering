@@ -1,0 +1,13 @@
+.banner {
+  flex-shrink: 0;
+  padding: var(--rialto-space-sm) var(--rialto-space-md);
+  background: var(--rialto-surface);
+  border-block-end: 1px solid var(--rialto-border-subtle);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-sm);
+  margin-block-start: var(--rialto-space-sm);
+}

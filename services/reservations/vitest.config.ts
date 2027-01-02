@@ -57,6 +57,7 @@ const base = defineVitestConfig({
       env: {
         AUTH_BYPASS_IN_TESTS: "true",
         MANAGE_TOKEN_SECRET: "test-manage-token-secret",
+        DEMO_SESSION_SECRET: "test-demo-session-secret",
         UNSUBSCRIBE_TOKEN_SECRET: "test-unsubscribe-token-secret",
         STRIPE_SECRET_KEY: "sk_test_placeholder",
         STRIPE_WEBHOOK_SECRET: "whsec_test_placeholder",

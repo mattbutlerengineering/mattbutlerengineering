@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useAuth } from "@mbe/auth/react";
+import { demoAccessToken } from "../lib/demo-session.js";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useFloorPlans } from "./useFloorPlans.js";
 import type { Venue } from "@mbe/types";
@@ -83,7 +84,7 @@ export function computeReadiness(
 export function useVenueReadiness(): VenueReadiness {
   const { selectedVenue, selectedVenueId, isLoading } = useVenue();
   const { accessToken } = useAuth();
-  const enabled = !!selectedVenueId && !!accessToken;
+  const enabled = !!selectedVenueId && !!(demoAccessToken() ?? accessToken);
 
   // Compose the shared react-query floor-plans hook instead of a bespoke effect.
   // The query is keyed by venueId, so switching venues fetches fresh data and

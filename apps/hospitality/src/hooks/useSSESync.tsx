@@ -38,6 +38,7 @@ import { useToast } from "@mattbutlerengineering/rialto";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@mbe/auth/react";
 import { useVenue } from "../contexts/VenueContext.js";
+import { demoAccessToken } from "../lib/demo-session.js";
 import { useVenueFormat } from "./useVenueFormat.js";
 import { liveReservationToast } from "./live-reservation-toast.js";
 import {
@@ -226,7 +227,8 @@ export function useSSESync(): { reconnect: () => void } {
   const { selectedVenueId } = useVenue();
   const fmt = useVenueFormat();
   const { t } = useTranslation();
-  const { accessToken } = useAuth();
+  const { accessToken: authAccessToken } = useAuth();
+  const accessToken = demoAccessToken() ?? authAccessToken;
 
   // Keep refs to avoid recreating SseClient on closure changes
   const queryClientRef = useRef(queryClient);

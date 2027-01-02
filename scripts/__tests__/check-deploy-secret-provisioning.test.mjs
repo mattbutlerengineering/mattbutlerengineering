@@ -333,6 +333,7 @@ describe("deploy-secret provisioning (real repo)", () => {
     );
     expect(isFailClosedProvisioned("MANAGE_TOKEN_SECRET", workflowSource)).toBe(true);
     expect(isFailClosedProvisioned("UNSUBSCRIBE_TOKEN_SECRET", workflowSource)).toBe(true);
+    expect(isFailClosedProvisioned("DEMO_SESSION_SECRET", workflowSource)).toBe(true);
   });
 });
 

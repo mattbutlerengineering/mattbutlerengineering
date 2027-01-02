@@ -1106,6 +1106,7 @@ jobs:
           OUTPUT=$(timeout 20 docker run --rm \
             -e MANAGE_TOKEN_SECRET=ci-smoke-placeholder \
             -e UNSUBSCRIBE_TOKEN_SECRET=ci-smoke-placeholder \
+            -e DEMO_SESSION_SECRET=ci-smoke-placeholder \
             mbe-reservations-smoke:ci 2>&1)
           STATUS=$?
           set -e

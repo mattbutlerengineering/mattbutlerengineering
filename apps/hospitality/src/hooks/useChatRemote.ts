@@ -5,6 +5,7 @@ import type { ChatPanelProps } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useApiClient } from "./useApiClient.js";
 import { CHAT_CONVERSATIONS_QUERY_KEY } from "./useChatHistory.js";
+import { isDemoSessionActive } from "../lib/demo-session.js";
 
 type ChatRemote = NonNullable<ChatPanelProps["remote"]>;
 type Page = NonNullable<Awaited<ReturnType<ChatRemote["load"]>>>;
@@ -81,9 +82,10 @@ export function useChatRemote(options: { skipAutoLoad?: boolean } = {}): ChatRem
   const { selectedVenue } = useVenue();
   const venueId = selectedVenue?.id;
   const skipAutoLoad = Boolean(options.skipAutoLoad);
+  const demo = isDemoSessionActive();
   return useMemo(
     () =>
-      venueId
+      venueId && !demo
         ? createChatRemote(api.chatConversations, venueId, {
             skipAutoLoad,
             // The saved-chats list is read once; a message adds, renames or reorders its rows.
@@ -91,6 +93,6 @@ export function useChatRemote(options: { skipAutoLoad?: boolean } = {}): ChatRem
               void queryClient.invalidateQueries({ queryKey: [CHAT_CONVERSATIONS_QUERY_KEY] }),
           })
         : undefined,
-    [api, venueId, skipAutoLoad, queryClient]
+    [api, venueId, skipAutoLoad, queryClient, demo]
   );
 }

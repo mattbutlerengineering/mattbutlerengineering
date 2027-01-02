@@ -78,13 +78,14 @@ import {
   createDefaultWaitlistNotifier,
   type WaitlistNotifier,
 } from "./services/waitlist-notifier.js";
+import { suppressDemoSends } from "./services/demo-send-guard.js";
 import { createClaimedHoldWatch } from "./services/claimed-hold-watch.js";
 import { createDefaultTimeWaitlistService } from "./services/time-waitlist.js";
 import {
   createDefaultSlotAlertService,
   slotAlertExpiryJobId,
 } from "./services/slot-alert-backfill.js";
-import { runWithVenueContext } from "./services/venue-context-store.js";
+import { getCurrentVenueId, runWithVenueContext } from "./services/venue-context-store.js";
 import { JOB_TYPES } from "./jobs/job-types.js";
 import { JobQueueUnavailableError } from "./services/notifier-runtime.js";
 import {
@@ -149,7 +150,6 @@ import {
 import { createReservationTransitions, type ReservationTransitions } from "./transitions/index.js";
 import { createDispatcherMessaging } from "./transitions/adapters/dispatcher-messaging.js";
 import { createEmitterEvents } from "./transitions/adapters/emitter-events.js";
-import { allOutboundLive } from "./transitions/venue-policy.js";
 import type { JobsPort, PaymentsPort } from "./transitions/ports.js";
 import { StripeService } from "./services/stripe.js";
 import { DepositService } from "./services/deposit.js";
@@ -168,6 +168,13 @@ import {
 import { registerPatWriteAudit } from "./middleware/pat-audit.js";
 import { registerActedVia } from "./middleware/acted-via.js";
 import { createPatAwareVerifier, registerPatReadOnlyGuard } from "./middleware/pat-auth.js";
+import { createDemoAwareVerifier, registerDemoSessionGuard } from "./middleware/demo-auth.js";
+import { getDemoSessionConfig } from "./config/demo-session.js";
+import { publicDemoRoutes } from "./routes/public-demo.js";
+import { sweepExpiredDemoSessions } from "./services/demo-session.js";
+import { demoAwareOutboundPolicy } from "./transitions/venue-policy.js";
+import { isDemoUserSub } from "./services/demo-session-token.js";
+import { isDemoVenueId } from "./services/demo-venue.js";
 import { resolveManageBaseUrl } from "./config/manage-base-url.js";
 import { createHostBrandResolver } from "./config/host-brand.js";
 import { withGuestAgentTokenRedaction } from "./lib/redact-guest-token.js";
@@ -243,6 +250,10 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     nodeEnv: process.env.NODE_ENV,
     secret: process.env.MANAGE_TOKEN_SECRET,
   });
+  getDemoSessionConfig({
+    nodeEnv: process.env.NODE_ENV,
+    secret: process.env.DEMO_SESSION_SECRET,
+  });
 
   const fastify = await createServiceApp(
     {
@@ -256,9 +267,11 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       // Auth0 JWTs. The service resolves lazily from `fastify.services`:
       // it is decorated after the app shell, before any request arrives.
       wrapAuthVerifier: (fallback) =>
-        createPatAwareVerifier(
-          (token) => fastify.services.accessTokenService.authenticate(token),
-          fallback
+        createDemoAwareVerifier(
+          createPatAwareVerifier(
+            (token) => fastify.services.accessTokenService.authenticate(token),
+            fallback
+          )
         ),
       // Guest manage tokens are HMAC bearers, not Auth0 JWTs. The global auth
       // hook rejects any Bearer it cannot verify (401 "Invalid token") before
@@ -289,6 +302,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   );
 
   registerPatReadOnlyGuard(fastify);
+  registerDemoSessionGuard(fastify);
   registerPatWriteAudit(fastify);
   registerActedVia(fastify);
 
@@ -335,7 +349,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   });
 
   // Wire notification port (injected or default Resend-backed)
-  const notificationPort = options.notificationPort ?? createNotificationPort();
+  const notificationPort = suppressDemoSends(options.notificationPort ?? createNotificationPort());
   fastify.decorate("notificationPort", notificationPort);
 
   // Single owner of the notifier infrastructure (issue #3088): reads env
@@ -370,8 +384,15 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   // Prisma-backed for production. requireVenueAccess consults it per request so
   // a revoked membership denies access immediately. Decorated before route
   // registration so child route plugins inherit it.
-  const venueMembershipLookup =
+  const innerMembershipLookup =
     options.venueMembershipLookup ?? createVenueMembershipLookup(prisma);
+  const venueMembershipLookup: typeof innerMembershipLookup = async (userSub, venueId) => {
+    const member = await innerMembershipLookup(userSub, venueId);
+    if (!member) return false;
+    if (!isDemoUserSub(userSub)) return true;
+    const session = await prisma.demoSession.findUnique({ where: { userSub } });
+    return Boolean(session && session.venueId === venueId && session.expiresAt > new Date());
+  };
   fastify.decorate("venueMembershipLookup", venueMembershipLookup);
 
   // Wire the venue-role lookup (requireVenueRole) the same way: per request,
@@ -458,7 +479,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     options.services?.slotAlertService ??
     createDefaultSlotAlertService({
       dispatcher: notificationPort,
-      smsAdapter: notifierRuntime.smsAdapter,
+      smsAdapter: notifierRuntime.smsAdapter && suppressDemoSends(notifierRuntime.smsAdapter),
       claimBaseUrl: resolveManageBaseUrl(process.env),
       watchHold: claimedHolds.start,
       scheduleExpiry: async ({ alertId, venueId, claimToken, delayMs, rescheduledAt }) => {
@@ -509,8 +530,14 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   });
 
   const timeUpgradeNoticeDeps = createPrismaTimeUpgradeNoticeDeps({
-    sendEmail: (input) => notificationPort.sendTimeUpgradeEmail(input),
-    sendSms: (input) => notificationPort.sendTimeUpgradeSms(input),
+    sendEmail: (input) =>
+      isDemoVenueId(getCurrentVenueId() ?? "")
+        ? Promise.resolve({ providerMessageId: null })
+        : notificationPort.sendTimeUpgradeEmail(input),
+    sendSms: (input) =>
+      isDemoVenueId(getCurrentVenueId() ?? "")
+        ? Promise.resolve({ providerMessageId: null })
+        : notificationPort.sendTimeUpgradeSms(input),
     emailEnabled: notificationPort.emailEnabled,
     smsEnabled: notificationPort.smsEnabled,
     generateManageToken,
@@ -585,7 +612,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       jobs: options.jobs ?? notifierRuntime.scheduler,
       events: createEmitterEvents(reservationEvents),
     },
-    policy: allOutboundLive,
+    policy: demoAwareOutboundPolicy(async (venueId) => isDemoVenueId(venueId)),
     reservationService: baseServices.reservationService,
     deposits: baseServices.depositService,
     logger: fastify.log,
@@ -767,6 +794,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   await fastify.register(bookingMetricsRoutes, { prefix: "/api/v1/reservations/metrics" });
 
   // Public routes (no auth required)
+  await fastify.register(publicDemoRoutes, { prefix: "/public/v1/demo" });
   await fastify.register(publicVenueRoutes, { prefix: "/public/v1/venues" });
   await fastify.register(publicMenuRoutes, { prefix: "/public/v1/venues" });
   await fastify.register(publicAvailabilityRoutes, {
@@ -901,6 +929,17 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   // baked into the image (node.Dockerfile / services/reservations/Dockerfile) and set
   // by the Pulumi DO spec, while vitest runs with NODE_ENV=test. Fire-and-forget so
   // readiness never waits on or fails because of seeding; failures are logged.
+  const demoSweeper = setInterval(
+    () => {
+      void sweepExpiredDemoSessions(prisma).catch((error: unknown) =>
+        fastify.log.error({ err: error }, "demo session sweep failed")
+      );
+    },
+    15 * 60 * 1000
+  );
+  demoSweeper.unref();
+  fastify.addHook("onClose", async () => clearInterval(demoSweeper));
+
   if (process.env.NODE_ENV === "production") {
     const seedDemoVenue =
       options.seedDemoVenue ??

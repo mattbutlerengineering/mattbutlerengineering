@@ -35,6 +35,7 @@ const config = defineVitestConfig({
     "src/pages/timeline-focus.test.ts",
     "src/lib/arrival-chime.test.ts",
     "src/lib/describe-api-error.test.ts",
+    "src/lib/demo-session.test.ts",
     "src/lib/logo-palette-canvas.test.ts",
     "src/components/timeline/seat-guest.test.ts",
     "src/components/booking-widget/formatDepositCancellationTerms.test.ts",

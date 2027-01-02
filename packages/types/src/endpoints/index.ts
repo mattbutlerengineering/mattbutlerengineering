@@ -104,6 +104,15 @@ export {
   GUEST_FEEDBACK_COMMENT_MAX,
   GUEST_FEEDBACK_TAG_MAX,
 } from "./public-feedback.js";
+export {
+  publicDemoEndpoints,
+  PUBLIC_DEMO_SESSIONS_PATH,
+  PUBLIC_DEMO_RESET_PATH,
+  PUBLIC_DEMO_EVENTS_PATH,
+  DemoSessionSchema,
+  DemoEventBodySchema,
+} from "./public-demo.js";
+export type { DemoSession } from "./public-demo.js";
 export type { GuestFeedbackSubmit, GuestFeedbackContext } from "./public-feedback.js";
 export { recoveryCaseEndpoints, RECOVERY_CASES_PREFIX } from "./recovery-cases.js";
 export { briefingEndpoints, BRIEFING_PATH } from "./briefing.js";

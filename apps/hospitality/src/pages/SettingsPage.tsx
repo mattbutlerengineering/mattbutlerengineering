@@ -49,6 +49,7 @@ import {
   type SettingsSection,
 } from "../components/settings/settings-sections.js";
 import { useVenue } from "../contexts/VenueContext.js";
+import { isDemoSessionActive } from "../lib/demo-session.js";
 import { useManagerAccess } from "../hooks/useIsManager.js";
 import { useVenueTimeUpgradeSettings } from "../hooks/useTimeUpgrades.js";
 import { useVenueTeam } from "../hooks/useVenueTeam.js";
@@ -133,6 +134,7 @@ export function SettingsPage() {
   const { isLoading: isAuthLoading } = useAuth();
   const { theme: localTheme, setTheme: setLocalTheme } = useTheme();
 
+  const demo = isDemoSessionActive();
   const { data: user, isLoading, error: loadError, refetch } = useCurrentUser();
   const updatePreferencesMutation = useUpdatePreferences();
 
@@ -174,12 +176,12 @@ export function SettingsPage() {
   }, [isReady, hash]);
 
   // Show skeleton while auth is loading or data is being fetched
-  if (isAuthLoading || isLoading) {
+  if (!demo && (isAuthLoading || isLoading)) {
     return <SettingsLoadingSkeleton />;
   }
 
   // Show error banner when user data fails to load
-  if (loadError && !user) {
+  if (!demo && loadError && !user) {
     const loadFailure = describeApiError(loadError);
     return (
       <div>
@@ -203,7 +205,13 @@ export function SettingsPage() {
   const cards: Record<SettingsSection, ReactNode> = {
     you: (
       <>
-        {user && <ProfileCard user={user} />}
+        {demo ? (
+          <Alert variant="info" title={t("demo.settingsNote")}>
+            {t("demo.settingsNote")}
+          </Alert>
+        ) : (
+          user && <ProfileCard user={user} />
+        )}
 
         <Card title={t("settings.appearance.title")}>
           <Stack gap="sm">
@@ -243,7 +251,12 @@ export function SettingsPage() {
           </Stack>
         </Card>
 
-        <AccessTokensCard />
+        {!demo && <AccessTokensCard />}
+        {demo && (
+          <Alert variant="info" title={t("demo.settingsNote")}>
+            {t("demo.settingsNote")}
+          </Alert>
+        )}
       </>
     ),
     venue: (
@@ -262,7 +275,11 @@ export function SettingsPage() {
         <VenueThemeCard />
       </>
     ),
-    messages: (
+    messages: demo ? (
+      <Alert variant="info" title={t("demo.settingsNote")}>
+        {t("demo.settingsNote")}
+      </Alert>
+    ) : (
       <>
         <GuestEmailsSettingsCard />
         <OwnerNotificationCard />
@@ -270,7 +287,11 @@ export function SettingsPage() {
         <RemedyPolicyCard />
       </>
     ),
-    assistant: (
+    assistant: demo ? (
+      <Alert variant="info" title={t("demo.settingsNote")}>
+        {t("demo.settingsNote")}
+      </Alert>
+    ) : (
       <>
         <AgentMemoryCard />
         <AgentAutonomyCard />
@@ -278,7 +299,13 @@ export function SettingsPage() {
         <GuestBotSettingsCard />
       </>
     ),
-    team: <TeamRolesCard />,
+    team: demo ? (
+      <Alert variant="info" title={t("demo.settingsNote")}>
+        {t("demo.settingsNote")}
+      </Alert>
+    ) : (
+      <TeamRolesCard />
+    ),
   };
 
   return (

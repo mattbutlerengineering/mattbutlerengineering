@@ -1693,9 +1693,57 @@ const stripeWebhookFixtures: Record<string, RouteFixture> = {
   },
 };
 
+const demoSessionFixtures: Record<string, RouteFixture> = {
+  "POST /public/v1/demo/sessions": {
+    kind: "ok",
+    run: async (ctx) => {
+      expectOk(
+        await ctx.app.inject({ method: "POST", url: "/public/v1/demo/sessions" }),
+        "anonymous visitor can start an isolated demo session"
+      );
+    },
+  },
+  "POST /public/v1/demo/sessions/reset": {
+    kind: "ok",
+    run: async (ctx) => {
+      const denied = await ctx.app.inject({
+        method: "POST",
+        url: "/public/v1/demo/sessions/reset",
+      });
+      expect(denied.statusCode, "reset without a demo bearer is refused").toBe(401);
+      const started = await ctx.app.inject({ method: "POST", url: "/public/v1/demo/sessions" });
+      expectOk(
+        await ctx.app.inject({
+          method: "POST",
+          url: "/public/v1/demo/sessions/reset",
+          headers: { authorization: `Bearer ${started.json().data.token}` },
+        }),
+        "a visitor can reset their own demo: the app role may delete everything a clone holds"
+      );
+      // Expiry deletes the clones through the same wipe.
+      const { prisma } = await import("../services/database.js");
+      const { sweepExpiredDemoSessions } = await import("../services/demo-session.js");
+      const inTwoDays = new Date(Date.now() + 48 * 60 * 60 * 1000);
+      expect(await sweepExpiredDemoSessions(prisma, inTwoDays)).toBeGreaterThan(0);
+    },
+  },
+  "POST /public/v1/demo/events": {
+    kind: "ok",
+    run: async (ctx) => {
+      const response = await ctx.app.inject({
+        method: "POST",
+        url: "/public/v1/demo/events",
+        payload: { action: "demo_start" },
+      });
+      expect(response.statusCode).toBe(204);
+    },
+  },
+};
+
 export const PUBLIC_FIXTURES: Record<string, RouteFixture> = {
   ...publicFunnelFixtures,
   ...holdConfirmFixtures,
   ...tokenRouteFixtures,
   ...stripeWebhookFixtures,
+  ...demoSessionFixtures,
 };

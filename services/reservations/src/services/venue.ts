@@ -205,6 +205,7 @@ function mapPrismaVenue(venue: {
   freeCancellationHours?: number | null;
   lateCancellationFeePercent?: number | null;
   noShowFeePercent?: number | null;
+  isDemo?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }): Venue {
@@ -231,6 +232,7 @@ function mapPrismaVenue(venue: {
       ? {}
       : { lateCancellationFeePercent: venue.lateCancellationFeePercent }),
     ...(venue.noShowFeePercent === undefined ? {} : { noShowFeePercent: venue.noShowFeePercent }),
+    ...(venue.isDemo === undefined ? {} : { isDemo: venue.isDemo }),
     createdAt: venue.createdAt.toISOString(),
     updatedAt: venue.updatedAt.toISOString(),
   };

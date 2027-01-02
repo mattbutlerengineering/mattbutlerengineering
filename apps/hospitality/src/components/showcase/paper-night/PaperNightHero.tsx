@@ -12,6 +12,8 @@ interface PaperNightHeroProps {
   onSignIn: () => void;
   /** Signs in, then goes to setting up a new venue. */
   onOpenVenue: () => void;
+  /** Opens the sign-in-free demo sandbox. */
+  onTryDemo: () => void;
   /** True once the sign-in redirect has started. */
   signingIn: boolean;
 }
@@ -30,7 +32,12 @@ const FIRST_FEATURE_ID = "prep";
  * needs exactly one button with that name on the signed-out root, so the
  * closing scene words its own differently.
  */
-export function PaperNightHero({ onSignIn, onOpenVenue, signingIn }: PaperNightHeroProps) {
+export function PaperNightHero({
+  onSignIn,
+  onOpenVenue,
+  onTryDemo,
+  signingIn,
+}: PaperNightHeroProps) {
   const { t } = useTranslation();
   const { reduced } = useMotionPreset();
   const sceneRef = useRef<HTMLElement>(null);
@@ -96,6 +103,9 @@ export function PaperNightHero({ onSignIn, onOpenVenue, signingIn }: PaperNightH
             loadingText={t("auth.login.busy")}
           >
             {t("auth.login.signIn")}
+          </Button>
+          <Button variant="secondary" size="lg" onClick={onTryDemo} disabled={signingIn}>
+            {t("demo.try")}
           </Button>
           <Button variant="secondary" size="lg" onClick={onOpenVenue} disabled={signingIn}>
             {t("showcase.hero.open")}

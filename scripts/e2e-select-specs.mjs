@@ -105,6 +105,7 @@ export const HOSPITALITY_SPEC_REGISTRY = Object.freeze({
   "booking-widget-availability.spec.ts": { domains: ["booking-widget"], tests: 3 },
   "booking-widget-calendar.spec.ts": { domains: ["booking-widget"], tests: 1 },
   "booking-widget.spec.ts": { domains: ["booking-widget"], tests: 5 },
+  "public-demo.spec.ts": { domains: ["demo"], tests: 2 },
   "brand-match.spec.ts": { domains: ["settings", "booking-widget"], tests: 2 },
   "briefing.spec.ts": { domains: ["briefing-dashboard"], tests: 4 },
   "change-booking.spec.ts": { domains: ["booking-widget", "reservations"], tests: 3 },
