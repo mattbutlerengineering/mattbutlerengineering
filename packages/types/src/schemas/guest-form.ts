@@ -30,6 +30,9 @@ export const AddGuestFormSchema = z
       .or(z.literal("")),
     notes: z.string(),
   })
-  .refine(hasGuestContact, { message: GUEST_CONTACT_REQUIRED_MESSAGE, path: ["email"] });
+  // No field path: this is a cross-field rule, and the Add Guest dialog only renders
+  // useFormState's unmapped (no-path) issues, as the top banner — see fieldErrors in
+  // use-form-state.ts. Mirrors the same choice in guest-form-schema.ts.
+  .refine(hasGuestContact, { message: GUEST_CONTACT_REQUIRED_MESSAGE });
 
 export type AddGuestFormValues = z.infer<typeof AddGuestFormSchema>;
