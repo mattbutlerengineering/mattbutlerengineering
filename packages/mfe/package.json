@@ -13,8 +13,8 @@
       "default": "./src/SiteNav.tsx"
     },
     "./vite": {
-      "types": "./vite.d.mts",
-      "default": "./vite.mjs"
+      "default": "./vite.mjs",
+      "types": "./vite.d.mts"
     }
   },
   "scripts": {
