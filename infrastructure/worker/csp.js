@@ -4,9 +4,9 @@
  * buildCspDirectives: assembles the Content-Security-Policy header value
  *   from a per-request nonce and an optional KV policy override.
  *
- * injectNonceIntoHtml: adds nonce="..." to every <script> tag in an HTML
- *   string. Mirrors what NonceInjector does via HTMLRewriter, but as a
- *   plain string transform so it can be unit-tested in Node.
+ * injectNonceIntoHtml: adds nonce="..." to every <script> and <style> tag
+ *   in an HTML string. Mirrors what NonceInjector does via HTMLRewriter,
+ *   but as a plain string transform so it can be unit-tested in Node.
  *
  * Rollback path:
  *   The edge router reads the CSP policy from KV key "security/csp"
@@ -76,7 +76,7 @@ function defaultDirectives(nonce, auth0Origin, sentryIngestOrigin, extraConnectS
   return {
     "default-src": "'self'",
     "script-src": `'nonce-${nonce}' 'self' https://js.stripe.com`,
-    "style-src": "'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "style-src": `'nonce-${nonce}' 'self' https://fonts.googleapis.com`,
     "img-src": "'self' data: https:",
     "font-src": "'self' https://fonts.gstatic.com",
     "connect-src": connectSrc,
@@ -125,21 +125,27 @@ export function buildCspDirectives(nonce, options = {}) {
 }
 
 /**
- * Inject nonce="<nonce>" into every <script ...> opening tag in an HTML string.
+ * Inject nonce="<nonce>" into every <script ...> and <style ...> opening tag
+ * in an HTML string.
  *
  * This mirrors what NonceInjector does inside HTMLRewriter, but as a pure
  * string transform that works in plain Node — enabling unit tests without the
  * Worker runtime.
  *
- * The regex matches the literal opening `<script` token and inserts the nonce
- * attribute immediately after. It intentionally does NOT match HTML comments
- * (<!-- ... -->) because comments are not parsed as elements.
+ * The regex matches the literal opening `<script` / `<style` token and inserts
+ * the nonce attribute immediately after. It intentionally does NOT match HTML
+ * comments (<!-- ... -->) because comments are not parsed as elements.
+ *
+ * Style *attributes* are not nonced: CSP nonces apply to elements only.
+ * React `style={}` props are applied through CSSOM, which CSP allows.
  *
  * @param {string} html - HTML source string.
  * @param {string} nonce - The CSP nonce value (no quotes).
- * @returns {string} HTML with nonce attributes added to all <script> tags.
+ * @returns {string} HTML with nonce attributes added to all <script> and <style> tags.
  */
 export function injectNonceIntoHtml(html, nonce) {
   if (!html) return html;
-  return html.replace(/<script(?=[ >])/g, `<script nonce="${nonce}"`);
+  return html
+    .replace(/<script(?=[ >])/g, `<script nonce="${nonce}"`)
+    .replace(/<style(?=[ >])/g, `<style nonce="${nonce}"`);
 }

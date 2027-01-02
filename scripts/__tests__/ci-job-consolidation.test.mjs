@@ -79,6 +79,7 @@ describe("ci.yml job consolidation (#10010)", () => {
       "containers",
       "a11y-attribution",
       "storybook-tests",
+      "csp-sweep",
       "docs-format",
       "report-health",
       "e2e-dispatch",
@@ -112,7 +113,7 @@ describe("ci.yml job consolidation (#10010)", () => {
   // #10064: change detection is Prepare's first step, not its own job, so the
   // required path is Prepare -> leaf jobs -> CI Gate (three queued hops, not four).
   describe("detect-changes folded into prepare (#10064)", () => {
-    const BUILD_CHAIN = ["static-checks", "build", "test"];
+    const BUILD_CHAIN = ["static-checks", "build", "test", "csp-sweep"];
 
     it("has no separate detect-changes job", () => {
       expect(CI.jobs["detect-changes"]).toBeUndefined();

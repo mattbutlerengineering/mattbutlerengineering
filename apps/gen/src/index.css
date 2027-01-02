@@ -5,6 +5,12 @@
   margin: 0;
 }
 
+.noscript-fallback {
+  padding: var(--rialto-space-xl);
+  text-align: center;
+  font-family: var(--rialto-font-sans);
+}
+
 body {
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-base);

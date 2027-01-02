@@ -38,6 +38,14 @@ body {
   color: var(--rialto-text-primary);
 }
 
+/* Without JS, motion libraries never lift the initial opacity/transform (#15758). */
+@media (scripting: none) {
+  #main-content [style*="opacity"] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

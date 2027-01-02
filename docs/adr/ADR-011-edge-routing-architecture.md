@@ -117,10 +117,10 @@ Every static site response receives security headers injected by the edge router
 - `Strict-Transport-Security` (HSTS with `includeSubDomains`)
 - `X-Frame-Options: DENY`
 - `X-Content-Type-Options: nosniff`
-- `Content-Security-Policy` with a **per-request nonce** for `script-src` (replaces `unsafe-inline`)
+- `Content-Security-Policy` with a **per-request nonce** for `script-src` and `style-src` (replaces `unsafe-inline`; #15758)
 - `Referrer-Policy`, `Permissions-Policy`
 
-HTML responses are processed by `HTMLRewriter` to inject the nonce into all `<script>` tags, allowing Vite-generated inline scripts to execute under the nonce-based CSP.
+HTML responses are processed by `HTMLRewriter` to inject the nonce into all `<script>` and `<style>` tags, allowing Vite-generated inline scripts and any remaining `<style>` elements to execute under the nonce-based CSP. Style attributes are not covered by a nonce: they are classes, or React `style={}` props applied through CSSOM.
 
 ### Cache Policy
 
