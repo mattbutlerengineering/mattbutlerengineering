@@ -72,16 +72,11 @@ describe.each(LOCALES)("Venue Setup glossary (%s)", (locale) => {
 
   it("names Availability identically in the nav before and after launch, with no map item", () => {
     // One catalog entry serves both readiness states; the progress count is a separate key.
-    // The Availability map is retired (#10032), so its item is too.
+    // The Availability map is retired (#10032), so its item is too. `floorPlans` was retired with
+    // it, then reinstated as its own Manage nav item (#15788): the list page had no nav entry point.
     const navKeys = leaves(catalog.nav).map(([key]) => key);
     expect(navKeys).toContain("items.availability");
-    for (const retired of [
-      "venueSetup",
-      "venueBasics",
-      "setOperatingHours",
-      "createFloorPlan",
-      "floorPlans",
-    ]) {
+    for (const retired of ["venueSetup", "venueBasics", "setOperatingHours", "createFloorPlan"]) {
       expect(navKeys, retired).not.toContain(`items.${retired}`);
     }
   });

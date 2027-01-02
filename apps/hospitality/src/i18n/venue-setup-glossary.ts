@@ -41,7 +41,7 @@ export const VENUE_SETUP_GLOSSARY: readonly VenueSetupEntry[] = [
     id: "floorPlan",
     concept: "The room page",
     term: { "en-US": "Floor plans", "es-MX": "Planos de sala", "fr-CA": "Plans de salle" },
-    exact: ["floorPlan.list.title", "timeline.page.floorPlans"],
+    exact: ["floorPlan.list.title", "timeline.page.floorPlans", "nav.items.floorPlans"],
     contains: ["floorPlan.editor.backToList"],
   },
   {

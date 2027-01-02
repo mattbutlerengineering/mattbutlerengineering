@@ -138,7 +138,7 @@ describe("buildNavSections", () => {
         [undefined, ["home", "chat"]],
         ["Tonight", ["briefing", "timeline", "reservations", "waitlist", "host"]],
         ["Guests & insights", ["guests", "night", "activity"]],
-        ["Manage", ["availability", "menus", "booking-widget"]],
+        ["Manage", ["availability", "floor-plans", "menus", "booking-widget"]],
         ["Account", ["settings", "help"]],
       ]);
     });
@@ -157,10 +157,22 @@ describe("buildNavSections", () => {
       expect(manage!.items.length).toBeGreaterThan(0);
     });
 
-    it("lists one Availability item in Manage, with no map and no Floor Plans item", () => {
+    it("lists one Availability item and a Floor Plans item in Manage, with no map (#15788)", () => {
       const manage = buildNavSections(OPERATIONAL_READINESS).find((s) => s.label === "Manage")!;
-      expect(manage.items.map((i) => i.id)).toEqual(["availability", "menus", "booking-widget"]);
-      expect(manage.items.map((i) => i.label)).toEqual(["Availability", "Menus", "Booking Widget"]);
+      expect(manage.items.map((i) => i.id)).toEqual([
+        "availability",
+        "floor-plans",
+        "menus",
+        "booking-widget",
+      ]);
+      expect(manage.items.map((i) => i.label)).toEqual([
+        "Availability",
+        "Floor Plans",
+        "Menus",
+        "Booking Widget",
+      ]);
+      const floorPlans = manage.items.find((i) => i.id === "floor-plans")!;
+      expect(floorPlans.action).toEqual({ type: "route", path: "/availability/floor-plans" });
     });
 
     it("includes an Account section", () => {

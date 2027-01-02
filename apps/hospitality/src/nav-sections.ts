@@ -49,6 +49,8 @@ const INSIGHTS_SECTION_ID = "Guests & insights";
  */
 const AVAILABILITY_ITEM_ID = "availability";
 const AVAILABILITY_PATH = availabilityPath({ view: "hub" });
+/** The floor plans list page (#15788: previously reachable only through indirect entry points). */
+const FLOOR_PLANS_PATH = availabilityPath({ view: "floorPlans" });
 /** Launch steps counted in the pre-launch badge: venue basics, regular week, floor plan. */
 const SETUP_STEP_COUNT = 3;
 
@@ -161,6 +163,7 @@ function buildOperationalSections(
     label: t("nav.sections.manage"),
     items: [
       route(AVAILABILITY_ITEM_ID, t("nav.items.availability"), AVAILABILITY_PATH),
+      route("floor-plans", t("nav.items.floorPlans"), FLOOR_PLANS_PATH),
       route("menus", t("nav.items.menus"), "/menus"),
       route("booking-widget", t("nav.items.bookingWidget"), "/booking-widget"),
       ...(options.events ? [eventsItem(options.events.newCount, t)] : []),
