@@ -25,6 +25,7 @@ CREATE INDEX "demo_sessions_expires_at_idx" ON "demo_sessions"("expires_at");
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "demo_sessions" TO app_reservations;
 
+-- DESTRUCTIVE: the DELETEs below only ever run inside this function, on one demo session clone; this migration removes no data.
 -- A demo reset or expiry must empty the clone, but app_reservations has no DELETE on these three
 -- tables, and should not get it for real venues. This runs as the table owner, and only for the demo
 -- session clone that is also the current venue context (FORCE RLS still applies to the owner).
