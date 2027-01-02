@@ -227,17 +227,21 @@ describe("SseConnection", () => {
   });
 
   describe("teardown()", () => {
-    it("clears heartbeat and timeout timers on teardown", () => {
-      const clearIntervalSpy = vi.spyOn(globalThis, "clearInterval");
-      const clearTimeoutSpy = vi.spyOn(globalThis, "clearTimeout");
-
+    it("stops the heartbeat and connection-timeout from firing after teardown", () => {
       const raw = makeRawMock();
-      const conn = makeConn(raw, makeRequestMock());
+      const conn = makeConn(
+        raw,
+        makeRequestMock(),
+        makeConfig({ heartbeatIntervalMs: 1000, connectionTimeoutMs: 5000 })
+      );
 
       conn.teardown();
+      const writesAfterTeardown = raw.write.mock.calls.length;
 
-      expect(clearIntervalSpy).toHaveBeenCalled();
-      expect(clearTimeoutSpy).toHaveBeenCalled();
+      vi.advanceTimersByTime(5000);
+
+      expect(raw.write.mock.calls.length).toBe(writesAfterTeardown);
+      expect(raw.end).not.toHaveBeenCalled();
     });
 
     it("is idempotent — calling teardown twice does not throw", () => {
