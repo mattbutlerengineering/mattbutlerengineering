@@ -1,3 +1,4 @@
+import type * as RialtoModule from "@mattbutlerengineering/rialto";
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -11,7 +12,9 @@ vi.mock("@mbe/auth/react", () => ({
   signinReturnTo: vi.fn(),
 }));
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
+vi.mock("@mattbutlerengineering/rialto", async () => ({
+  EmptyState: (await vi.importActual<typeof RialtoModule>("@mattbutlerengineering/rialto"))
+    .EmptyState,
   Stack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Text: ({ children, as: As = "span" }: { children: ReactNode; as?: "span" | "h1" }) => (
     <As>{children}</As>

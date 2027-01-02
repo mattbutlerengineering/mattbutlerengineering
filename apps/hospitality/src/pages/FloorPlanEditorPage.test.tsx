@@ -226,6 +226,8 @@ vi.mock("@mattbutlerengineering/rialto", async () => ({
   // ResourceChip resolves its glyph through getIcon; no glyph is fine here.
   getIcon: () => undefined,
   Button: (await vi.importActual<typeof RialtoModule>("@mattbutlerengineering/rialto")).Button,
+  EmptyState: (await vi.importActual<typeof RialtoModule>("@mattbutlerengineering/rialto"))
+    .EmptyState,
   Heading: ({
     children,
     className: _className,
