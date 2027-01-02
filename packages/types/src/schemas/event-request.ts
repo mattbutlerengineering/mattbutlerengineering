@@ -86,7 +86,10 @@ export const EVENT_REQUEST_BUDGET_BANDS = [
 ] as const;
 
 export const EVENT_REQUEST_GUEST_NAME_MAX_LENGTH = 200;
+export const EVENT_REQUEST_GUEST_EMAIL_MAX_LENGTH = 320;
+export const EVENT_REQUEST_GUEST_PHONE_MAX_LENGTH = 40;
 export const EVENT_REQUEST_OCCASION_MAX_LENGTH = 100;
+export const EVENT_REQUEST_NOTES_MAX_LENGTH = 2000;
 
 /**
  * Body of the public "request an event" form, for a party larger than the venue
@@ -95,12 +98,12 @@ export const EVENT_REQUEST_OCCASION_MAX_LENGTH = 100;
 export const EventRequestBodySchema = z
   .object({
     guestName: z.string().max(EVENT_REQUEST_GUEST_NAME_MAX_LENGTH).regex(/\S/),
-    guestEmail: z.email().max(320),
+    guestEmail: z.email().max(EVENT_REQUEST_GUEST_EMAIL_MAX_LENGTH),
     guestPhone: z
       .string()
       .trim()
       .min(1)
-      .max(40)
+      .max(EVENT_REQUEST_GUEST_PHONE_MAX_LENGTH)
       .refine(isValidGuestPhone, "Invalid phone number")
       .optional(),
     partySize: z.number().int().min(1).max(10_000),
@@ -109,7 +112,7 @@ export const EventRequestBodySchema = z
     endTime: EventTimeSchema.optional(),
     occasion: z.string().max(EVENT_REQUEST_OCCASION_MAX_LENGTH).optional(),
     budgetBand: z.enum(EVENT_REQUEST_BUDGET_BANDS).optional(),
-    notes: z.string().max(2000).optional(),
+    notes: z.string().max(EVENT_REQUEST_NOTES_MAX_LENGTH).optional(),
     /** The booking widget's locale tag; stored as the language of the guest's later notices. Unsupported tags read as en-US. */
     locale: z.string().max(35).optional(),
   })

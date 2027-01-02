@@ -11,7 +11,10 @@ import {
 } from "@mattbutlerengineering/rialto";
 import {
   EVENT_REQUEST_BUDGET_BANDS,
+  EVENT_REQUEST_GUEST_EMAIL_MAX_LENGTH,
   EVENT_REQUEST_GUEST_NAME_MAX_LENGTH,
+  EVENT_REQUEST_GUEST_PHONE_MAX_LENGTH,
+  EVENT_REQUEST_NOTES_MAX_LENGTH,
   EVENT_REQUEST_OCCASION_MAX_LENGTH,
   eventEndMinute,
   isValidGuestPhone,
@@ -300,6 +303,7 @@ export function EventRequestForm({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               autoComplete="email"
+              maxLength={EVENT_REQUEST_GUEST_EMAIL_MAX_LENGTH}
             />
             <Input
               ref={partySizeRef}
@@ -323,6 +327,7 @@ export function EventRequestForm({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               autoComplete="tel"
+              maxLength={EVENT_REQUEST_GUEST_PHONE_MAX_LENGTH}
             />
             <Input
               ref={dateRef}
@@ -376,6 +381,7 @@ export function EventRequestForm({
               hint={fieldErrors.notes}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
+              maxLength={EVENT_REQUEST_NOTES_MAX_LENGTH}
             />
             <Button
               variant="primary"

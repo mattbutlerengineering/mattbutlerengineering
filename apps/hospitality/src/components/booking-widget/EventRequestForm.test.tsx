@@ -148,16 +148,22 @@ describe("EventRequestForm", () => {
   );
 
   // Over these the server refuses the request, and the guest is not told why.
+  const text = (length: number) => "a".repeat(length);
   it.each([
-    ["guestName", enUS.bookingWidget.eventRequest.name],
-    ["occasion", enUS.bookingWidget.eventRequest.occasion],
-  ] as const)("stops %s at the longest value the server accepts", (field, label) => {
+    ["guestName", enUS.bookingWidget.eventRequest.name, text],
+    ["guestEmail", enUS.bookingWidget.eventRequest.email, (n: number) => "@b.co".padStart(n, "a")],
+    ["guestPhone", enUS.bookingWidget.eventRequest.phone, (n: number) => "5551234".padEnd(n, "-")],
+    ["occasion", enUS.bookingWidget.eventRequest.occasion, text],
+    ["notes", enUS.bookingWidget.eventRequest.notes, text],
+  ] as const)("caps %s at the longest value the server accepts", (field, label, valueOf) => {
     renderForm();
-    const cap = screen.getByLabelText(label).getAttribute("maxlength");
+    // The label matches by prefix: a required field's text carries an asterisk.
+    const control = screen.getByLabelText(label, { exact: false });
+    const cap = Number(control.getAttribute("maxlength"));
     const schema = EventRequestBodySchema.shape[field];
 
-    expect(schema.safeParse("a".repeat(Number(cap))).success).toBe(true);
-    expect(schema.safeParse("a".repeat(Number(cap) + 1)).success).toBe(false);
+    expect(schema.safeParse(valueOf(cap)).success).toBe(true);
+    expect(schema.safeParse(valueOf(cap + 1)).success).toBe(false);
   });
 
   it("shows server phone and notes errors inline on a 422", async () => {
