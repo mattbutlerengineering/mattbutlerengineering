@@ -184,6 +184,18 @@ describe("edge router hospitality status", () => {
     }
   });
 
+  it("keeps 200 for every hospitality sitemap URL (#15759)", async () => {
+    const xml = readFileSync(resolve(ROOT, "apps/marketing/public/sitemap.xml"), "utf8");
+    const paths = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)]
+      .map((m) => new URL(m[1]).pathname)
+      .filter((p) => p === "/hospitality" || p.startsWith("/hospitality/"));
+    expect(paths.length).toBeGreaterThan(0);
+    for (const p of paths) {
+      const res = await get(`${ORIGIN}${p}`, envWith(html("<html>SPA</html>")));
+      expect(res.status, p).toBe(200);
+    }
+  });
+
   it("keeps 200 for valid /hospitality routes, including guest, staff, and auth paths", async () => {
     for (const path of [
       "/hospitality",
