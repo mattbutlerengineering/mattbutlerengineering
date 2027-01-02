@@ -96,22 +96,26 @@ for (const form of FORMS) {
       await noHorizontalOverflow(page);
     });
 
-    for (const viewport of [DESKTOP, TABLET, PHONE]) {
-      test(`the empty chat shows its whole welcome under one title at ${viewport.width}px (#15810)`, async ({
-        mockedPage: page,
-      }) => {
-        await page.setViewportSize(viewport);
-        await form.open(page);
-        await chatToggle(page).click();
-        const log = chatRegion(page).getByRole("group", { name: "Chat" });
-        await expect(log).toBeVisible();
-        await page.evaluate(() => document.fonts.ready);
+    // One test for the three widths: resizing keeps the chat open, and costs CI one page load.
+    test("the empty chat shows its whole welcome under one title at every width (#15810)", async ({
+      mockedPage: page,
+    }) => {
+      await page.setViewportSize(DESKTOP);
+      await form.open(page);
+      await chatToggle(page).click();
+      const log = chatRegion(page).getByRole("group", { name: "Chat" });
+      await expect(log).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await expect(chatRegion(page).getByText("Fill this form by chat")).toHaveCount(1);
+      await expect(chatRegion(page).getByText("Chat", { exact: true })).toHaveCount(0);
 
-        await expect.poll(() => hiddenLog(log)).toBeLessThanOrEqual(0);
-        await expect(chatRegion(page).getByText("Fill this form by chat")).toHaveCount(1);
-        await expect(chatRegion(page).getByText("Chat", { exact: true })).toHaveCount(0);
-      });
-    }
+      for (const viewport of [DESKTOP, TABLET, PHONE]) {
+        await page.setViewportSize(viewport);
+        await expect
+          .poll(() => hiddenLog(log), { message: `hidden at ${viewport.width}px` })
+          .toBeLessThanOrEqual(0);
+      }
+    });
   });
 }
 

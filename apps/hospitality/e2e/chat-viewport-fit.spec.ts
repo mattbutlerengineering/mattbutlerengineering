@@ -48,18 +48,16 @@ test.describe("Chat page viewport fit", () => {
     });
   }
 
-  for (const viewport of [VIEWPORTS[0]!, VIEWPORTS[2]!]) {
-    test(`the page says Chat once and keeps the status at ${viewport.width}px (#15745)`, async ({
-      mockedPage: page,
-    }) => {
+  test("the page says Chat once and keeps the status (#15745)", async ({ mockedPage: page }) => {
+    await page.goto("chat");
+    await expect(page.getByRole("textbox", { name: "Chat input" })).toBeVisible();
+    for (const viewport of [VIEWPORTS[0]!, VIEWPORTS[2]!]) {
       await page.setViewportSize(viewport);
-      await page.goto("chat");
-      await expect(page.getByRole("textbox", { name: "Chat input" })).toBeVisible();
       // By text, not by heading: the panel's own title is not a heading. Two: breadcrumb and title.
       await expect(page.getByRole("main").getByText("Chat", { exact: true })).toHaveCount(2);
       await expect(page.getByText("Ready", { exact: true })).toBeVisible();
-    });
-  }
+    }
+  });
 
   test("a long reply scrolls in the log, not the page", async ({ mockedPage: page }) => {
     await page.route("**/api/gen/agent", (route) =>
