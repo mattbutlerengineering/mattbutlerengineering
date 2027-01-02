@@ -243,7 +243,6 @@ exports[`gen-agent tool definitions (#12070) > serializes every tool's name, des
           "description": "Why it is cancelled, when the user says",
           "enum": [
             "guest_cancelled",
-            "no_show",
             "restaurant_cancelled",
             "other",
           ],

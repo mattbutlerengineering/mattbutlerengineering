@@ -17,6 +17,11 @@ describe("CancellationDetails (#15028)", () => {
     expect(group.textContent).toContain("Flight delayed");
   });
 
+  it("retains display of historical no_show cancellation reasons", () => {
+    show("no_show");
+    expect(screen.getByText("No Show")).toBeDefined();
+  });
+
   it("names a closure, and a reason written in someone's own words", () => {
     show("venue_closure");
     expect(screen.getByText("Venue closed")).toBeDefined();

@@ -35,7 +35,6 @@ interface CancelReservationDialogProps {
 
 const CANCELLATION_REASONS = [
   { value: "guest_cancelled", labelKey: "timeline.cancel.reasons.guestCancelled" },
-  { value: "no_show", labelKey: "timeline.cancel.reasons.noShow" },
   { value: "restaurant_cancelled", labelKey: "timeline.cancel.reasons.restaurantCancelled" },
   { value: "other", labelKey: "timeline.cancel.reasons.other" },
 ] as const;

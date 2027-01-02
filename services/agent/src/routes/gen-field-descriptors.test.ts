@@ -147,6 +147,21 @@ describe("the configured write tools", () => {
     expect(fields?.length).toBeGreaterThan(0);
     expect(fields?.some((f) => f.field === "venueId")).toBe(false);
   });
+
+  it("omits no_show from cancel_reservation reason options", () => {
+    const cancelSchema = z.object({
+      reservationId: z.string(),
+      reason: z.enum(["guest_cancelled", "restaurant_cancelled", "other"]).optional(),
+      note: z.string().optional(),
+    });
+    const fields = describeFields("cancel_reservation", cancelSchema, { reservationId: "r1" });
+    const reasonField = fields?.find((f) => f.field === "reason");
+    expect(reasonField?.options?.map((o) => o.value)).toEqual([
+      "guest_cancelled",
+      "restaurant_cancelled",
+      "other",
+    ]);
+  });
 });
 
 describe("fieldErrorsOf", () => {

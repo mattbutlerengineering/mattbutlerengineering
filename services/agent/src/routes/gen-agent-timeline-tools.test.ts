@@ -411,7 +411,10 @@ describe("timeline chat tools", () => {
       };
 
       expect(schema.safeParse({ reservationId: "r1", reason: "bored" }).success).toBe(false);
-      expect(schema.safeParse({ reservationId: "r1", reason: "no_show" }).success).toBe(true);
+      expect(schema.safeParse({ reservationId: "r1", reason: "no_show" }).success).toBe(false);
+      expect(
+        schema.safeParse({ reservationId: "r1", reason: "restaurant_cancelled" }).success
+      ).toBe(true);
     });
   });
   describe.each([
