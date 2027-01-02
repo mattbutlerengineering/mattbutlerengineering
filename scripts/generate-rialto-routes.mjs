@@ -19,10 +19,14 @@ import { createRepoIo, extractApp } from "./ui-quality/routes.mjs";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const RIALTO_ROUTES_PATH = "infrastructure/worker/rialto-routes.generated.js";
 
-/** Sorted, unique app-relative route paths of every concrete page route. */
+/**
+ * Sorted, unique app-relative route paths of every route the SPA answers client-side —
+ * pages and redirects alike (a redirect route still renders the app, not a 404; #15747).
+ * The "*" catch-all is the one leaf that really is unknown, so it's the only kind excluded.
+ */
 export function collectRialtoRoutes(rows) {
   const routes = rows
-    .filter((row) => row.kind === "page" && !row.route.includes("*"))
+    .filter((row) => row.kind !== "not-found" && !row.route.includes("*"))
     .map((row) => (row.route === "/" ? "/" : `/${row.route}`));
   return [...new Set(routes)].sort();
 }

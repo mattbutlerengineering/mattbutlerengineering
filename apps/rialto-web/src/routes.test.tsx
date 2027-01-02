@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { MemoryRouter, matchRoutes } from "react-router";
+import { MemoryRouter, Navigate, matchRoutes } from "react-router";
 import type { RouteObject } from "react-router";
 
 // Rialto resolves to an unbuilt dist in the worktree, so — like every other app
@@ -215,6 +215,17 @@ describe("unknown URLs (#9989)", () => {
     )?.route;
     expect(route?.path).toBe("*");
   });
+
+  it.each(["components", "examples"])(
+    "/%s (no slug) redirects to the overview instead of 404 (#15747)",
+    (category) => {
+      const route = matchRoutes(routeTree, `${BASENAME}/${category}`, BASENAME)?.at(-1)?.route;
+      expect(route?.path).toBe(category);
+      expect(route?.path).not.toBe("*");
+      expect(isValidElement(route?.element) && route.element.type).toBe(Navigate);
+      expect(isValidElement<{ to: string }>(route?.element) && route.element.props.to).toBe("/");
+    }
+  );
 
   it("renders inside the showcase shell so it gets the sidebar, header and skip link", () => {
     const matches = matchRoutes(routeTree, `${BASENAME}/no-such-page`, BASENAME);

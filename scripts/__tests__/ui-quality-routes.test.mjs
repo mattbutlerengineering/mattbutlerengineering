@@ -236,9 +236,9 @@ describe("rialto-web adapter", () => {
   const byRoute = Object.fromEntries(rows.map((r) => [r.route, r]));
   const registryRows = rows.filter((r) => /^(components|examples)\/|^dashboard$/.test(r.route));
 
-  it("yields every PAGE_REGISTRY path plus the 18 routeTree leaves (162 today)", () => {
+  it("yields every PAGE_REGISTRY path plus the 20 routeTree leaves (164 today)", () => {
     expect(registryRows).toHaveLength(144);
-    expect(rows).toHaveLength(144 + 18);
+    expect(rows).toHaveLength(144 + 20);
     expect(new Set(rows.map((r) => r.route)).size).toBe(rows.length);
   });
 
@@ -265,7 +265,10 @@ describe("rialto-web adapter", () => {
     }
     expect(byRoute["demos"].kind).toBe("page"); // index route (DemosIndexPage) is a routed page, not a redirect
     expect(byRoute["*"].kind).toBe("not-found");
-    expect(rows.filter((r) => r.kind === "page")).toHaveLength(rows.length - 1);
+    // "*" (not-found) plus the bare "components"/"examples" category redirects (#15747).
+    expect(byRoute["components"].kind).toBe("redirect");
+    expect(byRoute["examples"].kind).toBe("redirect");
+    expect(rows.filter((r) => r.kind === "page")).toHaveLength(rows.length - 3);
     expect(rows.every((r) => r.auth === "public")).toBe(true);
   });
 
@@ -296,7 +299,7 @@ describe("routes.mjs all", () => {
       .trimEnd()
       .split("\n")
       .map((l) => JSON.parse(l));
-    expect(rows).toHaveLength(58 + 16 + 162);
+    expect(rows).toHaveLength(58 + 16 + 164);
     const keys = rows.map((r) => `${r.app}\u0000${r.route}`);
     expect(keys).toEqual([...keys].sort());
     expect([...new Set(rows.map((r) => r.app))]).toEqual([

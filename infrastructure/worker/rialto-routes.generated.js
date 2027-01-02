@@ -2,6 +2,7 @@
 // Pages of the rialto-web SPA (route inventory), relative to the /rialto mount.
 export const RIALTO_ROUTES = [
   "/",
+  "/components",
   "/components/accordion",
   "/components/agent-activity",
   "/components/agent-design-guide",
@@ -138,6 +139,7 @@ export const RIALTO_ROUTES = [
   "/demos/teams/new",
   "/demos/telemetry",
   "/demos/visual-test",
+  "/examples",
   "/examples/agent-run-review",
   "/examples/availability-heatmap",
   "/examples/booking-confirmed",
