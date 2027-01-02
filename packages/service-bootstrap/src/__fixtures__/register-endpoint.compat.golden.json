@@ -107,7 +107,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "7a5b3e18bd217c93c6e0fee8150102e47173da2aa589f556eccdcc490065822f",
+    "requestSha256": "0eb539985c06f6c5421d9c68801c20ca1ba6b427a7e4e92a5e46e0325965f47f",
     "responseSha256": "1780554b62d6239ea6f71dab6912fac8489c2e25fc8e8ff80ea867a38fa25993"
   },
   "guestsEndpoints.addNote": {
@@ -370,7 +370,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "34a89753a6401fe513b6f2800d2b3fe54b04a7a2d1108f56c53222a360033b14",
+    "requestSha256": "46ac6010198397d71895adea21cbe440058fef930063c82bd6668fac4ba16a0f",
     "responseSha256": "417d8484ae258cfdcdac86604c69032cd1379e0afe2fde178f71a6e1807c0bb6"
   },
   "availabilityConfigEndpoints.previewAvailabilityV2": {
@@ -382,7 +382,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "4b70cc7d99abab147eed3975305450e5965be894b3a89e7ffb0ff6afed6cb1c3",
+    "requestSha256": "c9fdfb2af3f58b703f2a1980796fc9fd061b52b6b0e75a8169f0e0f2ba95e597",
     "responseSha256": "f74540a2f87ec1e3b3c7e9dcf42b5534f610cb3dc09d0a10d0f634faf34be770"
   },
   "availabilityConfigEndpoints.closureImpactV2": {
@@ -394,7 +394,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "5bd35298520abd0c44c290d1eea2af5d6cd6d30891c7669650fa390b7f625a04",
+    "requestSha256": "0b6589581f79b54db286e7a9516d8fd0de3faee07ba05bc994bd824d5bddcf37",
     "responseSha256": "48e83e4b588f7e3ec3061c28c862316efab807a64db821cbb5be18b242c64c6e"
   },
   "availabilityConfigEndpoints.createClosureV2": {
@@ -406,7 +406,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "5ad4585a5a3fbf612afa3b328dc8fa876da6b5982a9b89b1f53952b5590a6110",
+    "requestSha256": "a2cc8fea9885e903164afd54c9e7581e8e67e3603b2b12f2599a3c1e77c99b85",
     "responseSha256": "5cc400d755b9cb9b6f5e9c44860846c0de06af1f026f57dc9bcc50db1b8c2e6a"
   },
   "availabilityConfigEndpoints.createClosuresV2": {
@@ -418,7 +418,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "90decf83aaecd2ebf9835ff2721eefb5009716e4367ea4a6498ded86f47b925e",
+    "requestSha256": "6d7ef1516ab868f10df652f22fed1a6292af048c9be313f823d60a7655264b32",
     "responseSha256": "af22a016d056cb42ff59e27fd76f4f383d6855f12b5c1dfb8870b7a43a2620e2"
   },
   "availabilityConfigEndpoints.reopenClosureV2": {
@@ -430,7 +430,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "cdcb012cec12d168699e94f283189ff992b47d1af44e8798c32e1eb54a355e02",
+    "requestSha256": "22ce0c7e059adcbd06f409cff966c5787ec77912cff550a989542b32c523ba53",
     "responseSha256": "a840f017ce2b302def8dbd30153c34b1c79e3cd3f5b5ec70a6011b4e71525dec"
   },
   "holidayDecisionEndpoints.list": {
@@ -1473,7 +1473,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "abb4c6982054d5a1aa459451da222fc2e1a426204667e767ad81216ac2675861",
+    "requestSha256": "7d60fd89b177d05bd5c6299b3350a392a1efbe6ec2d795870ae5942deec16a7d",
     "responseSha256": "828cec30bd5b4bfd49ac3b3656f2bebc09421f797b14899ec4a44de141e29923"
   },
   "tableEndpoints.update": {
@@ -1500,7 +1500,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "6b27348f8b921efe9397d57ac27b56abe60fa85d0a86d71ceb835d4753239c3a",
+    "requestSha256": "6284ebd3e7eb451fc398608800524fd67db6b50d251055b62e958b49e261c181",
     "responseSha256": "0dc97e0f0fd31dad77a455be204fdb86a63191b06a253ad6412ded6ccf199635"
   },
   "tableEndpoints.updateStatus": {
